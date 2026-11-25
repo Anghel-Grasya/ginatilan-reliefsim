@@ -1,0 +1,2 @@
+# Git hooks must remain executable shell text on Windows and other systems.
+.githooks/* text eol=lf

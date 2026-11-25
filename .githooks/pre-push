@@ -1,0 +1,10 @@
+#!/bin/sh
+# This project may be pushed only to its separate, verified GitHub repository.
+set -eu
+expected='https://github.com/Anghel-Grasya/ginatilan-reliefsim.git'
+destination=${2-}
+if [ "$destination" != "$expected" ]; then
+    printf '%s\n' 'Push blocked: this project may only be pushed to:' "$expected" >&2
+    exit 1
+fi
+exit 0

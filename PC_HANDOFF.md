@@ -1,12 +1,15 @@
 # Ginatilan ReliefSim — personal PC / school PC handoff
 
-Repository URL: **Pending creation and verification. Do not clone or push using
-another project's URL.**
+Repository URL: <https://github.com/Anghel-Grasya/ginatilan-reliefsim>
+
+Exact Git remote URL: `https://github.com/Anghel-Grasya/ginatilan-reliefsim.git`
 
 Required repository name: `ginatilan-reliefsim`. Required visibility: **Private**.
-Branch: `main`. The repository URL will be inserted here after its owner, exact
-name and private visibility have been verified. GitHub CLI was unavailable during
-the initial handoff preparation; no software was installed.
+Branch: `main`. Authenticated GitHub API verification on 25 November 2026 confirmed
+the owner/name, `private: true`, private visibility, and push permission for
+`Anghel-Grasya`. The new repository had no branch/tag history before the first
+push. GitHub CLI was unavailable; existing Git Credential Manager authentication
+was used instead. No software was installed.
 
 ## Required software
 
@@ -23,13 +26,12 @@ with their MIT license. The public GIS files are included in the repository.
 
 ## First clone on the school PC
 
-Use a separate folder, outside BMIS, Kompra or any other Git working tree. Replace
-`VERIFIED_REPOSITORY_URL` below only with this project's confirmed GitHub URL.
-Do not run these placeholder commands before that URL is filled in.
+Use a separate folder, outside BMIS, Kompra or any other Git working tree.
 
 ```powershell
-git clone --branch main VERIFIED_REPOSITORY_URL Ginatilan_ReliefSim_Python_System
+git clone --branch main https://github.com/Anghel-Grasya/ginatilan-reliefsim.git Ginatilan_ReliefSim_Python_System
 cd Ginatilan_ReliefSim_Python_System
+git config --local core.hooksPath .githooks
 git rev-parse --show-toplevel
 git remote -v
 git status
@@ -39,6 +41,11 @@ Both fetch and push URLs must equal the verified `ginatilan-reliefsim` URL. Stop
 if you see BMIS, Kompra, an unexpected owner/repository, or an unexpected root.
 Cloning requires internet and access to the private repository. Do not copy an
 unrelated project's `.git` directory into this folder.
+
+The project includes `.githooks/pre-push`. The local `core.hooksPath` setting above
+enables it on each PC; Git does not copy this local setting when cloning. The
+guard rejects any push destination other than the exact HTTPS remote URL above,
+including BMIS and Kompra. Keep the guard enabled; do not use `--no-verify`.
 
 ## Start the simulation
 
@@ -68,6 +75,8 @@ git rev-parse --show-toplevel
 git remote -v
 git branch --show-current
 git status
+$expectedRemote = 'https://github.com/Anghel-Grasya/ginatilan-reliefsim.git'
+if ((git remote get-url origin) -ne $expectedRemote -or (git remote get-url --push origin) -ne $expectedRemote) { throw 'Unexpected repository; stop.' }
 # Continue only in this project's folder, on main, with the verified remote.
 git pull --ff-only origin main
 ```
@@ -91,6 +100,8 @@ git diff --cached --name-status
 git diff --cached
 git commit -m "Describe the change"
 git remote -v
+$expectedRemote = 'https://github.com/Anghel-Grasya/ginatilan-reliefsim.git'
+if ((git remote get-url origin) -ne $expectedRemote -or (git remote get-url --push origin) -ne $expectedRemote) { throw 'Unexpected repository; stop.' }
 # Continue only if both URLs are this project's verified GitHub repository.
 git push origin main
 ```
