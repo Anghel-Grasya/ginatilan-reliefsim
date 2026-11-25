@@ -51,6 +51,8 @@
   <main>
     <div class="mapheader"><div><div class="eyebrow">3D GEOGRAPHIC SCENE</div><h1>Ginatilan road network</h1><p>Drag to orbit · right-drag to pan · scroll or pinch to zoom</p></div></div>
     <div class="maptools" aria-label="Camera controls">
+      <a class="view-link" href="/">Original flat map</a><a class="view-link" href="/?view=terrain">Terrain proof of concept</a>
+      <button id="viewBuildings" hidden>Inspect building cluster</button>
       <button id="viewIso" data-scene-control disabled>Isometric 3D</button><button id="viewTop" data-scene-control disabled>Top-down</button>
       <button id="zoomIn" aria-label="Zoom in" data-scene-control disabled>+</button><button id="zoomOut" aria-label="Zoom out" data-scene-control disabled>−</button><button id="fit" data-scene-control disabled>Fit all</button>
     </div>
@@ -58,10 +60,12 @@
     <div class="mapwrap">
       <canvas id="map" aria-label="Interactive Three.js 3D GIS scene of Ginatilan roads"></canvas>
       <div id="sceneLabels" aria-hidden="true"></div>
-      <div class="mapnote">FLAT GROUND FALLBACK · No elevation / DEM supplied<br>Grid: 1 km · Road widths and facility symbols exaggerated for visibility</div>
+      <div class="mapnote" id="mapNote">FLAT GROUND FALLBACK · No elevation / DEM supplied<br>Grid: 1 km · Road widths and facility symbols exaggerated for visibility</div>
       <div class="legend"><div id="roadLegend"></div><div class="overlay-legend"><span><i style="background:#15f1ad"></i>Python route</span><span><i style="background:#ff536e"></i>Illustrative closure</span><span><i style="background:#70a49c"></i>Municipal boundary</span></div></div>
     </div>
-    <p class="muted">Geographic proportions use local metre coordinates (east / north). Display heights are symbolic. A connected route does not establish physical road safety or passability.</p>
+    <p id="mapMethod" class="muted">Geographic proportions use local metre coordinates (east / north). Display heights are symbolic. A connected route does not establish physical road safety or passability.</p>
+    <p class="gis-attribution">Roads and buildings © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Boundary: geoBoundaries, per supplied documentation. Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen terrain</a>; SRTM / GMTED2010 courtesy USGS, ETOPO1 NOAA. <a href="assets/gis/ATTRIBUTION.md">Sources and limitations</a>.</p>
+    <p id="terrainEvidence" class="muted">Compare the flat map with the terrain proof of concept using the links above. Both use identical Python graph IDs.</p>
   </main>
   <aside class="results">
     <div class="eyebrow">ROUTE &amp; ENGINE OUTPUT</div><h2>Scenario results</h2>
@@ -73,7 +77,7 @@
     <div class="metric"><small>Python DES · delivered packs / trips</small><b id="pyDeliveries">—</b></div>
     <div class="metric"><small>Python DES · final delivery, excludes last return</small><b id="pyMakespan">—</b></div>
     <div class="section resultsection"><div class="eyebrow">EVENT LOG</div><div id="log" class="log" aria-live="polite"></div></div>
-    <div class="warning"><b>Research data status</b><p><strong>Verified GIS data:</strong> file counts, coordinate bounds and IDs checked; no field validation.</p><p><strong>Public secondary source data:</strong> supplied OSM roads and geoBoundaries boundary attribution.</p><p><strong>LGU-confirmed data:</strong> none supplied.</p><p><strong>Illustrative assumptions:</strong> facilities, closures, demand, supply, fleet, speeds and service times.</p><p><strong>Missing data awaiting validation:</strong> elevation, official facilities, road restrictions and historical LGU records.</p></div>
+    <div class="warning"><b>Research data status</b><p><strong>Verified GIS data:</strong> file counts, coordinate bounds and IDs checked; no field validation.</p><p><strong>Public secondary source data:</strong> supplied OSM roads and geoBoundaries boundary attribution; optional Mapzen terrain and OSM footprint snapshot.</p><p><strong>LGU-confirmed data:</strong> none supplied.</p><p><strong>Illustrative assumptions:</strong> facilities, building heights, closures, demand, supply, fleet, speeds and service times.</p><p><strong>Missing data awaiting validation:</strong> local elevation accuracy, official facilities, road restrictions and historical LGU records.</p></div>
     <p class="muted">Milestone 2: real Three.js scene + existing Python engine. Vehicle playback, loading-bay constraints, fixed-destination closure experiments and CSV comparisons remain later milestones.</p>
   </aside>
 </div>

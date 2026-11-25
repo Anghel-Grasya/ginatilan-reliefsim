@@ -5,7 +5,8 @@ $pythonCandidates = @(
     (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python314\python.exe'),
     (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'),
     (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
-    (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe')
+    (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe'),
+    'C:\Program Files\QGIS 3.44.15\apps\Python312\python.exe'
 )
 $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
 if ($pythonCommand) { $pythonCandidates += $pythonCommand.Source }

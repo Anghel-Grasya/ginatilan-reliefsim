@@ -84,7 +84,21 @@ function pick(selection) {
 async function initialize() {
   try {
     world = await loadWorld();
-    scene = new GISScene($('map'), $('sceneLabels'), world, pick);
+    const terrainMode = new URLSearchParams(location.search).get('view') === 'terrain';
+    let context = null;
+    if (terrainMode) {
+      try {
+        const [terrain, buildings] = await Promise.all(['terrain.json', 'buildings.geojson'].map(async name => {
+          const response = await fetch(`./assets/gis/${name}`);
+          if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+          return response.json();
+        }));
+        context = {terrain, buildings};
+      } catch (error) {
+        message(`Terrain assets unavailable (${error.message}); using the flat map.`);
+      }
+    }
+    scene = new GISScene($('map'), $('sceneLabels'), world, pick, context);
     const meta = world.metadata;
     $('featureCount').textContent = `${meta.road_features} road features`;
     $('datasetStatus').textContent = 'Bundled GIS · Python graph IDs';
@@ -96,10 +110,25 @@ async function initialize() {
       row.append(swatch, `${name} (${meta.road_classes[name] || 0})`);
       $('roadLegend').append(row);
     }
-    $('sceneStatus').textContent = 'Three.js 3D GIS ready · flat ground, no elevation data';
+    $('sceneStatus').textContent = context
+      ? `Offline terrain ready · vertical scale 1× · ${context.buildings.features.length} OSM building footprints`
+      : `Three.js GIS ready · flat ground${terrainMode ? ' · terrain assets unavailable; see log' : ''}`;
+    if (context) {
+      $('viewBuildings').hidden = false;
+      $('viewBuildings').onclick = () => scene.focusBuildings();
+      $('mapNote').textContent = 'Mapzen / USGS terrain · metres · vertical scale 1×. OSM footprints: blue = tagged height, tan = assumed height. Road widths exaggerated.';
+      $('mapMethod').textContent = 'Local east / north metre projection retained. Terrain is resampled public elevation, not a survey. Building foundations use mean footprint elevation; heights may be assumed. Terrain does not change Python distances or travel speeds.';
+      $('terrainEvidence').textContent = 'Terrain and OSM footprints are bundled public secondary data. Local DEM accuracy, vertical datum, building heights and mapping completeness remain unvalidated.';
+    }
     document.querySelectorAll('[data-scene-control]').forEach(button => { button.disabled = false; });
     $('runPython').disabled = false;
     window.ReliefSimState = () => ({start, end, blocks: [...blocks], revision});
+    window.ReliefSimDiagnostics = () => ({
+      frames: scene.frames || 0, calls: scene.renderer.info.render.calls,
+      triangles: scene.renderer.info.render.triangles,
+      geometries: scene.renderer.info.memory.geometries,
+      pixelRatio: scene.renderer.getPixelRatio(),
+    });
     $('calc').onclick = calculateRoute;
     $('loadDemo').onclick = async () => {
       start = world.demo.start;
