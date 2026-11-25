@@ -1,0 +1,114 @@
+"""Exercise actual HTTP requests against the real Python engine and datasets."""
+import http.client
+import json
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+
+from server import GRAPH, WORLD, Handler
+
+
+class QuietHandler(Handler):
+    def log_message(self, *args):
+        pass
+
+
+class APITests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(('127.0.0.1', 0), QuietHandler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join()
+
+    def request(self, path, payload=None, method=None):
+        connection = http.client.HTTPConnection(*self.server.server_address, timeout=5)
+        body = None if payload is None else json.dumps(payload)
+        connection.request(method or ('GET' if payload is None else 'POST'), path, body,
+                           {'Content-Type': 'application/json'})
+        response = connection.getresponse()
+        status, content_type, data = response.status, response.getheader('Content-Type'), response.read()
+        connection.close()
+        return status, content_type, data
+
+    def test_world_contract(self):
+        status, _, data = self.request('/api/world')
+        world = json.loads(data)
+        self.assertEqual(status, 200)
+        self.assertEqual(world['metadata']['road_features'], 161)
+        self.assertEqual(world['nodes'], GRAPH.nodes)
+        self.assertEqual(world['edges'], [list(edge) for edge in GRAPH.edges])
+
+    def test_demo_route_matches_python_engine(self):
+        selection = WORLD['demo']
+        status, _, data = self.request('/api/route', selection)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data)['route'], GRAPH.shortest(selection['start'], selection['end']))
+
+    def test_closure_unreachable_and_reopen(self):
+        selection = WORLD['demo']
+        blocked = list(GRAPH.adj[selection['start']])
+        status, _, data = self.request('/api/route', {**selection, 'blocked': blocked})
+        self.assertEqual(status, 200)
+        self.assertIsNone(json.loads(data)['route'])
+        _, _, data = self.request('/api/route', selection)
+        self.assertGreater(json.loads(data)['route']['distance_m'], 0)
+
+    def test_single_real_segment_closure_uses_detour(self):
+        # A known secondary-road link on this unchanged dataset's demo route.
+        edge = 4654
+        a, b, *_ = GRAPH.edges[edge]
+        _, _, data = self.request('/api/route', WORLD['demo'])
+        baseline = json.loads(data)['route']
+        self.assertTrue(any({u, v} == {a, b}
+                            for u, v in zip(baseline['nodes'], baseline['nodes'][1:])))
+        status, _, data = self.request('/api/route', {**WORLD['demo'], 'blocked': [edge]})
+        detour = json.loads(data)['route']
+        self.assertEqual(status, 200)
+        self.assertGreater(detour['distance_m'], baseline['distance_m'])
+        self.assertFalse(any({u, v} == {a, b}
+                             for u, v in zip(detour['nodes'], detour['nodes'][1:])))
+
+    def test_original_simulation_through_http(self):
+        for strategy in ('nearest', 'priority'):
+            with self.subTest(strategy=strategy):
+                status, _, data = self.request('/api/simulate', {
+                    **WORLD['demo'], 'stock': 500, 'demand': 800, 'fleet': 2, 'strategy': strategy,
+                })
+                output = json.loads(data)
+                self.assertEqual(status, 200)
+                self.assertEqual(output['delivered'], 500)
+                self.assertEqual(output['unmet'], 300)
+                self.assertEqual(sum(e['quantity'] for e in output['events'] if e['type'] == 'ARRIVE_AND_DELIVER'), 500)
+
+    def test_invalid_selections_return_400(self):
+        for path, payload in (
+            ('/api/route', {'start': 0}),
+            ('/api/route', {**WORLD['demo'], 'blocked': [999999]}),
+            ('/api/simulate', {'start': -1}),
+            ('/api/simulate', []),
+        ):
+            with self.subTest(path=path, payload=payload):
+                self.assertEqual(self.request(path, payload)[0], 400)
+
+    def test_local_scene_modules_are_served(self):
+        for path in ('/app.js', '/web/scene.js', '/web/geo.mjs', '/web/api.js',
+                     '/vendor/three.module.js', '/vendor/OrbitControls.js'):
+            with self.subTest(path=path):
+                status, content_type, data = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertTrue(content_type.startswith('text/javascript'))
+                self.assertGreater(len(data), 100)
+        status, _, page = self.request('/')
+        self.assertEqual(status, 200)
+        self.assertIn(b'"three":"./vendor/three.module.js"', page)
+        self.assertNotIn(b'<script src="data.js"', page)
+
+
+if __name__ == '__main__':
+    unittest.main()
