@@ -1,41 +1,229 @@
+import {simulateFromPython} from './web/api.js';
+import {Playback} from './web/playback.mjs';
+
 const $ = id => document.getElementById(id);
-function log(text) {
-  const row = document.createElement('div');
-  row.textContent = `${new Date().toLocaleTimeString()}: ${text}`;
-  $('log').prepend(row);
-}
-$('runPython').onclick = async () => {
-  const origin = window.ReliefSimState?.();
-  if (!origin || origin.start === null) {
-    $('pythonStatus').textContent = 'Select an illustrative warehouse on a road first.';
-    return;
-  }
-  const payload = {
-    start: origin.start, end: origin.end, blocked: origin.blocks,
-    vehicle: $('vehicle').value, strategy: $('strategy').value,
-    stock: Number($('stock').value), demand: Number($('demand').value), fleet: Number($('fleet').value),
-  };
-  $('runPython').disabled = true;
-  $('pythonStatus').textContent = 'Running Python discrete-event simulation…';
-  try {
-    const response = await fetch('/api/simulate', {
-      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
-    });
-    const output = await response.json();
-    if (!response.ok) throw new Error(output.error || 'Request failed');
-    if (origin.revision !== window.ReliefSimState().revision) return;
-    $('pythonStatus').textContent = `Python completed: ${output.destinations.length} synthetic destinations; ${output.unmet} packs unmet. No vehicle playback in milestone 2.`;
-    $('pyDeliveries').textContent = `${output.delivered} packs / ${output.trips} trips`;
-    $('pyMakespan').textContent = `${output.makespan_min} min`;
-    log(`PYTHON DES: ${output.delivered} delivered, ${output.unmet} unmet, ${output.trips} trips, ${output.blocked_links} blocked links.`);
-    for (const event of output.events.slice(-12)) {
-      log(`[t=${event.minute} min] Vehicle ${event.vehicle} ${event.type} ${event.quantity} packs → ${event.destination}`);
-    }
-  } catch (error) {
-    if (origin.revision !== window.ReliefSimState().revision) return;
-    $('pythonStatus').textContent = `Python error: ${error.message}`;
-    log($('pythonStatus').textContent);
-  } finally {
-    $('runPython').disabled = false;
-  }
+const format = value => value.toLocaleString();
+const phases = {
+  LOAD: 'Loading started', LOAD_COMPLETE: 'Loading complete', DEPART: 'Departed',
+  ARRIVE: 'Arrived and began unloading', DELIVER: 'Unloading and delivery complete',
+  RETURN_DEPART: 'Began return', RETURN_ARRIVE: 'Returned', AVAILABLE: 'Available',
 };
+
+export function setupPlayback({scene, world, getState, message}) {
+  let player = null;
+  let previousFrame = null;
+  let pendingFrame = null;
+  let comparisonKey = null;
+  let comparisonRuns = [];
+  let vehicleRows = new Map();
+  const graphHash = world.metadata.sha256['ginatilan_roads_clipped.geojson'];
+
+  const text = (id, value) => {
+    if ($(id).textContent !== value) $(id).textContent = value;
+  };
+
+  function updateControls() {
+    const mode = player?.mode ?? 'empty';
+    $('playbackStatus').dataset.mode = mode;
+    text('playbackStatus', {
+      empty: 'Run a simulation to load a timeline.', ready: 'Ready to play',
+      running: 'Playing', paused: 'Paused', finished: 'Playback complete',
+    }[mode]);
+    $('playStart').disabled = mode !== 'ready';
+    $('playPause').disabled = mode !== 'running' && mode !== 'paused';
+    text('playPause', mode === 'paused' ? 'Resume' : 'Pause');
+    for (const id of ['playReset', 'playSpeed', 'followVehicle', 'viewFollow']) $(id).disabled = !player;
+  }
+
+  function render() {
+    updateControls();
+    if (!player) return;
+    const poses = [];
+    let cargo = 0;
+    let loading = 0;
+    for (const vehicle of player.vehicles.values()) {
+      poses.push([vehicle.id, player.pose(vehicle)]);
+      cargo += vehicle.cargo;
+      loading += vehicle.loading;
+      const row = vehicleRows.get(vehicle.id);
+      const load = vehicle.loading ? `${format(vehicle.loading)} packs loading` : `${format(vehicle.cargo)} packs on board`;
+      const description = `${vehicle.status} · ${load}${vehicle.destination ? ` · ${vehicle.destination}` : ''}`;
+      if (row.textContent !== description) row.textContent = description;
+    }
+    scene.updateVehicles(poses);
+    text('simClock', `${player.minute.toFixed(2)} min`);
+    text('liveCargo', format(cargo));
+    text('liveLoading', format(loading));
+    text('liveDelivered', format(player.delivered));
+    text('liveSupply', format(player.supply));
+    text('liveDemand', format(player.demand));
+    text('liveTrips', format(player.completedTrips));
+  }
+
+  function reportEvents(events) {
+    for (const event of events.slice(-12)) {
+      const row = document.createElement('li');
+      row.textContent = `${event.minute.toFixed(2)} min · V${event.vehicle} · ${phases[event.type]} · ${event.destination}`;
+      $('playbackEvents').prepend(row);
+    }
+    while ($('playbackEvents').children.length > 12) $('playbackEvents').lastElementChild.remove();
+  }
+
+  function advance(now) {
+    if (player?.mode !== 'running' || now <= previousFrame) return;
+    reportEvents(player.advance((now - previousFrame) / 1000));
+    previousFrame = now;
+  }
+
+  function tick(now) {
+    pendingFrame = null;
+    advance(now);
+    render();
+    if (player?.mode === 'running') pendingFrame = requestAnimationFrame(tick);
+  }
+
+  function stopFrames() {
+    if (pendingFrame !== null) cancelAnimationFrame(pendingFrame);
+    pendingFrame = null;
+    previousFrame = null;
+  }
+
+  function startFrames() {
+    if (player.mode !== 'running') return;
+    previousFrame = performance.now();
+    pendingFrame = requestAnimationFrame(tick);
+  }
+
+  function clearPlayback() {
+    stopFrames();
+    if (player) scene.setVehicles([]);
+    player = null;
+    vehicleRows.clear();
+    for (const id of ['vehicleRows', 'followVehicle', 'playbackEvents']) $(id).replaceChildren();
+    for (const id of ['simClock', 'liveCargo', 'liveLoading', 'liveDelivered', 'liveSupply', 'liveDemand',
+      'liveTrips', 'unreachableDestinations']) text(id, '—');
+    updateControls();
+  }
+
+  function loadPlayback(output) {
+    player = new Playback(output, scene.points);
+    player.setSpeed(Number($('playSpeed').value));
+    scene.setVehicles(player.timeline.vehicles);
+    vehicleRows = new Map(player.timeline.vehicles.map(vehicle => {
+      const item = document.createElement('li');
+      const label = document.createElement('b');
+      const detail = document.createElement('span');
+      label.textContent = `V${vehicle.id} · ${vehicle.type}`;
+      label.style.color = scene.vehicles.get(vehicle.id).label.element.style.color;
+      item.append(label, detail);
+      $('vehicleRows').append(item);
+      const option = new Option(`V${vehicle.id} · ${vehicle.type}`, vehicle.id);
+      $('followVehicle').add(option);
+      return [vehicle.id, detail];
+    }));
+    const unreachable = output.destinations.filter(site => !site.reachable);
+    text('unreachableDestinations', unreachable.length
+      ? unreachable.map(site => `Node ${site.node} · ${format(site.unmet)} packs unmet`).join(' · ')
+      : 'None');
+    render();
+  }
+
+  function updateComparison(output) {
+    if (comparisonKey !== output.scenario_id) comparisonRuns = [];
+    comparisonKey = output.scenario_id;
+    const variant = JSON.stringify([output.strategy, output.blocked]);
+    const {strategy, blocked, delivered, unmet, unreachable_demand, trips, delivery_completed_min} = output;
+    const summary = {strategy, blocked, delivered, unmet, unreachable_demand, trips, delivery_completed_min};
+    comparisonRuns = [summary, ...comparisonRuns.filter(run =>
+      JSON.stringify([run.strategy, run.blocked]) !== variant)].slice(0, 2);
+    text('comparisonScenario', `Warehouse ${output.start} · receiver ${output.destinations[0].node} · ${output.stock} packs supply · ${output.demand} packs demand · ${output.fleet} × ${output.vehicle}`);
+    $('comparisonRows').replaceChildren(...comparisonRuns.map(run => {
+      const row = document.createElement('tr');
+      const fields = [run.strategy === 'nearest' ? 'Closest first' : 'Highest need first',
+        run.blocked.join(', ') || 'Open', run.delivered, run.unmet, run.unreachable_demand,
+        run.trips, run.delivery_completed_min.toFixed(2)];
+      for (const field of fields) row.insertCell().textContent = field;
+      return row;
+    }));
+    $('comparison').hidden = false;
+  }
+
+  $('playStart').onclick = () => {
+    reportEvents(player.start());
+    render();
+    startFrames();
+  };
+  $('playPause').onclick = () => {
+    if (player.mode === 'paused') {
+      player.resume();
+      startFrames();
+    } else {
+      advance(performance.now());
+      player.pause();
+      stopFrames();
+    }
+    render();
+  };
+  $('playReset').onclick = () => {
+    stopFrames();
+    player.reset();
+    $('playbackEvents').replaceChildren();
+    render();
+  };
+  $('playSpeed').onchange = () => {
+    advance(performance.now());
+    player.setSpeed(Number($('playSpeed').value));
+    render();
+  };
+  $('viewFollow').onclick = () => scene.followVehicle(Number($('followVehicle').value));
+  $('followVehicle').onchange = () => {
+    if (scene.view === 'follow') scene.followVehicle(Number($('followVehicle').value));
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && player?.mode === 'running') $('playPause').click();
+  });
+
+  $('runPython').onclick = async () => {
+    const origin = getState();
+    if (origin.start === null || origin.end === null) {
+      text('pythonStatus', 'Select a warehouse and a fixed receiving point, or load the connected demo.');
+      return;
+    }
+    for (const id of ['stock', 'demand', 'fleet']) if (!$(id).reportValidity()) return;
+    const stock = Number($('stock').value);
+    const demand = Number($('demand').value);
+    const fleet = Number($('fleet').value);
+    const vehicle = $('vehicle').value;
+    const payload = {
+      scenario_id: `map-${origin.start}-${origin.end}-${stock}-${demand}-${fleet}-${vehicle}`,
+      seed: 0, facility_source: 'synthetic', graph_sha256: graphHash, include_playback: true,
+      start: origin.start, blocked: origin.blocks, vehicle, strategy: $('strategy').value, stock, fleet,
+      destinations: [{node: origin.end, demand}],
+    };
+    clearPlayback();
+    $('runPython').disabled = true;
+    text('pythonStatus', 'Running Python simulation…');
+    try {
+      const output = await simulateFromPython(payload);
+      if (origin.revision !== getState().revision) return;
+      if (!output.playback) throw new Error('Python did not return a timeline. Restart the server from the current branch.');
+      if (output.graph_sha256 !== graphHash) throw new Error('Timeline road graph does not match the map');
+      loadPlayback(output);
+      updateComparison(output);
+      text('pythonStatus', `Timeline ready · ${format(output.unmet)} packs unmet in the final result.`);
+      text('pyDeliveries', `${format(output.delivered)} packs / ${output.trips} ${output.trips === 1 ? 'trip' : 'trips'}`);
+      text('pyUnmet', format(output.unmet));
+      text('pyMakespan', output.trips ? `${output.delivery_completed_min.toFixed(2)} min` : 'No deliveries');
+      message(`Python run · ${output.delivered} delivered · ${output.unmet} unmet · ${output.blocked_links} closures`);
+    } catch (error) {
+      if (origin.revision !== getState().revision) return;
+      clearPlayback();
+      text('pythonStatus', `Python simulation failed: ${error.message}`);
+      message($('pythonStatus').textContent);
+    } finally {
+      $('runPython').disabled = false;
+    }
+  };
+
+  return clearPlayback;
+}

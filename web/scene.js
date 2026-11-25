@@ -4,6 +4,38 @@ import {projection, polygons, ROAD_STYLES} from './geo.mjs';
 import {terrainSampler, buildingHeight} from './terrain.mjs';
 
 const vector = coordinates => new THREE.Vector3(...coordinates);
+const VEHICLE_COLORS = ['#ffb64d', '#40d5ff', '#f378a4', '#a2ed71', '#b5a1ff',
+  '#fff278', '#77d7c0', '#fa9475', '#c7e2ff', '#df9df0'];
+
+function makeVehicle(type, color) {
+  const model = new THREE.Group();
+  const paint = new THREE.MeshLambertMaterial({color});
+  const trim = new THREE.MeshLambertMaterial({color: '#172332'});
+  const glass = new THREE.MeshLambertMaterial({color: '#a4e4f6'});
+  const box = (material, width, height, length, y, z) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, length), material);
+    mesh.position.set(0, y, z);
+    model.add(mesh);
+  };
+  box(trim, 10, 2, 26, 3, 0);
+  if (type === 'truck') {
+    box(paint, 11, 9, 15, 8, -5);
+    box(paint, 10, 7, 8, 7, 8);
+    box(glass, 8, 2.2, 0.4, 8.4, 12.05);
+  } else {
+    box(paint, 11, 4, 25, 5, 0);
+    box(glass, 8, 3, 11, 8, 1);
+    if (type === 'motorcycle') model.scale.set(0.35, 0.72, 0.52);
+    else model.scale.set(0.8, 0.75, 0.85);
+  }
+  for (const z of [-8, 8]) for (const x of [-5.2, 5.2]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.55, 1.9, 10), trim);
+    wheel.position.set(x, 2.6, z);
+    wheel.rotation.z = Math.PI / 2;
+    model.add(wheel);
+  }
+  return model;
+}
 
 function ribbonGeometry(segments, width, height, sample = () => 0) {
   const vertices = [];
@@ -71,7 +103,9 @@ export class GISScene {
     this.routeLayer = new THREE.Group();
     this.blockLayer = new THREE.Group();
     this.facilities = new THREE.Group();
-    this.scene.add(this.routeLayer, this.blockLayer, this.facilities);
+    this.vehicleLayer = new THREE.Group();
+    this.vehicles = new Map();
+    this.scene.add(this.routeLayer, this.blockLayer, this.facilities, this.vehicleLayer);
     this.buildGround();
     this.buildRoads();
     if (context) this.buildBuildings(context.buildings);
@@ -103,7 +137,7 @@ export class GISScene {
     if (this.pendingRender) return;
     this.pendingRender = requestAnimationFrame(() => {
       this.pendingRender = null;
-      this.controls.update();
+      if (this.controls.enabled) this.controls.update();
       this.updateLabels();
       this.renderer.render(this.scene, this.camera);
       this.frames = (this.frames || 0) + 1;
@@ -294,12 +328,79 @@ export class GISScene {
     this.requestRender();
   }
 
+  setVehicles(fleet) {
+    if (this.view === 'follow') this.setView('iso');
+    removeContents(this.vehicleLayer);
+    for (const {label} of this.vehicles.values()) label.element.remove();
+    const vehicleLabels = new Set([...this.vehicles.values()].map(({label}) => label));
+    this.labels = this.labels.filter(label => !vehicleLabels.has(label));
+    this.vehicles.clear();
+    this.facilities.visible = fleet.length === 0;
+    for (const vehicle of fleet) {
+      const color = VEHICLE_COLORS[(vehicle.id - 1) % VEHICLE_COLORS.length];
+      const model = makeVehicle(vehicle.type, color);
+      const label = this.addLabel(`V${vehicle.id}`, new THREE.Vector3(), 'vehicle-label');
+      label.element.style.borderColor = color;
+      label.element.style.color = color;
+      // Keep badges legible when trucks share a node, without moving the trucks.
+      label.element.style.translate = `${(vehicle.id - (fleet.length + 1) / 2) * 22}px 0`;
+      this.vehicles.set(vehicle.id, {model, label});
+      this.vehicleLayer.add(model);
+    }
+    this.requestRender();
+  }
+
+  updateVehicles(poses) {
+    for (const [id, {x, z, heading}] of poses) {
+      const {model, label} = this.vehicles.get(id);
+      model.position.set(x, this.sampleLocal(x, z) + 10, z);
+      model.rotation.y = heading;
+      label.position.copy(model.position);
+      label.position.y += 19 + 4 * (id - 1);
+    }
+    if (this.view === 'follow') this.updateChaseCamera();
+    this.requestRender();
+  }
+
+  followVehicle(id) {
+    if (!this.vehicles.has(id)) return;
+    this.followed = id;
+    this.view = 'follow';
+    this.controls.enabled = false;
+    this.camera.zoom = 46;
+    this.camera.updateProjectionMatrix();
+    this.chaseHeading = this.vehicles.get(id).model.rotation.y;
+    this.updateChaseCamera();
+    this.requestRender();
+  }
+
+  updateChaseCamera() {
+    const {model} = this.vehicles.get(this.followed);
+    const delta = model.rotation.y - this.chaseHeading;
+    this.chaseHeading += 0.16 * Math.atan2(Math.sin(delta), Math.cos(delta));
+    const forward = new THREE.Vector3(Math.sin(this.chaseHeading), 0, Math.cos(this.chaseHeading));
+    const target = this.controls.target.copy(model.position).addScaledVector(forward, 28);
+    this.camera.position.copy(model.position).addScaledVector(forward, -140);
+    this.camera.position.y += 130;
+    this.camera.lookAt(target);
+  }
+
+  freeOrbit() {
+    this.view = 'orbit';
+    this.followed = null;
+    this.controls.enabled = true;
+    this.controls.update();
+    this.requestRender();
+  }
+
   addLabel(text, position, className, facility = false) {
     const element = document.createElement('span');
     element.className = `scene-label ${className}`;
     element.textContent = text;
     this.labelLayer.append(element);
-    this.labels.push({element, position, facility});
+    const label = {element, position, facility};
+    this.labels.push(label);
+    return label;
   }
 
   updateLabels() {
@@ -313,6 +414,8 @@ export class GISScene {
   }
 
   setView(mode) {
+    this.controls.enabled = true;
+    this.followed = null;
     this.controls.reset();
     this.controls.target.copy(this.center);
     this.camera.position.copy(this.center).add(mode === 'top'
@@ -346,13 +449,22 @@ export class GISScene {
     this.requestRender();
   }
 
+  projectRoadPoint(point, rect) {
+    const [x, , z] = point;
+    const projected = vector([x, this.sampleLocal(x, z) + 5, z]).project(this.camera);
+    return [(projected.x + 1) / 2 * rect.width, (1 - projected.y) / 2 * rect.height, projected.z];
+  }
+
+  roadNodeScreen(node) {
+    const rect = this.canvas.getBoundingClientRect();
+    const [x, y] = this.projectRoadPoint(this.points[node], rect);
+    return [rect.left + x, rect.top + y];
+  }
+
   pick(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     const x = clientX - rect.left, y = clientY - rect.top;
-    const projected = this.points.map(p => {
-      const q = vector([p[0], this.sampleLocal(p[0], p[2]) + 5, p[2]]).project(this.camera);
-      return [(q.x + 1) / 2 * rect.width, (1 - q.y) / 2 * rect.height, q.z];
-    });
+    const projected = this.points.map(point => this.projectRoadPoint(point, rect));
     let best = null, distance = 18;
     this.world.edges.forEach(([a, b], edge) => {
       const p = projected[a], q = projected[b];

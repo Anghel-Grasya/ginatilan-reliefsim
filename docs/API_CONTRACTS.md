@@ -88,20 +88,33 @@ Keep the ordered receiver list, warehouse, stock, fleet, vehicle and seed consta
 | `road_features`, `graph_vertices`, `graph_links`, `blocked_links` | Graph counts and count of distinct blocked edges. |
 | `strategy`, `vehicle`, `fleet`, `stock`, `demand` | Effective policy and input snapshot. |
 | `delivered`, `unmet`, `unreachable_demand`, `unused_stock` | Final pack counts. `delivered + unmet = demand` and `delivered + unused_stock = stock`. `unreachable_demand` is the part of `unmet` assigned to receivers without a route. |
-| `trips`, `makespan_min` | Count of dispatches and time of final delivery in simulated minutes, zero when there are no deliveries. Warehouse return time is outside this metric. |
+| `trips`, `makespan_min`, `delivery_completed_min` | Count of dispatches, legacy time of final arrival, and time of final unloading completion, respectively. Both times are in simulated minutes and are zero when there are no deliveries. The replay duration includes returns. |
 | `destinations` | Array of `{id, name, node, demand, delivered, unmet, reachable, distance_m}`. `node` is a Python graph node ID. Distance is one way under the scenario closures, or null when no route exists. |
 | `events`, `event_count` | At most the first 500 events sorted by full simulation time, vehicle number, then emission order for exact ties. Displayed minutes are rounded to two decimal places. `event_count` gives the full count. |
 | `assumptions` | Text disclosing that the sites and logistics inputs are illustrative. |
 
-An event is `{minute, vehicle, type, destination, destination_id, quantity}`. `vehicle` is a one-based fleet number, independent of graph IDs. `destination` is a display name, `destination_id` joins to the receiver's stable `id`, and `quantity` is integer packs. `LOAD` marks the start of a four-minute loading delay. `DEPART` follows loading. `ARRIVE_AND_DELIVER` marks arrival and records delivery. A three-minute unloading delay and return travel precede reuse. Travel time in either direction is `distance_m / 1000 / speed_kmh × 60`. Aggregates use the complete run. The UI previews route ETA and input arithmetic separately from actual DES output and shows the last 12 events in the returned event slice.
+The top-level summary event is `{minute, vehicle, type, destination, destination_id, quantity}`. For compatibility its phases are `LOAD`, `DEPART`, and `ARRIVE_AND_DELIVER`. The last name is the arrival alias used by older clients and matches the legacy arrival-based `makespan_min`. For playback, consume `DELIVER` in the versioned timeline. Its timestamp is after unloading. Aggregates use the complete run.
 
-The current dashboard can keep sending its existing example-mode payload and reading the same result fields. A future fixed-scenario UI must send `scenario_id` and `destinations`, omit `end`, handle null distances, and join events and receivers by ID. Existing `/api/world`, `/api/route`, node IDs and edge IDs continue to work as documented above.
+The dashboard submits a fixed scenario with one explicit synthetic receiving point. API callers can provide several receivers or use the existing example-mode contract. Existing `/api/world`, `/api/route`, node IDs and edge IDs continue to work as documented above.
 
-## Proposed additions for later review
+## Vehicle playback timeline
 
-These proposals are outside the implemented API. Review fixture examples together before adding fields. Keep current request/response behavior for existing callers and include a graph fingerprint in persisted experiment data.
+Set `include_playback: true` on the same `POST /api/simulate` request, in either mode. The field is boolean and defaults to `false`. Python runs and returns the simulation once. The optional `playback` object contains the following fields.
 
-| Need | Minimal proposed interface | Acceptance behavior |
-| --- | --- | --- |
-| Accurate playback, if time permits | Agreed additive or versioned payload with stable per-run `trip_id`, outbound and return route node sequences or matching edge sequences, and explicit unload-completion and return phases. | Frontend consumes Python timings in order, including simultaneous events and returns. Replay or a clearly labeled summary handles a truncated event stream. |
-| Terrain swap | GIS artifact boundary described in the team plan. Browser reads a validated height grid, documented metadata, WGS84 lon/lat order, finite heights and units. | Existing graph hash/IDs and route output match flat mode. Outside-area or invalid samples follow the documented display fallback. |
+| Field | Meaning |
+| --- | --- |
+| `version` | `1` |
+| `duration_min` | Full-precision last event time through return and availability. Zero if no trips dispatch. |
+| `vehicles` | `[{id, type, start_node}]`. IDs are one-based per run. Every vehicle is available at its Python warehouse node at time zero. |
+| `routes` | Object keyed by reachable destination ID. Each value contains `nodes`, `return_nodes`, and `distance_m`. Both sequences use Python graph IDs. Static closures and the current undirected graph allow the return to retrace the outbound route. An unreachable receiver has no route entry. |
+| `events` | Full list of `{minute, vehicle, trip_id, type, destination, destination_id, quantity}`. `trip_id` is one-based in dispatch order within the run. Full-precision minutes are sorted by time, vehicle ID and original phase order for exact ties. This list is independent of the 500-event cap on the legacy summary. |
+
+| Phase | Operation |
+| --- | --- |
+| `LOAD` | Reserve packs at the warehouse and for the receiver. Available stock decreases and the vehicle loads. |
+| `LOAD_COMPLETE`, `DEPART` | After four minutes, the reserved packs are on board and the vehicle starts the outbound path. |
+| `ARRIVE` | Vehicle reaches the receiver and starts unloading. Delivered packs and remaining demand are unchanged at arrival. |
+| `DELIVER`, `RETURN_DEPART` | Three minutes after arrival, unloading completes. Credit delivered packs and free the vehicle cargo. The vehicle immediately starts the return path empty. |
+| `RETURN_ARRIVE`, `AVAILABLE` | The vehicle returns to the warehouse and can accept new demand immediately. This closes a returned trip. |
+
+Travel time is `distance_m / 1000 / speed_kmh × 60` in each direction. The browser uses the two Python movement intervals and interpolates by projected horizontal path length along each supplied sequence. It samples terrain for display elevation at the interpolated position. Coincident vehicles may share a position and have separate color-coded badges. Playback speed and pause controls apply only to the browser clock. Top-level `unmet` and per-site `unmet` are final outcomes. During playback, remaining demand falls only on `DELIVER`, and warehouse supply plus loading, onboard, and delivered packs equals initial stock. The dashboard uses `delivery_completed_min` when comparing variants.

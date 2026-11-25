@@ -9,3 +9,4 @@ async function request(url, payload) {
 }
 export const loadWorld = () => request('/api/world');
 export const routeFromPython = payload => request('/api/route', payload);
+export const simulateFromPython = payload => request('/api/simulate', payload);

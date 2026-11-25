@@ -5,11 +5,15 @@ import {spawn} from 'node:child_process';
 import {mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {reviewPlayback} from './playback_browser.mjs';
 
 const out = new URL('../docs/evidence/', import.meta.url);
-mkdirSync(out, {recursive: true});
+const playbackMode = process.argv.find(arg => ['--playback', '--playback-single'].includes(arg));
+const baseUrl = new URL(process.env.RELIEFSIM_REVIEW_URL || 'http://127.0.0.1:8000');
+if (!playbackMode) mkdirSync(out, {recursive: true});
 const profile = mkdtempSync(join(tmpdir(), 'reliefsim-chrome-'));
-const chrome = spawn(process.argv[2] || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
+const executable = process.argv.slice(2).find(arg => !arg.startsWith('--'));
+const chrome = spawn(executable || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
   '--headless=new', '--remote-debugging-port=9227', `--user-data-dir=${profile}`,
   '--no-first-run', '--no-default-browser-check', '--window-size=1600,1200', 'about:blank',
 ], {windowsHide: true, stdio: 'ignore'});
@@ -58,10 +62,16 @@ try {
   await call('Network.setCacheDisabled', {cacheDisabled: true});
   await call('Network.setBlockedURLs', {urls: ['https://*']});
   await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
+  if (playbackMode) {
+    const result = await reviewPlayback({call, evaluate, waitFor, pause, profile, baseUrl,
+      singleOnly: playbackMode === '--playback-single'});
+    console.log(JSON.stringify(result, null, 2));
+    if (errors.length) throw new Error(JSON.stringify(errors));
+  } else {
   const evidence = {browser: await call('Browser.getVersion'), views: [], errors};
   for (const mode of ['flat', 'terrain']) {
     await call('Network.emulateNetworkConditions', {offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1});
-    await call('Page.navigate', {url: `http://127.0.0.1:8000/${mode === 'terrain' ? '?view=terrain' : ''}`});
+    await call('Page.navigate', {url: new URL(mode === 'terrain' ? '/?view=terrain' : '/', baseUrl).href});
     await waitFor('!!window.ReliefSimState');
     await evaluate('document.getElementById("loadDemo").click()');
     await waitFor('document.getElementById("routeStatus").textContent.includes("780 vertices")');
@@ -111,13 +121,14 @@ try {
   }
   await call('Network.emulateNetworkConditions', {offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1});
   await call('Network.setBlockedURLs', {urls: ['https://*', '*assets/gis/terrain.json']});
-  await call('Page.navigate', {url: 'http://127.0.0.1:8000/?view=terrain'});
+  await call('Page.navigate', {url: new URL('/?view=terrain', baseUrl).href});
   await waitFor('!!window.ReliefSimState && document.getElementById("sceneStatus").textContent.includes("assets unavailable")');
   evidence.missingTerrainFallback = await evaluate('document.getElementById("sceneStatus").textContent');
   writeFileSync(new URL('browser-review.json', out), JSON.stringify(evidence, null, 2));
   console.log(JSON.stringify(evidence, null, 2));
   if (errors.length || evidence.views.some(v => v.externalRequests.length || v.idleFrames !== 0
       || !v.offlineCamera || !v.delivered.includes('500 packs'))) process.exitCode = 1;
+  }
 } finally {
   socket?.close();
   chrome.kill();

@@ -1,4 +1,4 @@
-﻿GINATILAN RELIEFSIM — MILESTONE 2: THREE.JS GIS + PYTHON ENGINE
+﻿GINATILAN RELIEFSIM — MILESTONE 3: PYTHON-DRIVEN VEHICLE PLAYBACK
 Updated 25 November 2026. General-calamity academic demonstration, PC 212.
 
 START (Windows PowerShell)
@@ -14,8 +14,15 @@ START (Windows PowerShell)
 5. Try Top-down / Isometric 3D, drag to orbit, right-drag to pan, scroll to zoom.
 6. Select Warehouse / Receiving point, then click near a road to change a site.
 7. Block / reopen road toggles a clicked graph link and recalculates in Python.
-8. Run Python simulation retains the existing multi-destination engine.
-9. Ctrl+C in the server terminal stops the server.
+8. Start with 1 truck and 100 packs of starting stock and receiver demand.
+   Click Run Python simulation, then Start. Use Pause/Resume, Reset playback,
+   speed and Follow vehicle above the map. At 1x, one real second plays one
+   simulated minute. The selected receiver gets all of the specified demand.
+9. Block a link and run again with the same inputs. Compare Python runs below
+   the map. An isolated receiver retains its unmet demand in the results.
+10. Ctrl+C in the server terminal stops the server.
+
+See docs/MILESTONE_3_PLAYBACK.md for the walkthrough and verification.
 
 TERRAIN TECHNOLOGY EVALUATION (25 November 2026)
 Open http://127.0.0.1:8000/?view=terrain for the free, offline terrain POC.
@@ -35,7 +42,7 @@ WHAT IS VERIFIED / ASSUMED?
 - Public secondary sources: supplied OSM roads / geoBoundaries attribution.
   GIS inspection does not establish survey accuracy, road safety or passability.
 - LGU-confirmed records: none supplied.
-- Illustrative: selected facilities, synthetic additional destinations, closures,
+- Illustrative: selected facilities, example API destinations, closures,
   supplies, fleet, speeds, capacities, demand and service times.
 - Missing: independently validated elevation, official facilities, fleet/demand
   history and access rules. The optional terrain view has public resampled DEM
@@ -43,8 +50,9 @@ WHAT IS VERIFIED / ASSUMED?
   include assumptions. The default map remains flat.
 
 CHECKS
-python -m unittest discover -v          (21 Python tests; 17 pre-existing)
-node --test test_geo.mjs test_terrain.mjs (6 JS tests; 3 pre-existing)
+python -m unittest discover -v
+node --test test_geo.mjs test_terrain.mjs test_playback.mjs
+node tools/browser_review.mjs --playback (running local server and Chrome)
 
 The APIs, datasets and projection passed automated checks. Both views were also
 checked in installed headless Chrome, including route/DES output, native mouse
@@ -61,11 +69,9 @@ web/: projection, real Three.js scene and Python API client.
 app.js / python-ui.js: dashboard and Python integration.
 Original GeoJSON and data.js: preserved; data.js is no longer loaded by the UI.
 
-Current DES limitations remain: simultaneous loading, synthetic destinations
-chosen after closures, no explicit return events, final delivery excludes last
-return, events truncated at 500. Vehicle animation, chase camera, event playback,
-CSV, additional metrics and fixed-scenario comparisons belong to milestones 3–7.
-No fake JavaScript dispatch animation is presented as simulated delivery.
+Current DES assumptions include simultaneous loading, constant travel speed,
+fixed service times and undirected roads. The legacy summary caps events at 500.
+The playback response includes every event through return and availability.
 
 DATA ATTRIBUTION
 OpenStreetMap contributors (ODbL) / geoBoundaries, per supplied documentation.

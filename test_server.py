@@ -144,7 +144,7 @@ class APITests(unittest.TestCase):
 
     def test_local_scene_modules_are_served(self):
         for path in ('/app.js', '/web/scene.js', '/web/geo.mjs', '/web/api.js',
-                     '/vendor/three.module.js', '/vendor/OrbitControls.js'):
+                     '/web/playback.mjs', '/vendor/three.module.js', '/vendor/OrbitControls.js'):
             with self.subTest(path=path):
                 status, content_type, data = self.request(path)
                 self.assertEqual(status, 200)
@@ -154,6 +154,19 @@ class APITests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b'"three":"./vendor/three.module.js"', page)
         self.assertNotIn(b'<script src="data.js"', page)
+
+    def test_fixed_playback_has_python_route_and_delivery_after_arrival(self):
+        request = {
+            'scenario_id': 'http-playback', 'start': 3215, 'destinations': [{'node': 2924, 'demand': 100}],
+            'stock': 100, 'fleet': 1, 'include_playback': True,
+        }
+        status, _, data = self.request('/api/simulate', request)
+        self.assertEqual(status, 200)
+        timeline = json.loads(data)['playback']
+        self.assertEqual(timeline['routes']['synthetic-node-2924']['nodes'], GRAPH.shortest(3215, 2924)['nodes'])
+        phase = {event['type']: event['minute'] for event in timeline['events']}
+        self.assertAlmostEqual(phase['DELIVER'] - phase['ARRIVE'], 3.0)
+        self.assertEqual(phase['RETURN_ARRIVE'], timeline['duration_min'])
 
 
 if __name__ == '__main__':

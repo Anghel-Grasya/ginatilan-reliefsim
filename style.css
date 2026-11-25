@@ -27,5 +27,28 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .overlay-legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:9px;border-top:1px solid #365064;padding-top:9px}
 .legend span{white-space:nowrap}
 .metric b{font-size:25px;overflow-wrap:anywhere}
+.playback-bar{margin:0 9px 12px;padding:10px 12px;background:#12243a;border:1px solid #35516b;border-radius:10px}
+.playback-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.playback-buttons button,.playback-buttons select{font-size:13px;padding:7px 9px;margin:0;width:auto}
+.playback-buttons label{margin:0 0 0 5px;font-size:13px}
+.playback-readout{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 13px;margin-top:9px;font-size:14px}
+#simClock{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;color:#a9f3db}
+.playback-rate{margin:4px 0 0;font-size:13px;color:#a9bcce}
+.vehicle-label{font-size:12px;font-weight:800;z-index:1}
+.live-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.live-stats div{background:#162a3c;border:1px solid #28475b;border-radius:7px;padding:8px}
+.live-stats dt,.unreachable span{font-size:13px;color:#b7cbdf}
+.live-stats dd{margin:3px 0 0;font-size:20px;font-weight:750;font-variant-numeric:tabular-nums}
+.unreachable{font-size:14px;color:#ffd6aa}
+.unreachable span,.vehicle-rows span{display:block}
+.vehicle-rows,.playback-events{list-style:none;margin:0;padding:0}
+.vehicle-rows li,.playback-events li{border-bottom:1px solid #29405a;padding:7px 0;font-size:13px}
+.vehicle-rows span{color:#b7cbdf;margin-top:2px}
+.run-comparison{border:1px solid #35516b;border-radius:10px;padding:12px;margin-top:9px}
+.run-comparison h2{margin:0 0 8px}
+.run-comparison p{font-size:13px;color:#b7cbdf}
+.comparison-scroll{overflow-x:auto}
+.run-comparison table{border-collapse:collapse;width:100%;font-size:13px;text-align:left}
+.run-comparison th,.run-comparison td{padding:7px;border-bottom:1px solid #29405a;vertical-align:top}
 @media(min-width:1051px){.layout{grid-template-columns:280px minmax(350px,1fr) 260px}}
 @media(max-width:650px){.mapwrap{height:580px}.maptools{gap:5px}.legend{left:9px;right:9px;bottom:9px}.mapnote{left:9px;top:9px}.boundary-label{font-size:8px}}
