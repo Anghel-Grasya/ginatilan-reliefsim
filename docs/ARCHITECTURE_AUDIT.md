@@ -52,6 +52,8 @@ The inverse uses x/z to recover lon/lat. North is negative z. The Python edge di
 
 ## Verified limitations and experiment impact
 
+The table records behavior at the audited commit. The closure and replacement findings motivated the fixed-scenario implementation. See the [current simulation contract](API_CONTRACTS.md#fixed-scenarios) and [paired results](../experiments/README.md) for behavior after that change.
+
 | Check | Observed result | Consequence |
 | --- | --- | --- |
 | Demo nodes `3215 → 2924` | 14,284.72 m, 780 vertices. Default DES delivers 500 packs in six trips, with 300 unmet and final delivery at 99 min. | Repeatable regression fixture. Facilities and inputs are illustrative. |

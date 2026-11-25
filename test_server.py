@@ -96,6 +96,52 @@ class APITests(unittest.TestCase):
             with self.subTest(path=path, payload=payload):
                 self.assertEqual(self.request(path, payload)[0], 400)
 
+    def test_fixed_scenario_contract_keeps_closed_receiver(self):
+        payload = {
+            'scenario_id': 'isolated-receiver', 'seed': 42,
+            'start': WORLD['demo']['start'], 'blocked': [2907, 2908], 'stock': 25,
+            'destinations': [{'id': 'receiver-a', 'node': WORLD['demo']['end'], 'demand': 25}],
+            'graph_sha256': WORLD['metadata']['sha256']['ginatilan_roads_clipped.geojson'],
+        }
+        status, content_type, data = self.request('/api/simulate', payload)
+        self.assertEqual(status, 200)
+        self.assertIn('application/json', content_type)
+        output = json.loads(data)
+        self.assertEqual(output['scenario_mode'], 'fixed')
+        self.assertEqual(output['seed'], 42)
+        self.assertEqual(output['unused_stock'], 25)
+        self.assertEqual(output['destinations'], [{
+            'id': 'receiver-a', 'name': 'Synthetic receiving point at node 2924',
+            'node': 2924, 'demand': 25, 'delivered': 0, 'unmet': 25,
+            'distance_m': None, 'reachable': False,
+        }])
+        status, _, data = self.request('/api/simulate', {**payload, 'blocked': []})
+        self.assertEqual(status, 200)
+        output = json.loads(data)
+        self.assertEqual(output['delivered'], 25)
+        self.assertTrue(all(event['destination_id'] == 'receiver-a' for event in output['events']))
+
+    def test_invalid_fixed_inputs_return_400_without_falling_back(self):
+        site = {'id': 'receiver-a', 'node': WORLD['demo']['end'], 'demand': 25}
+        payload = {'scenario_id': 'validate-inputs', 'start': WORLD['demo']['start'], 'destinations': [site]}
+        for invalid in (
+            {'destinations': None}, {'destinations': []},
+            {'destinations': [{**site, 'node': True}]},
+            {'destinations': [{**site, 'node': len(GRAPH.nodes)}]},
+            {'destinations': [{**site, 'demand': 1.5}]},
+            {'destinations': [site, {**site, 'node': 0}]},
+            {'destinations': [{**site, 'demand': 100000}, {**site, 'id': 'receiver-b'}]},
+            {'seed': False}, {'seed': -1}, {'seed': 2**32}, {'scenario_id': ''},
+            {'stock': 3.5}, {'fleet': True}, {'demand': 30}, {'end': site['node']},
+            {'graph_sha256': 'different-source'}, {'facility_source': 'lgu_verified'},
+        ):
+            with self.subTest(invalid=invalid):
+                status, _, data = self.request('/api/simulate', {**payload, **invalid})
+                self.assertEqual(status, 400)
+                self.assertTrue(json.loads(data)['error'])
+        status, _, _ = self.request('/api/simulate', {'start': payload['start'], 'scenario_id': 'no-destinations'})
+        self.assertEqual(status, 400)
+
     def test_local_scene_modules_are_served(self):
         for path in ('/app.js', '/web/scene.js', '/web/geo.mjs', '/web/api.js',
                      '/vendor/three.module.js', '/vendor/OrbitControls.js'):

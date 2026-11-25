@@ -2,6 +2,8 @@
 
 Prepared 25 November 2026 for the December academic submission. Use the existing Python discrete-event simulation and Three.js frontend with the supplied Ginatilan roads. Review the GitHub baseline, local terrain proof of concept, and current API contracts before starting implementation. [Architecture audit](docs/ARCHITECTURE_AUDIT.md) · [API contracts](docs/API_CONTRACTS.md)
 
+The fixed-destination entry point and synthetic fixture are available on `feature/fixed-simulation-scenarios`. Johann can use the checked-in fixture to validate the experiment runner. [Scenario manifest and paired run example](experiments/README.md)
+
 ## Ownership and handoff
 
 | Owner | Files and work area | Output for the next owner |
