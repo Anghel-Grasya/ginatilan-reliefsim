@@ -77,7 +77,9 @@ git branch --show-current
 git status
 $expectedRemote = 'https://github.com/Anghel-Grasya/ginatilan-reliefsim.git'
 if ((git remote get-url origin) -ne $expectedRemote -or (git remote get-url --push origin) -ne $expectedRemote) { throw 'Unexpected repository; stop.' }
-# Continue only in this project's folder, on main, with the verified remote.
+# Update the local main baseline from the verified remote, then create or switch to a feature branch for work.
+git switch main
+if ($LASTEXITCODE -ne 0) { throw 'Resolve the branch switch before pulling.' }
 git pull --ff-only origin main
 ```
 
@@ -102,14 +104,17 @@ git commit -m "Describe the change"
 git remote -v
 $expectedRemote = 'https://github.com/Anghel-Grasya/ginatilan-reliefsim.git'
 if ((git remote get-url origin) -ne $expectedRemote -or (git remote get-url --push origin) -ne $expectedRemote) { throw 'Unexpected repository; stop.' }
-# Continue only if both URLs are this project's verified GitHub repository.
-git push origin main
+# Continue only from your feature branch and with both URLs verified.
+if ((git branch --show-current) -in @('main', '')) { throw 'Switch to your feature branch before pushing.' }
+git push -u origin HEAD
 ```
 
 Replace `path/to/changed-file` with real project files; repeat `git add` for each
 intended change. Review staged files for credentials, private data and generated
 artifacts before committing. `.gitignore` excludes Python caches, virtual
 environments, `.env` secrets, editor settings, test caches and logs.
+Open a pull request from the feature branch for review. See [team ownership and
+integration checkpoints](TEAM_IMPLEMENTATION_PLAN.md).
 `.env.example` is permitted only if it contains placeholders rather than secrets.
 Do not force-add ignored files. Keep source, tests, documentation, vendored license
 and required public GIS files.
