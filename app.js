@@ -2,6 +2,7 @@ import {loadWorld, routeFromPython} from './web/api.js';
 import {GISScene} from './web/scene.js';
 import {ROAD_STYLES} from './web/geo.mjs';
 import {setupPlayback} from './python-ui.js';
+import {setupReference} from './lgu-ui.js';
 
 const $ = id => document.getElementById(id);
 let scene, world, start = null, end = null, mode = 'start', route = null;
@@ -9,6 +10,7 @@ const blocks = new Set();
 let revision = 0;
 let routeRevision = 0;
 let clearPlayback;
+let referenceActive = false;
 
 function message(text) {
   const row = document.createElement('div');
@@ -69,6 +71,7 @@ async function calculateRoute() {
 }
 
 function pick(selection) {
+  if (referenceActive) return;
   if (mode === 'block') {
     if (blocks.has(selection.edge)) blocks.delete(selection.edge);
     else blocks.add(selection.edge);
@@ -125,7 +128,8 @@ async function initialize() {
     document.querySelectorAll('[data-scene-control]').forEach(button => { button.disabled = false; });
     $('runPython').disabled = false;
     window.ReliefSimState = () => ({start, end, blocks: [...blocks], revision});
-    clearPlayback = setupPlayback({scene, world, getState: window.ReliefSimState, message});
+    const playback = setupPlayback({scene, world, getState: window.ReliefSimState, message});
+    clearPlayback = playback.clear;
     window.ReliefSimDiagnostics = (nodeIds = []) => ({
       frames: scene.frames || 0, calls: scene.renderer.info.render.calls,
       triangles: scene.renderer.info.render.triangles,
@@ -179,6 +183,14 @@ async function initialize() {
       });
     }
     updatePreview();
+    setupReference({
+      scene, playback, message,
+      onScenarioChange(active) {
+        referenceActive = active;
+        invalidate();
+        if (!active && start !== null && end !== null) calculateRoute();
+      },
+    });
     message(`Loaded ${meta.road_features} road features from the unchanged GIS files; Python supplies all graph IDs.`);
   } catch (error) {
     $('sceneStatus').textContent = `3D scene unavailable: ${error.message}. Use the Python server and a WebGL2-capable browser.`;

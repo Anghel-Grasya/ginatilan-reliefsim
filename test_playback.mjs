@@ -56,6 +56,19 @@ test('arrival keeps cargo and demand until Python delivery, return completes the
   assert.deepEqual([player.pose(vehicle).x, player.pose(vehicle).z], [0, 0]);
 });
 
+test('Python request events without a vehicle appear in playback without changing inventory', () => {
+  const result = fixture();
+  result.playback.events.unshift({type: 'REQUEST', minute: 0, vehicle: null, trip_id: null,
+    destination_id: 'unsnapped', destination: 'Unreachable candidate', quantity: 10});
+  result.demand += 10;
+  const player = new Playback(result, points);
+  assert.equal(player.start()[0].type, 'REQUEST');
+  assert.equal(player.demand, 110);
+  assert.equal(player.vehicles.get(1).loading, 100);
+  player.advance(27);
+  assert.equal(player.demand, 10);
+});
+
 test('pause holds positions, resume advances time and reset restores inventory', () => {
   const player = new Playback(fixture(), points);
   player.start();

@@ -6,11 +6,13 @@ import {mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {reviewPlayback} from './playback_browser.mjs';
+import {reviewReference} from './lgu_browser.mjs';
 
 const out = new URL('../docs/evidence/', import.meta.url);
 const playbackMode = process.argv.find(arg => ['--playback', '--playback-single'].includes(arg));
+const referenceMode = process.argv.includes('--lgu');
 const baseUrl = new URL(process.env.RELIEFSIM_REVIEW_URL || 'http://127.0.0.1:8000');
-if (!playbackMode) mkdirSync(out, {recursive: true});
+if (!playbackMode && !referenceMode) mkdirSync(out, {recursive: true});
 const profile = mkdtempSync(join(tmpdir(), 'reliefsim-chrome-'));
 const executable = process.argv.slice(2).find(arg => !arg.startsWith('--'));
 const chrome = spawn(executable || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
@@ -62,7 +64,11 @@ try {
   await call('Network.setCacheDisabled', {cacheDisabled: true});
   await call('Network.setBlockedURLs', {urls: ['https://*']});
   await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
-  if (playbackMode) {
+  if (referenceMode) {
+    const result = await reviewReference({call, evaluate, waitFor, pause, profile, baseUrl});
+    console.log(JSON.stringify(result, null, 2));
+    if (errors.length) throw new Error(JSON.stringify(errors));
+  } else if (playbackMode) {
     const result = await reviewPlayback({call, evaluate, waitFor, pause, profile, baseUrl,
       singleOnly: playbackMode === '--playback-single'});
     console.log(JSON.stringify(result, null, 2));

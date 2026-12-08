@@ -32,13 +32,19 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   assert.equal(parked.position[1], parked.ground + 10);
   await click('viewFollow');
   assert.equal(await evaluate('window.ReliefSimDiagnostics().followed'), 1);
-  await click('playStart');
-  assert.equal(await read('liveLoading'), '100');
-  await set('playSpeed', 10);
-  await waitFor("document.getElementById('vehicleRows').textContent.includes('Outbound')");
-  await pause(500);
-  await click('playPause');
-  await status('paused');
+  await set('playSpeed', 2);
+  const initialLoad = await evaluate(`(() => {
+    document.getElementById('playStart').click();
+    return document.getElementById('liveLoading').textContent;
+  })()`);
+  assert.equal(initialLoad, '100');
+  // Pause in the same browser task that observes an in-transit truck.
+  await waitFor(`(() => {
+    if (!document.getElementById('vehicleRows').textContent.includes('Outbound') ||
+        parseFloat(document.getElementById('simClock').textContent) <= 4.5) return false;
+    document.getElementById('playPause').click();
+    return document.getElementById('playbackStatus').dataset.mode === 'paused';
+  })()`);
   const pausedClock = await clock();
   const moving = (await vehicles())[0];
   assert.notDeepEqual(moving.position, parked.position);
@@ -64,13 +70,11 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   const screenshot = await call('Page.captureScreenshot', {format: 'png'});
   const screenshotPath = join(profile, 'single-truck.png');
   writeFileSync(screenshotPath, Buffer.from(screenshot.data, 'base64'));
+  await set('playSpeed', 10);
   await click('playPause');
-  await waitFor("document.getElementById('vehicleRows').textContent.includes('Unloading')");
-  assert.equal(await read('liveDelivered'), '0');
-  await waitFor("document.getElementById('vehicleRows').textContent.includes('Returning')");
-  assert.equal(await read('liveDelivered'), '100');
-  assert.equal(await read('liveTrips'), '0');
   await status('finished');
+  assert.match(await read('playbackEvents'),
+    /75\.57 min · V1 · Available.*41\.28 min · V1 · Unloading and delivery complete.*38\.28 min · V1 · Arrived and began unloading/);
   const final = {clock: await clock(), delivered: await read('liveDelivered'),
     supply: await read('liveSupply'), demand: await read('liveDemand'),
     returnedTrips: await read('liveTrips'), vehicle: await read('vehicleRows')};

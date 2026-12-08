@@ -1,9 +1,11 @@
 """Exercise actual HTTP requests against the real Python engine and datasets."""
 import http.client
 import json
+import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
+from unittest.mock import patch
 
 from server import GRAPH, WORLD, Handler
 
@@ -26,11 +28,11 @@ class APITests(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join()
 
-    def request(self, path, payload=None, method=None):
+    def request(self, path, payload=None, method=None, headers=None):
         connection = http.client.HTTPConnection(*self.server.server_address, timeout=5)
         body = None if payload is None else json.dumps(payload)
         connection.request(method or ('GET' if payload is None else 'POST'), path, body,
-                           {'Content-Type': 'application/json'})
+                           {'Content-Type': 'application/json', **(headers or {})})
         response = connection.getresponse()
         status, content_type, data = response.status, response.getheader('Content-Type'), response.read()
         connection.close()
@@ -43,6 +45,26 @@ class APITests(unittest.TestCase):
         self.assertEqual(world['metadata']['road_features'], 161)
         self.assertEqual(world['nodes'], GRAPH.nodes)
         self.assertEqual(world['edges'], [list(edge) for edge in GRAPH.edges])
+
+    def test_private_kit_and_directory_listings_are_unavailable(self):
+        for path in ('/Ginatilan_LGU_Integration_Kit/', '/data/lgu_private/',
+                     '/Ginatilan_LGU_Integration_Kit/affected_population_odette_2021.csv',
+                     '/%47inatilan_LGU_Integration_Kit/affected_population_odette_2021.csv',
+                     '/assets/../Ginatilan_LGU_Integration_Kit/scenario_candidate_odette_2021.json'):
+            for method in ('GET', 'HEAD'):
+                with self.subTest(path=path, method=method):
+                    self.assertEqual(self.request(path, method=method)[0], 404)
+
+    def test_reference_requires_local_origin_and_a_local_kit(self):
+        payload = {'scenario': 'odette'}
+        status, _, _ = self.request('/api/lgu', payload, headers={'Origin': 'https://example.test'})
+        self.assertEqual(status, 403)
+        status, _, _ = self.request('/api/lgu', payload, headers={'Host': 'example.test'})
+        self.assertEqual(status, 403)
+        with tempfile.TemporaryDirectory() as empty, patch.dict('os.environ', {'RELIEFSIM_LGU_DIR': empty}):
+            status, _, data = self.request('/api/lgu', payload)
+        self.assertEqual(status, 503)
+        self.assertIn('Local LGU kit unavailable', json.loads(data)['error'])
 
     def test_demo_route_matches_python_engine(self):
         selection = WORLD['demo']

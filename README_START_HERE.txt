@@ -1,6 +1,12 @@
 ﻿GINATILAN RELIEFSIM — MILESTONE 3: PYTHON-DRIVEN VEHICLE PLAYBACK
 Updated 25 November 2026. General-calamity academic demonstration, PC 212.
 
+DECEMBER 9 LGU INTEGRATION
+See DEMO_DEC9.md for local kit setup, the timed walkthrough and test commands.
+Open http://127.0.0.1:8000/?view=terrain&scenario=odette for the Odette reference.
+2021 affected-family counts and 2022 candidate facilities have distinct source
+years. Demand, fleet operations and the closure are illustrative.
+
 START (Windows PowerShell)
 1. Open a terminal in this folder.
 2. Run: python server.py
@@ -41,7 +47,8 @@ WHAT IS VERIFIED / ASSUMED?
   six connected components, geographic coordinate ranges and original checksums.
 - Public secondary sources: supplied OSM roads / geoBoundaries attribution.
   GIS inspection does not establish survey accuracy, road safety or passability.
-- LGU-confirmed records: none supplied.
+- Local LGU integration: DROMIC impact counts and a 2022 candidate facility list
+  are available when the academic kit is present. The GIS sandbox uses sample sites.
 - Illustrative: selected facilities, example API destinations, closures,
   supplies, fleet, speeds, capacities, demand and service times.
 - Missing: independently validated elevation, official facilities, fleet/demand

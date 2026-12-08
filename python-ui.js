@@ -4,6 +4,7 @@ import {Playback} from './web/playback.mjs';
 const $ = id => document.getElementById(id);
 const format = value => value.toLocaleString();
 const phases = {
+  REQUEST: 'Assumed demand requested',
   LOAD: 'Loading started', LOAD_COMPLETE: 'Loading complete', DEPART: 'Departed',
   ARRIVE: 'Arrived and began unloading', DELIVER: 'Unloading and delivery complete',
   RETURN_DEPART: 'Began return', RETURN_ARRIVE: 'Returned', AVAILABLE: 'Available',
@@ -16,6 +17,9 @@ export function setupPlayback({scene, world, getState, message}) {
   let comparisonKey = null;
   let comparisonRuns = [];
   let vehicleRows = new Map();
+  let mapRoutes = false;
+  let routeShown = null;
+  let firstTrips = new Map();
   const graphHash = world.metadata.sha256['ginatilan_roads_clipped.geojson'];
 
   const text = (id, value) => {
@@ -32,7 +36,20 @@ export function setupPlayback({scene, world, getState, message}) {
     $('playStart').disabled = mode !== 'ready';
     $('playPause').disabled = mode !== 'running' && mode !== 'paused';
     text('playPause', mode === 'paused' ? 'Resume' : 'Pause');
-    for (const id of ['playReset', 'playSpeed', 'followVehicle', 'viewFollow']) $(id).disabled = !player;
+    for (const id of ['playReset', 'playSpeed']) $(id).disabled = !player;
+    for (const id of ['followVehicle', 'viewFollow']) $(id).disabled = !player?.vehicles.size;
+  }
+
+  function renderVehicleRoute() {
+    if (!mapRoutes) return;
+    const id = Number($('followVehicle').value);
+    const site = player.vehicles.get(id)?.destinationId ?? firstTrips.get(id);
+    const route = player.timeline.routes[site];
+    if (route === routeShown) return;
+    routeShown = route;
+    scene.showRoute(route?.nodes ?? []);
+    text('distance', route ? `${(route.distance_m / 1000).toFixed(2)} km` : '—');
+    text('eta', route ? `${(route.distance_m / 1000 / player.result.speed_kph * 60).toFixed(1)} min` : '—');
   }
 
   function render() {
@@ -51,6 +68,7 @@ export function setupPlayback({scene, world, getState, message}) {
       if (row.textContent !== description) row.textContent = description;
     }
     scene.updateVehicles(poses);
+    renderVehicleRoute();
     text('simClock', `${player.minute.toFixed(2)} min`);
     text('liveCargo', format(cargo));
     text('liveLoading', format(loading));
@@ -63,7 +81,8 @@ export function setupPlayback({scene, world, getState, message}) {
   function reportEvents(events) {
     for (const event of events.slice(-12)) {
       const row = document.createElement('li');
-      row.textContent = `${event.minute.toFixed(2)} min · V${event.vehicle} · ${phases[event.type]} · ${event.destination}`;
+      const vehicle = event.vehicle === null ? '' : ` · V${event.vehicle}`;
+      row.textContent = `${event.minute.toFixed(2)} min${vehicle} · ${phases[event.type]} · ${event.destination} · ${event.quantity} packs`;
       $('playbackEvents').prepend(row);
     }
     while ($('playbackEvents').children.length > 12) $('playbackEvents').lastElementChild.remove();
@@ -98,6 +117,10 @@ export function setupPlayback({scene, world, getState, message}) {
     stopFrames();
     if (player) scene.setVehicles([]);
     player = null;
+    if (mapRoutes) scene.showRoute([]);
+    mapRoutes = false;
+    routeShown = null;
+    firstTrips.clear();
     vehicleRows.clear();
     for (const id of ['vehicleRows', 'followVehicle', 'playbackEvents']) $(id).replaceChildren();
     for (const id of ['simClock', 'liveCargo', 'liveLoading', 'liveDelivered', 'liveSupply', 'liveDemand',
@@ -105,8 +128,17 @@ export function setupPlayback({scene, world, getState, message}) {
     updateControls();
   }
 
-  function loadPlayback(output) {
+  function loadPlayback(output, showVehicleRoute = false) {
+    if (output.graph_sha256 !== graphHash) throw new Error('Timeline road graph does not match the map');
     player = new Playback(output, scene.points);
+    mapRoutes = showVehicleRoute;
+    if (mapRoutes) {
+      for (const event of player.timeline.events) {
+        if (event.type === 'DEPART' && !firstTrips.has(event.vehicle)) {
+          firstTrips.set(event.vehicle, event.destination_id);
+        }
+      }
+    }
     player.setSpeed(Number($('playSpeed').value));
     scene.setVehicles(player.timeline.vehicles);
     vehicleRows = new Map(player.timeline.vehicles.map(vehicle => {
@@ -123,7 +155,7 @@ export function setupPlayback({scene, world, getState, message}) {
     }));
     const unreachable = output.destinations.filter(site => !site.reachable);
     text('unreachableDestinations', unreachable.length
-      ? unreachable.map(site => `Node ${site.node} · ${format(site.unmet)} packs unmet`).join(' · ')
+      ? unreachable.map(site => `${site.name} · ${format(site.unmet)} packs unmet`).join(' · ')
       : 'None');
     render();
   }
@@ -178,6 +210,7 @@ export function setupPlayback({scene, world, getState, message}) {
   $('viewFollow').onclick = () => scene.followVehicle(Number($('followVehicle').value));
   $('followVehicle').onchange = () => {
     if (scene.view === 'follow') scene.followVehicle(Number($('followVehicle').value));
+    renderVehicleRoute();
   };
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && player?.mode === 'running') $('playPause').click();
@@ -207,13 +240,10 @@ export function setupPlayback({scene, world, getState, message}) {
       const output = await simulateFromPython(payload);
       if (origin.revision !== getState().revision) return;
       if (!output.playback) throw new Error('Python did not return a timeline. Restart the server from the current branch.');
-      if (output.graph_sha256 !== graphHash) throw new Error('Timeline road graph does not match the map');
       loadPlayback(output);
       updateComparison(output);
       text('pythonStatus', `Timeline ready · ${format(output.unmet)} packs unmet in the final result.`);
-      text('pyDeliveries', `${format(output.delivered)} packs / ${output.trips} ${output.trips === 1 ? 'trip' : 'trips'}`);
-      text('pyUnmet', format(output.unmet));
-      text('pyMakespan', output.trips ? `${output.delivery_completed_min.toFixed(2)} min` : 'No deliveries');
+      showSummary(output);
       message(`Python run · ${output.delivered} delivered · ${output.unmet} unmet · ${output.blocked_links} closures`);
     } catch (error) {
       if (origin.revision !== getState().revision) return;
@@ -225,5 +255,18 @@ export function setupPlayback({scene, world, getState, message}) {
     }
   };
 
-  return clearPlayback;
+  function showSummary(output) {
+    text('pyDeliveries', `${format(output.delivered)} packs / ${output.trips} ${output.trips === 1 ? 'trip' : 'trips'}`);
+    text('pyUnmet', format(output.unmet));
+    text('pyMakespan', output.trips ? `${output.delivery_completed_min.toFixed(2)} min` : 'No deliveries');
+  }
+
+  return {
+    clear: clearPlayback,
+    showReference(output, speed_kph) {
+      clearPlayback();
+      loadPlayback({...output, speed_kph}, true);
+      showSummary(output);
+    },
+  };
 }

@@ -60,7 +60,7 @@ export class Playback {
     this.vehicles = new Map(this.timeline.vehicles.map(vehicle => {
       const [x, , z] = this.points[vehicle.start_node];
       return [vehicle.id, {...vehicle, status: 'Available', cargo: 0, loading: 0,
-        destination: null, leg: null, stationary: {x, z, heading: 0}}];
+        destination: null, destinationId: null, leg: null, stationary: {x, z, heading: 0}}];
     }));
   }
 
@@ -96,6 +96,7 @@ export class Playback {
   }
 
   applyEvent(event) {
+    if (event.type === 'REQUEST') return;
     const vehicle = this.vehicles.get(event.vehicle);
     const paths = this.paths.get(event.destination_id);
     switch (event.type) {
@@ -103,6 +104,7 @@ export class Playback {
         this.supply -= event.quantity;
         vehicle.loading = event.quantity;
         vehicle.destination = event.destination;
+        vehicle.destinationId = event.destination_id;
         vehicle.status = 'Loading';
         vehicle.stationary = samplePath(paths.outbound, 0);
         break;

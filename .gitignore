@@ -10,3 +10,15 @@ venv/
 .DS_Store
 Thumbs.db
 *.log
+
+# Local academic inputs and private LGU records
+/Ginatilan_LGU_Integration_Kit/
+/data/lgu_private/
+*[Uu][Pp][Ll][Ii][Ff][Tt]*.[xX][lL][sS]*
+affected_population_odette_2021.csv
+evacuation_centers_ginatilan_2022.csv
+scenario_candidate_odette_2021.json
+lgu_checklist_responses.csv
+Ginatilan_LGU_Dataset_Audit.xlsx
+reliefsim-*-results.csv
+reliefsim-*-events.csv

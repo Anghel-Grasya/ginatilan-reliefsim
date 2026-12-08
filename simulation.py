@@ -174,9 +174,20 @@ def simulate(graph, req):
     if not isinstance(vehicle, str) or vehicle not in SPEED or strategy not in ('nearest', 'priority'):
         raise ValueError('Unknown vehicle/strategy')
 
+    return run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand,
+                        vehicle, strategy, include_playback, scenario,
+                        capacity=CAPACITY[vehicle], speed=SPEED[vehicle])
+
+
+def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand,
+                 vehicle, strategy, include_playback, scenario, *, capacity, speed,
+                 pack_service=None, facility_source='synthetic'):
+    """Dispatch validated inputs. A site without a graph node remains unmet."""
+    destinations = [site.copy() for site in destinations]
     routes = {}
     for destination in destinations:
-        route = graph.shortest(start, destination['node'], blocked)
+        node = destination['node']
+        route = graph.shortest(start, node, blocked) if start is not None and node is not None else None
         destination.update(delivered=0, reachable=route is not None,
                            distance_m=route['distance_m'] if route is not None else None)
         if include_playback and route is not None:
@@ -184,8 +195,6 @@ def simulate(graph, req):
             # path is also the modeled return path, in reverse traversal order.
             routes[destination['id']] = {**route, 'return_nodes': route['nodes'][::-1]}
 
-    capacity = CAPACITY[vehicle]
-    speed = SPEED[vehicle]
     # Events are ordered by simulation time; a vehicle can be dispatched again after returning.
     eventq = []
     events = []
@@ -208,6 +217,14 @@ def simulate(graph, req):
         site = destinations[index]
         return site['demand'] - site['delivered'] - reserved[index]
 
+    if pack_service is not None:
+        for site in destinations:
+            if site['demand']:
+                events.append({'minute': 0.0, 'vehicle': None, 'type': 'REQUEST', 'trip_id': None,
+                               'destination': site['name'], 'destination_id': site['id'],
+                               'quantity': site['demand']})
+
+    distance_driven = 0.0
     while eventq:
         tm, vehicle_id, kind, destination_index, load, trip_id = heapq.heappop(eventq)
         if kind == 'ready':
@@ -229,7 +246,8 @@ def simulate(graph, req):
             remaining_stock -= load
             trip_count += 1
             travel = dest['distance_m'] / 1000 / speed * 60
-            departure = tm + 4.0
+            distance_driven += 2 * dest['distance_m']
+            departure = tm + (load * pack_service[0] if pack_service is not None else 4.0)
             record(tm, vehicle_id, 'LOAD', dest, load, trip_count)
             record(departure, vehicle_id, 'LOAD_COMPLETE', dest, load, trip_count)
             record(departure, vehicle_id, 'DEPART', dest, load, trip_count)
@@ -238,7 +256,8 @@ def simulate(graph, req):
             dest = destinations[destination_index]
             last_arrival = tm
             record(tm, vehicle_id, 'ARRIVE', dest, load, trip_id)
-            heapq.heappush(eventq, (tm + 3.0, vehicle_id, 'unloaded', destination_index, load, trip_id))
+            unload_minutes = load * pack_service[1] if pack_service is not None else 3.0
+            heapq.heappush(eventq, (tm + unload_minutes, vehicle_id, 'unloaded', destination_index, load, trip_id))
         elif kind == 'unloaded':
             dest = destinations[destination_index]
             travel = dest['distance_m'] / 1000 / speed * 60
@@ -252,7 +271,7 @@ def simulate(graph, req):
         if trip_count > 2000:
             raise ValueError('Scenario too large; reduce demand')
     # Stable sort preserves phase order for exact ties on the same vehicle.
-    events.sort(key=lambda event: (event['minute'], event['vehicle']))
+    events.sort(key=lambda event: (event['minute'], event['vehicle'] or 0))
     legacy_types = {'LOAD': 'LOAD', 'DEPART': 'DEPART', 'ARRIVE': 'ARRIVE_AND_DELIVER'}
     legacy_events = []
     for event in events:
@@ -265,8 +284,8 @@ def simulate(graph, req):
 
     result = {
         **scenario,
-        'scenario_mode': 'fixed' if fixed else 'example',
-        'facility_source': 'synthetic', 'graph_sha256': graph.source_sha256,
+        'scenario_mode': 'fixed' if scenario else 'example',
+        'facility_source': facility_source, 'graph_sha256': graph.source_sha256,
         'start': start, 'blocked': sorted(blocked),
         'road_features': graph.features, 'graph_vertices': len(graph.nodes), 'graph_links': len(graph.edges),
         'blocked_links': len(blocked), 'strategy': strategy, 'vehicle': vehicle, 'fleet': fleet_count,
@@ -278,11 +297,15 @@ def simulate(graph, req):
         'assumptions': ('Warehouse, receiving points, demand, loading/unloading times, fleet size, '
                         'travel speeds and supplies are illustrative. No LGU records were used.'),
     }
+    if pack_service is not None:
+        result.update(distance_driven_m=round(distance_driven, 2),
+                      assumptions='2022 candidate locations, 2021 affected-family counts and illustrative logistics.')
     if include_playback:
         result['playback'] = {
             'version': 1,
             'duration_min': events[-1]['minute'] if events else 0.0,
-            'vehicles': [{'id': i + 1, 'type': vehicle, 'start_node': start} for i in range(fleet_count)],
+            'vehicles': [{'id': i + 1, 'type': vehicle, 'start_node': start}
+                         for i in range(fleet_count) if start is not None],
             'routes': routes,
             'events': events,
         }

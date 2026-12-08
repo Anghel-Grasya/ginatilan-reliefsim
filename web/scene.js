@@ -308,22 +308,39 @@ export class GISScene {
   }
 
   showFacilities(start, end) {
+    this.showSites([
+      {node: start, name: 'Warehouse · illustrative', color: '#64f4bd', depot: true},
+      {node: end, name: 'Receiving point · illustrative', color: '#ffd278'},
+    ]);
+  }
+
+  showSites(sites, keepVisible = false) {
+    this.keepFacilities = keepVisible;
+    this.facilities.visible = keepVisible || this.vehicles.size === 0;
     removeContents(this.facilities);
     for (const label of this.labels.filter(item => item.facility)) label.element.remove();
     this.labels = this.labels.filter(item => !item.facility);
-    for (const [node, type, color] of [[start, 'Warehouse', '#64f4bd'], [end, 'Receiving point', '#ffd278']]) {
-      if (node === null) continue;
-      const [x, , z] = this.points[node];
+    for (const {node, point, name, color, depot} of sites) {
+      if (node === null && !point) continue;
+      const [x, , z] = node === null ? this.project.toLocal(point) : this.points[node];
       const elevation = this.sampleLocal(x, z);
-      const material = new THREE.MeshLambertMaterial({color});
-      const base = new THREE.Mesh(type === 'Warehouse'
-        ? new THREE.BoxGeometry(95, 75, 75) : new THREE.CylinderGeometry(45, 45, 75, 16), material);
-      base.position.set(x, elevation + 45, z);
-      this.facilities.add(base);
-      const pin = new THREE.Mesh(new THREE.ConeGeometry(38, 50, 4), material.clone());
-      pin.position.set(x, elevation + 108, z);
-      this.facilities.add(pin);
-      this.addLabel(`${type} · illustrative`, new THREE.Vector3(x, elevation + 165, z), 'facility-label', true);
+      if (keepVisible) {
+        // Leave the graph node clear so a truck can occupy the marked site.
+        const ring = new THREE.Mesh(new THREE.RingGeometry(43, 53, 24), new THREE.MeshBasicMaterial({color}));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(x, elevation + 13, z);
+        this.facilities.add(ring);
+      } else {
+        const material = new THREE.MeshLambertMaterial({color});
+        const base = new THREE.Mesh(depot
+          ? new THREE.BoxGeometry(95, 75, 75) : new THREE.CylinderGeometry(45, 45, 75, 16), material);
+        base.position.set(x, elevation + 45, z);
+        this.facilities.add(base);
+        const pin = new THREE.Mesh(new THREE.ConeGeometry(38, 50, 4), material.clone());
+        pin.position.set(x, elevation + 108, z);
+        this.facilities.add(pin);
+      }
+      this.addLabel(name, new THREE.Vector3(x, elevation + (keepVisible ? 75 : 165), z), 'facility-label', true);
     }
     this.requestRender();
   }
@@ -335,7 +352,7 @@ export class GISScene {
     const vehicleLabels = new Set([...this.vehicles.values()].map(({label}) => label));
     this.labels = this.labels.filter(label => !vehicleLabels.has(label));
     this.vehicles.clear();
-    this.facilities.visible = fleet.length === 0;
+    this.facilities.visible = this.keepFacilities || fleet.length === 0;
     for (const vehicle of fleet) {
       const color = VEHICLE_COLORS[(vehicle.id - 1) % VEHICLE_COLORS.length];
       const model = makeVehicle(vehicle.type, color);
