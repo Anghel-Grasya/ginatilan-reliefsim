@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Results · Ginatilan ReliefSim 3D</title>
+  <link rel="stylesheet" href="reliefsim-pages.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main">
+    <div class="topbar"><span>Simulation › Results</span><span>Project Team</span></div>
+    <h1>Simulation Results</h1><span class="badge">MOCK DATA</span>
+    <p class="subtitle">Performance and outcomes of the completed relief distribution run.</p>
+
+    <div class="card" id="summary" style="display:flex;justify-content:space-between"></div>
+    <div class="stats" id="stats"></div>
+
+    <div class="two">
+      <div class="card"><h3>Deliveries by Receiving Center</h3>
+        <div class="hint">Food packs · 4 receiving centers · all partially served</div>
+        <table id="centerTable"></table></div>
+      <div class="card"><h3>Cumulative Deliveries Over Time</h3>
+        <div class="hint" id="chartHint"></div><div id="chart"></div></div>
+    </div>
+
+    <div class="two">
+      <div class="card"><h3>Event History</h3><table id="events"></table></div>
+      <div class="card"><h3>Key Findings</h3><ul class="findings" id="findings"></ul></div>
+    </div>
+
+    <div class="mock">MOCK DATA · Illustrative values, not verified research results.</div>
+    <div class="actions">
+      <a class="btn" href="#">← Back to Live Simulation</a>
+      <a class="btn primary" href="comparison.html">Compare Scenarios →</a>
+    </div>
+  </main>
+</div>
+<script src="mock-data.js"></script>
+<script>
+  renderSidebar("Results");
+  const m = MOCK;
+
+  document.getElementById("summary").innerHTML =
+    [["SCENARIO",m.scenario],["VEHICLES",m.vehicles],["AVAILABLE SUPPLY",m.supply],["DELIVERY STRATEGY",m.strategy]]
+      .map(([l,v]) => `<div><div class="hint">${l}</div><b>${v}</b></div>`).join("")
+    + `<span class="pill">✓ Run completed</span>`;
+
+  const pct = Math.round(m.delivered/m.totalDemand*1000)/10;
+  document.getElementById("stats").innerHTML = [
+    ["Food packs delivered", m.delivered, `${pct}% of total demand`, ""],
+    ["Unmet demand", m.unmet, `${(100-pct).toFixed(1)}% still required`, "warn"],
+    ["Total delivery time", m.time, "Simulation elapsed time", ""],
+    ["Total trips", m.trips, "2 trips per truck · 100 packs each", ""],
+    ["Vehicle utilization", m.utilization+"%", "Active-time utilization", ""]
+  ].map(([l,v,n,c]) => `<div class="stat ${c}"><div class="label">${l}</div><div class="value">${v}</div><div class="note">${n}</div></div>`).join("");
+
+  // Center table: remaining and % served are CALCULATED from demand and delivered
+  let rows = "<tr><th>Receiving center</th><th>Demand</th><th>Delivered</th><th>Remaining</th><th>Served</th></tr>";
+  let td=0, tv=0;
+  m.centers.forEach(c => {
+    td += c.demand; tv += c.delivered;
+    rows += `<tr><td>${c.name}</td><td>${c.demand}</td><td class="teal">${c.delivered}</td>
+             <td class="amber">${c.demand-c.delivered}</td><td class="teal">${(c.delivered/c.demand*100).toFixed(1)}%</td></tr>`;
+  });
+  rows += `<tr class="total"><td>Total</td><td>${td}</td><td class="teal">${tv}</td><td class="amber">${td-tv}</td><td class="teal">${(tv/td*100).toFixed(1)}%</td></tr>`;
+  document.getElementById("centerTable").innerHTML = rows;
+
+  document.getElementById("chartHint").textContent = `${m.delivered} packs delivered · ${m.totalDemand} total demand`;
+  document.getElementById("chart").innerHTML = stepChart([{points:m.cumulative,color:"#19d9b5"}], 50, 400);
+
+  document.getElementById("events").innerHTML =
+    "<tr><th>Time (sim)</th><th>Event</th><th>Details</th></tr>" +
+    m.events.map(e => `<tr><td>${e[0]}</td><td class="${e[1]==='Road interruption'?'amber':''}">${e[1]}</td><td>${e[2]}</td></tr>`).join("");
+
+  document.getElementById("findings").innerHTML =
+    m.findings.map(f => `<li><b>${f[0]}</b><span>${f[1]}</span></li>`).join("");
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scenario Comparison · Ginatilan ReliefSim 3D</title>
+  <link rel="stylesheet" href="reliefsim-pages.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main">
+    <div class="topbar"><span>Results › Scenario Comparison</span><span>Project Team</span></div>
+    <h1>Scenario Comparison</h1><span class="badge">MOCK DATA</span>
+    <p class="subtitle">Compare completed runs with matched inputs and one controlled change.</p>
+
+    <div class="card">
+      <div class="runs">
+        <div><div class="hint teal">SIMULATION RUN A</div><select id="selA"></select></div>
+        <div><div class="hint purple">SIMULATION RUN B</div><select id="selB"></select></div>
+      </div>
+      <p style="margin-top:10px">Matched inputs: 2 relief trucks · 400 food packs · 4 centers / 600 packs demand · Closest-first</p>
+      <p class="hint">Only test variable: R-001 open vs interrupted. Keep all other simulation settings identical.</p>
+    </div>
+
+    <div class="two">
+      <div>
+        <div class="card"><h3>Performance Comparison</h3><table id="perf"></table>
+          <div class="hint" style="margin-top:6px">Utilization = active vehicle time ÷ available vehicle time.</div></div>
+        <div class="card"><h3>Waiting Time by Receiving Center</h3><table id="wait"></table></div>
+      </div>
+      <div>
+        <div class="card"><h3>Cumulative Deliveries Over Time</h3>
+          <div class="hint">Both: 400 delivered / 600 demand · 200 unmet</div><div id="chart"></div>
+          <div class="hint"><span class="teal">━ A · Baseline</span> &nbsp; <span class="purple">╍ B · Interruption</span></div></div>
+        <div class="card"><h3>Delivery Completion Time</h3><div id="bars"></div></div>
+      </div>
+    </div>
+
+    <div class="card"><h3>Example comparison — pending actual simulation experiments.</h3>
+      <p id="diffText" class="hint"></p></div>
+
+    <div class="mock">MOCK DATA · Not actual calculated findings or verified research results.</div>
+    <div class="actions">
+      <a class="btn" href="results.html">← Back to Results</a>
+      <a class="btn primary" href="#">Create New Comparison</a>
+    </div>
+  </main>
+</div>
+<script src="mock-data.js"></script>
+<script>
+  renderSidebar("Scenario Comparison");
+  const A = MOCK.runA, B = MOCK.runB;
+
+  // fill dropdowns (for now only two runs exist; later you can add more)
+  [["selA",A],["selB",B]].forEach(([id,r]) => document.getElementById(id).innerHTML = `<option>${r.name}</option>`);
+
+  // "00:42:18" -> minutes (so we can subtract them)
+  const toMin = t => { const [h,m,s] = t.split(":").map(Number); return h*60 + m + s/60; };
+
+  document.getElementById("perf").innerHTML = `
+    <tr><th>Metric</th><th class="teal">A · Baseline</th><th class="purple">B · Interruption</th></tr>
+    <tr><td>Total food packs delivered</td><td class="teal">${A.delivered} / 600</td><td class="purple">${B.delivered} / 600</td></tr>
+    <tr><td>Unmet demand</td><td class="teal">${A.unmet} packs</td><td class="purple">${B.unmet} packs</td></tr>
+    <tr><td>Delivery completion time</td><td class="teal">${A.completion}</td><td class="purple">${B.completion}</td></tr>
+    <tr><td>Completed trips</td><td class="teal">${A.trips}</td><td class="purple">${B.trips}</td></tr>
+    <tr><td>Total travel distance</td><td class="teal">${A.distance} km</td><td class="purple">${B.distance} km</td></tr>
+    <tr><td>Vehicle utilization</td><td class="teal">${A.util}%</td><td class="purple">${B.util}%</td></tr>`;
+
+  const centers = MOCK.centers;
+  let w = "<tr><th>Receiving center</th><th>Demand</th><th>A wait</th><th>B wait</th><th>Δ B − A</th></tr>";
+  centers.forEach((c,i) => {
+    const d = toMin(B.waits[i].length===5 ? "00:"+B.waits[i] : B.waits[i]) - toMin(A.waits[i].length===5 ? "00:"+A.waits[i] : A.waits[i]);
+    const mm = Math.floor(d), ss = Math.round((d-mm)*60);
+    w += `<tr><td>${c.name}</td><td>${c.demand}</td><td class="teal">${A.waits[i]}</td><td class="purple">${B.waits[i]}</td>
+          <td class="amber">+${String(mm).padStart(2,"0")}:${String(ss).padStart(2,"0")}</td></tr>`;
+  });
+  document.getElementById("wait").innerHTML = w;
+
+  document.getElementById("chart").innerHTML = stepChart([
+    {points:A.cumulative,color:"#19d9b5"},
+    {points:B.cumulative,color:"#b7a6ff",dashed:true}], 50, 400);
+
+  const fmt = d => { const m=Math.floor(d), s=Math.round((d-m)*60); return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); };
+  const aMin = toMin(A.completion), bMin = toMin(B.completion);
+  const bar = (v,c,label) => `<div style="display:inline-block;width:45%;text-align:center;vertical-align:bottom">
+      <div>${v.toFixed(1)} min</div><div style="height:${v*2.2}px;background:${c};border-radius:3px 3px 0 0"></div><div class="hint">${label}</div></div>`;
+  document.getElementById("bars").innerHTML = bar(aMin,"#19d9b5","A · Baseline") + bar(bMin,"#b7a6ff","B · Interruption");
+
+  document.getElementById("diffText").textContent =
+    `Illustrative difference (B − A): +${fmt(bMin-aMin)} completion time; +${(B.distance-A.distance).toFixed(1)} km travel distance. Delivery totals unchanged.`;
+</script>
+</body>
+</html>
