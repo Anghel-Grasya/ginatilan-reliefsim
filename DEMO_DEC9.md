@@ -34,13 +34,20 @@ In **Block / reopen road** mode, select a road. Red barricades mark hypothetical
 ### Integrated GIS planning
 
 Open the [Dashboard](http://127.0.0.1:8000/) and choose **Simulation Setup**,
-then **GIS Road Network**. Set one illustrative active warehouse, use **Add
-receiver** to select several road points, and edit each assumed pack count.
-Only links marked with **Block / reopen road** affect reachability. Python
-draws valid paths in green and keeps unreachable demand in the plan. Use
-**Run Python and open Live Simulation**, press **Start**, and open **Results**
-for the matching receiver totals and events. On returning to GIS, the same
-plan shows the most recent matching run's delivered and remaining packs.
+then **GIS Road Network**. In **2D Road Network**, click **Choose depot** and
+select one or more road points. Python uses the active depot and the stock set
+in Simulation Setup. Choose **Set active** beside another candidate to recalculate
+routes from that point. Use **Add receiver** to select several road points and
+enter each site's assumed packs. Give planning locations recognizable names in
+the right-hand panel.
+
+Use **Block / reopen road** to mark hypothetical closures. Python draws
+available paths in green and reports unreachable receivers. **3D Terrain View**
+shows the same plan over the bundled terrain and imagery. Drag to orbit,
+right-drag to pan and scroll to zoom. Switch back to 2D to edit locations or
+closures. Use **Run Python and open Live 3D**, press **Start**, and open
+**Results** for matching receiver totals and events. After a second run,
+**Scenario Comparison** shows both Python outcomes for the current tab.
 
 With an authorized local kit, the GIS reference panel can display the vetted
 2022 candidates returned by the existing Odette API. Those markers are for

@@ -219,7 +219,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await click("a[href='../simulationSetup/simulation.html']:not(.sidebar a)");
   await waitFor(`location.pathname === '${setupPath}' && (${setupReady})`);
   await waitFor("document.getElementById('mapStatus').textContent.includes('selected route')");
-  assert.equal(await read('summaryWarehouse'), 'Selected in GIS');
+  assert.equal(await read('summaryWarehouse'), 'Planning depot 1');
   assert.equal(await read('summaryReceiver'), '1 selected in GIS');
   assert.equal(await read('previewDemand'), '100 packs');
   assert.equal(await evaluate("document.querySelector('.summary [data-node=warehouse]').textContent"), `Road node ${expected.start}`);
@@ -240,7 +240,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
     await screenshot(`wizard-step-${step + 1}-${name}.png`);
   }
   assert.deepEqual(await Promise.all(['warehouse', 'receiver', 'selectedClosures'].map(reviewValue)), [
-    'Selected in GIS', '1 selected in GIS', `Link ${expected.blocked[0]}`,
+    'Planning depot 1', '1 selected in GIS', `Link ${expected.blocked[0]}`,
   ]);
   assert.equal(await evaluate("document.querySelector('#reviewSetup [data-node=warehouse]').textContent"), `Road node ${expected.start}`);
   assert.equal(await evaluate("document.querySelector('#reviewSetup [data-node=receiver]').textContent"), `Road node ${expected.end}`);

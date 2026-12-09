@@ -113,6 +113,7 @@
     $("summary").innerHTML = [
       ["SCENARIO", scenario.name], ["VEHICLES", `${result.fleet} × ${result.vehicle}`],
       ["AVAILABLE SUPPLY", `${number(result.stock)} food packs`], ["DELIVERY STRATEGY", strategy],
+      ["ACTIVE DEPOT", scenario.depotName || `Illustrative warehouse · road node ${result.start}`],
     ].map(([label, value]) => `<div><div class="hint">${esc(label)}</div><b>${esc(value)}</b></div>`).join("") +
       `<span class="pill">✓ Run completed</span>`;
 

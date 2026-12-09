@@ -1,5 +1,5 @@
 import {loadWorld} from "../../web/api.js";
-import {previewRoutes, runGISPlan} from "../gis-planning.js";
+import {activeDepotName, previewRoutes, runGISPlan} from "../gis-planning.js";
 import {createRoutePreview} from "./route-preview.js";
 
 const byId = id => document.getElementById(id);
@@ -129,7 +129,7 @@ function renderSummary(state) {
         fleet: `${state.vehicleCount} × ${state.vehicleType} · ${state.capacityPerVehicle} packs each`,
         packs: packsInput.validity.valid ? `${packs.toLocaleString()} packs` : "Enter 0–100,000",
         strategy: strategyLabels[state.strategy],
-        warehouse: start === null ? "Choose in GIS" : "Selected in GIS",
+        warehouse: start === null ? "Choose in GIS" : activeDepotName(selection),
         receiver: destinations.length ? `${destinations.length} selected in GIS` : "Choose in GIS",
         closures: blocked.length.toLocaleString(),
         selectedClosures: blocked.length ? blocked.map(edge => `Link ${edge}`).join(", ") : "None selected",

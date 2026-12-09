@@ -2,7 +2,15 @@ import {simulateFromPython} from '../web/api.js';
 
 const strategies = {'Closest-first': 'nearest', 'Highest-need-first': 'priority'};
 const conditions = {Normal: 'Open', Interrupted: 'Interrupted', 'Under Clearing': 'Under Clearing'};
-export const receiverName = index => `Planning receiver ${index + 1}`;
+export const VEHICLE_SPEED_KPH = {truck: 25, car: 35, motorcycle: 30};
+export const receiverName = (index, site) => site?.name || `Planning receiver ${index + 1}`;
+export const candidateName = (index, site) => site?.name || `Planning depot ${index + 1}`;
+
+export function activeDepotName(selection) {
+    const candidates = selection.depotCandidates ?? [];
+    const index = candidates.findIndex(site => site.node === selection.start);
+    return index < 0 ? "Illustrative warehouse" : candidateName(index, candidates[index]);
+}
 
 function requestFor(selection, state) {
     const {graphId, start, destinations, blocked} = selection;
@@ -17,8 +25,8 @@ function requestFor(selection, state) {
         graph_sha256: graphId,
         facility_source: 'synthetic',
         start, blocked: [...blocked].sort((a, b) => a - b),
-        destinations: destinations.map(({node, demand}, i) =>
-            ({id: `synthetic-node-${node}`, node, demand, name: receiverName(i)})),
+        destinations: destinations.map((site, i) =>
+            ({id: `synthetic-node-${site.node}`, node: site.node, demand: site.demand, name: receiverName(i, site)})),
         stock: state.availablePacks,
         vehicle: state.vehicleType.toLowerCase(),
         fleet: Math.min(state.vehicleCount, 10),
@@ -34,9 +42,9 @@ function matchesRequest(result, request) {
         && Array.isArray(result.blocked) && result.blocked.length === request.blocked.length
         && request.blocked.every((edge, i) => result.blocked[i] === edge)
         && Array.isArray(result.destinations) && result.destinations.length === request.destinations.length
-        && request.destinations.every(({id, node, demand}, i) => {
+        && request.destinations.every(({id, node, demand, name}, i) => {
             const site = result.destinations[i];
-            return site.id === id && site.node === node && site.demand === demand;
+            return site.id === id && site.node === node && site.demand === demand && site.name === name;
         });
 }
 
@@ -52,15 +60,17 @@ async function submit(request) {
     return result;
 }
 
-// A zero-stock Python run produces shortest paths and reachability without dispatching a vehicle.
+// Python computes shortest paths for each selected node before dispatch begins.
 export function previewRoutes(selection, state) {
-    return submit({...requestFor(selection, state), stock: 0});
+    const destinations = selection.destinations.map(site => ({...site, demand: 0}));
+    return submit({...requestFor({...selection, destinations}, state), stock: 0});
 }
 
 export async function runGISPlan(selection, state) {
     return {
         scenario: {name: state.scenarioName.trim() || 'GIS planning scenario',
-            description: state.scenarioDescription, condition: conditions[state.roadCondition]},
+            description: state.scenarioDescription, condition: conditions[state.roadCondition],
+            depotName: activeDepotName(selection)},
         result: await submit(requestFor(selection, state)),
     };
 }
@@ -68,7 +78,8 @@ export async function runGISPlan(selection, state) {
 export function matchesPlan(run, selection, state) {
     if (!run) return false;
     try {
-        return matchesRequest(run.result, requestFor(selection, state));
+        return matchesRequest(run.result, requestFor(selection, state))
+            && (!run.scenario?.depotName || run.scenario.depotName === activeDepotName(selection));
     } catch {
         return false;
     }
