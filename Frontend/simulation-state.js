@@ -1,6 +1,7 @@
 (() => {
     const storageKey = "ginatilan-reliefsim.simulation-state";
     const runKey = "ginatilan-reliefsim.preview-run";
+    const runsKey = "ginatilan-reliefsim.completed-runs";
     const updateEvent = "reliefsim:simulation-state";
     const capacityDefaults = {
         Truck: 100,
@@ -182,9 +183,32 @@
         },
         savePreviewRun(run) {
             sessionStorage.setItem(runKey, JSON.stringify(run));
+            const comparisonRecord = saved => ({
+                ...saved,
+                result: {
+                    ...saved.result,
+                    playback: {
+                        version: saved.result.playback.version,
+                        events: saved.result.playback.events.filter(event => event.type === "DELIVER"),
+                    },
+                },
+            });
+            const runs = [run, ...this.getPreviewRuns()]
+                .filter(saved => Array.isArray(saved?.result?.playback?.events))
+                .slice(0, 5)
+                .map(comparisonRecord);
+            sessionStorage.setItem(runsKey, JSON.stringify(runs));
         },
         getPreviewRun() {
             return JSON.parse(sessionStorage.getItem(runKey));
+        },
+        getPreviewRuns() {
+            try {
+                const runs = JSON.parse(sessionStorage.getItem(runsKey) || "[]");
+                return Array.isArray(runs) ? runs : [];
+            } catch {
+                return [];
+            }
         },
         updateScenario,
         updateVehicleCount: vehicleCount => updateScenario({ vehicleCount }),
