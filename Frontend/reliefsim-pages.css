@@ -54,8 +54,24 @@ select{width:100%;background:var(--panel2);color:var(--text);border:1px solid va
 .findings li{margin:0 0 10px 16px}
 .findings b{display:block}
 .findings span{color:var(--muted);font-size:11px}
+.summary{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.summary .hint{color:var(--muted);font-size:10px;margin-bottom:8px}
+.summary b{font-size:14px}
+.storage-note{color:var(--muted);font-size:10px;margin:-7px 0 14px}
+.empty-state,.error-state{padding:22px}
+.empty-state h2,.error-state h2{font-size:17px;margin-bottom:8px}
+.empty-state p,.error-state p{color:var(--muted);margin-bottom:16px}
+.error-state{border-color:var(--amber)}
+.table-wrap{max-width:100%;overflow-x:auto}
+.chart svg{display:block;width:100%;height:auto;min-height:150px}
+.main[hidden],#resultContent[hidden],#emptyState[hidden],#errorState[hidden],#comparisonContent[hidden]{display:none}
 
 @media (max-width:900px){
   .app{grid-template-columns:1fr}.sidebar{display:none}
   .stats{grid-template-columns:1fr 1fr}.two,.runs{grid-template-columns:1fr}
+}
+@media (max-width:520px){
+  .main{padding:14px}.stats{grid-template-columns:1fr}
+  .actions{justify-content:stretch;flex-direction:column}.actions .btn{text-align:center}
+  .summary{align-items:flex-start;flex-direction:column}
 }
