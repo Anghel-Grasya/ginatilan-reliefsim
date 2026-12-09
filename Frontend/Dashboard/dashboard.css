@@ -25,7 +25,7 @@
     border:1px solid #164657;
     background:
     linear-gradient(90deg,rgba(3,20,29,.96) 20%,rgba(3,20,29,.45)),
-    url("../assets/ginatilan.jpg") center/cover;
+    url("/assets/gis/sentinel-2-2021.png") center/cover;
     display:flex;
     align-items:center;
 }

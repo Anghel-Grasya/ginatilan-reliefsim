@@ -6,10 +6,35 @@ lucide.createIcons();
 
 const getState=()=>{
 
-return window.simulationState ||
-window.SimulationState ||
-window.simulationData ||
-null;
+const store=window.ReliefSimSimulationState;
+
+return store ? store.getState() : null;
+
+};
+
+
+const getRuns=()=>{
+
+const store=window.ReliefSimSimulationState;
+
+const runs=store ? store.getPreviewRuns() : [];
+
+return Array.isArray(runs)
+? runs.filter(run=>
+    typeof run?.scenario?.name==="string" &&
+    Array.isArray(run?.result?.destinations)
+)
+: [];
+
+};
+
+
+const strategyLabel=strategy=>{
+
+if(strategy==="nearest")return "Closest-first";
+if(strategy==="priority")return "Highest-need-first";
+
+return strategy || "Not recorded";
 
 };
 
@@ -27,7 +52,7 @@ if(newBtn){
 newBtn.onclick=()=>{
 
 window.location.href=
-"../simulationSetup/simulation.html";
+"/Frontend/simulationSetup/simulation.html";
 
 };
 
@@ -47,7 +72,7 @@ if(gisBtn){
 gisBtn.onclick=()=>{
 
 window.location.href=
-"../GIS/gis.html";
+"/Frontend/GIS/gis.html";
 
 };
 
@@ -108,7 +133,7 @@ return;
 
 
 window.location.href=
-"../simulationSetup/simulation.html";
+"/Frontend/simulationSetup/simulation.html";
 
 
 };
@@ -128,28 +153,8 @@ function updateCards(){
 
 
 const state=getState();
-
-
-
-const simulations =
-state?.simulations ||
-state?.runs ||
-[];
-
-
-const vehicles =
-state?.vehicles ||
-[];
-
-
-const resources =
-state?.resources ||
-[];
-
-
-const centers =
-state?.receivingCenters ||
-[];
+const runs=getRuns();
+const latestResult=runs[0]?.result;
 
 
 
@@ -174,7 +179,7 @@ document.getElementById("centerCount");
 if(simulationRuns){
 
 simulationRuns.textContent =
-simulations.length || "--";
+runs.length;
 
 }
 
@@ -183,7 +188,9 @@ simulations.length || "--";
 if(vehicleCount){
 
 vehicleCount.textContent =
-vehicles.length || "--";
+Number.isInteger(state?.vehicleCount)
+? state.vehicleCount
+: "Not set";
 
 }
 
@@ -192,7 +199,9 @@ vehicles.length || "--";
 if(resourceCount){
 
 resourceCount.textContent =
-resources.length || "--";
+Number.isInteger(state?.availablePacks)
+? state.availablePacks
+: "Not set";
 
 }
 
@@ -201,10 +210,30 @@ resources.length || "--";
 if(centerCount){
 
 centerCount.textContent =
-centers.length || "--";
+Array.isArray(latestResult?.destinations)
+? latestResult.destinations.length
+: "—";
 
 }
 
+const vehicleSummary =
+document.getElementById("vehicleSummary");
+
+if(vehicleSummary && state){
+
+vehicleSummary.textContent =
+`${state.vehicleCount} ${state.vehicleType}${state.vehicleCount===1?"":"s"} in current setup`;
+
+}
+
+const centerCountDetail =
+document.getElementById("centerCountDetail");
+
+if(centerCountDetail && latestResult){
+
+centerCountDetail.textContent="From most recent Python run";
+
+}
 
 
 }
@@ -233,14 +262,7 @@ if(!table)return;
 
 
 
-const state=getState();
-
-
-
-const simulations =
-state?.simulations ||
-state?.runs ||
-[];
+const simulations=getRuns();
 
 
 
@@ -252,11 +274,7 @@ table.innerHTML=`
 
 <tr>
 
-<td colspan="4">
-
-No simulations yet.
-
-</td>
+<td colspan="4">No completed simulation runs in this browser session.</td>
 
 </tr>
 
@@ -270,7 +288,7 @@ return;
 
 
 
-table.innerHTML="";
+table.textContent="";
 
 
 
@@ -282,25 +300,20 @@ document.createElement("tr");
 
 
 
-row.innerHTML=`
+const values=[
+sim.scenario.name,
+strategyLabel(sim.result.strategy),
+"Completed by Python",
+"Current browser session",
+];
 
-<td>
-${sim.name || sim.scenario || "Unnamed"}
-</td>
+values.forEach(value=>{
 
-<td>
-${sim.strategy || "N/A"}
-</td>
+const cell=document.createElement("td");
+cell.textContent=String(value);
+row.appendChild(cell);
 
-<td>
-${sim.status || "Completed"}
-</td>
-
-<td>
-${sim.date || "-"}
-</td>
-
-`;
+});
 
 
 
@@ -372,7 +385,7 @@ return;
 
 
 window.location.href=
-"../simulationSetup/simulation.html";
+"/Frontend/simulationSetup/simulation.html";
 
 
 };
@@ -397,7 +410,7 @@ if(custom){
 custom.onclick=()=>{
 
 window.location.href=
-"../simulationSetup/simulation.html";
+"/Frontend/simulationSetup/simulation.html";
 
 };
 

@@ -11,17 +11,17 @@
 
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-<link rel="stylesheet" href="../shared.css">
-<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="/Frontend/shared.css">
+<link rel="stylesheet" href="/Frontend/Dashboard/dashboard.css">
 
-<script src="https://unpkg.com/lucide@latest"></script>
+<script defer src="/vendor/lucide.min.js"></script>
 </head>
 
 <body>
 
 <div class="app">
 
-<aside class="sidebar">
+<aside class="sidebar" id="sidebar">
 
 <div class="logo">
 <i data-lucide="map"></i>
@@ -38,37 +38,37 @@
 
 <nav>
 
-<a href="dashboard.html" class="active">
+<a href="/Frontend/Dashboard/dashboard.html" class="active" aria-current="page">
 <i data-lucide="home"></i>
 Dashboard
 </a>
 
 
-<a href="../simulationSetup/simulation.html">
+<a href="/Frontend/simulationSetup/simulation.html">
 <i data-lucide="sliders-horizontal"></i>
 Simulation Setup
 </a>
 
 
-<a href="../GIS/gis.html">
+<a href="/Frontend/GIS/gis.html">
 <i data-lucide="map"></i>
 GIS Road Network
 </a>
 
 
-<a href="../Live Simulation/live-simulation.html">
+<a href="/Frontend/Live%20Simulation/live-simulation.html">
 <i data-lucide="play-circle"></i>
 Live 3D Simulation
 </a>
 
 
-<a href="../results/results.html">
+<a href="/Frontend/results.html">
 <i data-lucide="bar-chart"></i>
 Results
 </a>
 
 
-<a>
+<a href="/Frontend/comparison.html">
 <i data-lucide="layers"></i>
 Scenario Comparison
 </a>
@@ -103,7 +103,7 @@ Settings
 
 <header>
 
-<button class="menu-toggle">
+<button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar">
 <i data-lucide="menu"></i>
 </button>
 
@@ -210,15 +210,15 @@ Load Scenario
 <div>
 
 <p>
-Simulation runs
+Recent runs
 </p>
 
 <h2 id="simulationRuns">
---
+Loading
 </h2>
 
 <span>
-Session data
+Saved in this browser session (up to 5)
 </span>
 
 </div>
@@ -238,11 +238,11 @@ Configured vehicles
 </p>
 
 <h2 id="vehicleCount">
---
+Loading
 </h2>
 
 <span id="vehicleSummary">
-Configuration
+Current setup
 </span>
 
 </div>
@@ -258,15 +258,15 @@ Configuration
 <div>
 
 <p>
-Relief resources
+Scenario supply
 </p>
 
 <h2 id="resourceCount">
---
+Loading
 </h2>
 
 <span>
-Available packs
+Configured packs; not live inventory
 </span>
 
 </div>
@@ -282,15 +282,15 @@ Available packs
 <div>
 
 <p>
-Receiving centers
+Receiving points
 </p>
 
 <h2 id="centerCount">
---
+Loading
 </h2>
 
-<span>
-Registered locations
+<span id="centerCountDetail">
+No completed run in this session
 </span>
 
 </div>
@@ -308,7 +308,7 @@ Registered locations
 <div class="panel-header">
 
 <h3>
-Ginatilan GIS Preview
+Ginatilan GIS Preview (illustrative)
 </h3>
 
 </div>
@@ -333,17 +333,17 @@ N
 
 <p>
 <span class="line"></span>
-Road network
+Road network (illustrative)
 </p>
 
 <p>
 <span class="box boundary"></span>
-Municipal boundary
+Municipal boundary (schematic)
 </p>
 
 <p>
 <span class="box building"></span>
-Building footprints
+Building footprints (schematic)
 </p>
 
 </div>
@@ -352,7 +352,7 @@ Building footprints
 </div>
 
 
-<button id="openGIS">
+<button id="openGIS" type="button">
 Open GIS Road Network
 </button>
 
@@ -375,7 +375,7 @@ Recent Simulations
 </h3>
 
 
-<a href="../results/results.html">
+<a href="/Frontend/results.html">
 View All →
 </a>
 
@@ -400,11 +400,11 @@ Strategy
 </th>
 
 <th>
-Status
+Outcome
 </th>
 
 <th>
-Date
+Record
 </th>
 
 </tr>
@@ -418,7 +418,7 @@ Date
 <tr>
 
 <td colspan="4">
-No simulations yet.
+No completed simulation runs in this browser session.
 </td>
 
 </tr>
@@ -454,7 +454,7 @@ Quick Actions
 <div class="quick-actions">
 
 
-<button data-link="../simulationSetup/simulation.html">
+<button type="button" data-link="/Frontend/simulationSetup/simulation.html">
 
 <i data-lucide="settings"></i>
 
@@ -467,7 +467,7 @@ Simulation
 
 
 
-<button data-link="../GIS/gis.html">
+<button type="button" data-link="/Frontend/GIS/gis.html">
 
 <i data-lucide="map"></i>
 
@@ -480,7 +480,7 @@ GIS Map
 
 
 
-<button data-link="../Live Simulation/live-simulation.html">
+<button type="button" data-link="/Frontend/Live%20Simulation/live-simulation.html">
 
 <i data-lucide="play-circle"></i>
 
@@ -493,7 +493,7 @@ Live Simulation
 
 
 
-<button data-link="../results/results.html">
+<button type="button" data-link="/Frontend/results.html">
 
 <i data-lucide="bar-chart-3"></i>
 
@@ -604,14 +604,9 @@ Create a new configuration
 
 
 
-<script src="../simulation-state.js"></script>
-<script src="../shared.js"></script>
-<script src="dashboard.js"></script>
-
-
-<script>
-lucide.createIcons();
-</script>
+<script src="/Frontend/simulation-state.js"></script>
+<script src="/Frontend/shared.js"></script>
+<script src="/Frontend/Dashboard/dashboard.js"></script>
 
 
 </body>
