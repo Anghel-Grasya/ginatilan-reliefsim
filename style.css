@@ -2,6 +2,7 @@
 /* Milestone 2: maintain the dashboard while giving WebGL a stable viewport. */
 button:disabled{opacity:.45;cursor:wait}
 .view-link{display:inline-block;border:1px solid #507c8d;border-radius:8px;padding:8px 12px;color:#c9ffed;font-size:14px;text-decoration:none}
+.report-links{display:flex;flex-wrap:wrap;gap:8px}
 .view-link:focus-visible{outline:2px solid #6bf0c1;outline-offset:3px}
 .gis-attribution{font-size:14px;line-height:1.6;color:#b5c8d6}
 .gis-attribution a{color:#8de4cc}
