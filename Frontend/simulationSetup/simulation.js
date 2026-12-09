@@ -11,33 +11,92 @@ const runButton = byId("runSimulation");
 const decrease = byId("decreaseFleet");
 const increase = byId("increaseFleet");
 const stepButtons = [...document.querySelectorAll("[data-step]")];
+const stepNavigation = document.querySelector(".setup-navigation");
+const panels = stepButtons.map(button => byId(button.getAttribute("aria-controls")));
+const stepLabels = stepButtons.map(button => button.querySelector(".step-label").textContent);
+const confirmedSteps = new Set();
+const stepStatusLabels = {active: "Current", completed: "Completed", upcoming: "Upcoming"};
 const previousStep = byId("previousStep");
 const nextStep = byId("nextStep");
 const mapStatus = byId("mapStatus");
 const setupStatus = byId("setupStatus");
+const summaryFields = form.querySelectorAll("[data-summary]");
+const nodeDetails = form.querySelectorAll("[data-node]");
+const conditionHelp = byId("conditionHelp");
+const defaultConditionHelp = conditionHelp.textContent;
+const reviewClosureHelp = byId("reviewClosureHelp");
+const reviewGISHelp = byId("reviewGISHelp");
+const previewDemand = 800;
 const capacities = {Truck: 100, Car: 30, Motorcycle: 10};
 const conditions = {Normal: "Open", Interrupted: "Interrupted", "Under Clearing": "Under Clearing"};
-const strategies = {"Closest-first": "nearest", "Highest-need-first": "priority"};
+const strategies = {
+    "Closest-first": { label: "Closest-first", policy: "nearest" },
+    "Highest-need-first": { label: "Highest-unmet-need-first", policy: "priority" },
+};
+const fieldChecks = [
+    { input: nameInput, isValid: () => Boolean(nameInput.value.trim()), message: "Enter a scenario name." },
+    { input: packsInput, isValid: () => packsInput.validity.valid, message: "Enter a whole number from 0 to 100,000." },
+];
 let {vehicleCount} = stateStore.getState();
 let activeStep = 0;
 let world;
 let busy = false;
 
+function renderProgress() {
+    const valid = [...fieldChecks.map(check => check.isValid()), Boolean(form.elements.strategy.value), false];
+    stepButtons.forEach((button, index) => {
+        const active = index === activeStep;
+        const completed = !active && confirmedSteps.has(index) && valid[index];
+        const status = active ? "active" : completed ? "completed" : "upcoming";
+        button.dataset.status = status;
+        button.setAttribute("aria-label", `Step ${index + 1}, ${stepLabels[index]}, ${stepStatusLabels[status]}`);
+        button.querySelector(".step-status").textContent = stepStatusLabels[status];
+        if (active) button.setAttribute("aria-current", "step");
+        else button.removeAttribute("aria-current");
+        button.querySelector(".step-number").textContent = completed ? "✓" : index + 1;
+    });
+}
+
 function showStep(index, focusSection = true) {
     activeStep = index;
-    const current = stepButtons[index];
-    stepButtons.forEach(button => button.removeAttribute("aria-current"));
-    current.setAttribute("aria-current", "step");
-    previousStep.disabled = index === 0;
-    nextStep.disabled = index === stepButtons.length - 1;
-    const section = byId(current.getAttribute("aria-controls"));
-    section.scrollIntoView({block: "start"});
-    if (focusSection) section.querySelector("h2").focus({preventScroll: true});
+    panels.forEach((panel, position) => { panel.hidden = position !== index; });
+    previousStep.hidden = index === 0;
+    nextStep.hidden = index === panels.length - 1;
+    renderProgress();
+    if (!focusSection) return;
+
+    const heading = panels[index].querySelector("h2");
+    heading.focus({preventScroll: true});
+    if (heading.getBoundingClientRect().top < Math.max(0, stepNavigation.getBoundingClientRect().bottom)) {
+        heading.scrollIntoView({block: "start"});
+    }
+}
+
+function showFieldError(check, show) {
+    if (show) check.input.setAttribute("aria-invalid", "true");
+    else check.input.removeAttribute("aria-invalid");
+    byId(`${check.input.id}Error`).textContent = show ? check.message : "";
+}
+
+function focusInvalidField(check) {
+    showStep(fieldChecks.indexOf(check), false);
+    showFieldError(check, true);
+    check.input.focus();
+}
+
+function advanceStep() {
+    const check = fieldChecks[activeStep];
+    if (check && !check.isValid()) {
+        focusInvalidField(check);
+        return;
+    }
+    confirmedSteps.add(activeStep);
+    showStep(activeStep + 1);
 }
 
 stepButtons.forEach((button, index) => button.addEventListener("click", () => showStep(index)));
 previousStep.addEventListener("click", () => showStep(activeStep - 1));
-nextStep.addEventListener("click", () => showStep(activeStep + 1));
+nextStep.addEventListener("click", advanceStep);
 
 function setStatus(message, error = false) {
     setupStatus.textContent = message;
@@ -63,16 +122,29 @@ function renderSummary(state) {
     const {start, end, blocked} = stateStore.getGISSelection(world);
     const packs = packsInput.valueAsNumber;
     const values = {
-        summaryName: state.scenarioName.trim() || "Unnamed scenario",
-        summaryCondition: conditions[state.roadCondition],
-        summaryFleet: `${state.vehicleCount} × ${state.vehicleType} · ${state.capacityPerVehicle} packs each`,
-        summaryPacks: packsInput.validity.valid ? packs.toLocaleString() : "Enter 0–100,000",
-        summaryStrategy: state.strategy,
-        summaryWarehouse: start === null ? "Choose in GIS" : `Node ${start}`,
-        summaryReceiver: end === null ? "Choose in GIS" : `Node ${end}`,
-        summaryClosures: blocked.length.toLocaleString(),
+        name: state.scenarioName.trim() || "Unnamed scenario",
+        condition: conditions[state.roadCondition],
+        fleet: `${state.vehicleCount} × ${state.vehicleType} · ${state.capacityPerVehicle} packs each`,
+        packs: packsInput.validity.valid ? `${packs.toLocaleString()} packs` : "Enter 0–100,000",
+        strategy: strategies[state.strategy].label,
+        warehouse: start === null ? "Choose in GIS" : "Selected in GIS",
+        receiver: end === null ? "Choose in GIS" : "Selected in GIS",
+        closures: blocked.length.toLocaleString(),
+        selectedClosures: blocked.length ? blocked.map(edge => `Link ${edge}`).join(", ") : "None selected",
     };
-    for (const [id, value] of Object.entries(values)) byId(id).textContent = value;
+    for (const field of summaryFields) field.textContent = values[field.dataset.summary];
+    const nodes = {warehouse: start, receiver: end};
+    for (const detail of nodeDetails) {
+        const node = nodes[detail.dataset.node];
+        detail.hidden = node === null;
+        detail.textContent = detail.hidden ? "" : `Road node ${node}`;
+    }
+    const missingClosures = Boolean(world) && state.roadCondition === "Interrupted" && blocked.length === 0;
+    const conditionMessage = missingClosures ? reviewClosureHelp.textContent : defaultConditionHelp;
+    if (conditionHelp.textContent !== conditionMessage) conditionHelp.textContent = conditionMessage;
+    conditionHelp.classList.toggle("closure-help", missingClosures);
+    reviewClosureHelp.hidden = !missingClosures;
+    reviewGISHelp.hidden = start !== null && end !== null && start !== end;
     byId("fleetQuantity").value = state.vehicleCount;
     byId("fleetCapacity").textContent = `${state.fleetCapacity.toLocaleString()} packs per dispatch wave`;
     decrease.disabled = busy || state.vehicleCount === 1;
@@ -80,8 +152,10 @@ function renderSummary(state) {
 }
 
 function syncDraft() {
+    confirmedSteps.delete(activeStep);
     setStatus("");
     renderSummary(saveDraft());
+    renderProgress();
 }
 
 function applyDraft(state) {
@@ -94,8 +168,9 @@ function applyDraft(state) {
     form.elements.strategy.value = state.strategy;
 }
 
-form.addEventListener("input", () => {
-    nameInput.setCustomValidity("");
+form.addEventListener("input", event => {
+    const check = fieldChecks.find(field => field.input === event.target);
+    if (check?.input.hasAttribute("aria-invalid")) showFieldError(check, !check.isValid());
     syncDraft();
 });
 
@@ -110,11 +185,9 @@ increase.addEventListener("click", () => {
 });
 
 function validateSetup() {
-    nameInput.setCustomValidity(nameInput.value.trim() ? "" : "Enter a scenario name.");
-    const invalid = [nameInput, packsInput].find(input => !input.validity.valid);
+    const invalid = fieldChecks.find(check => !check.isValid());
     if (!invalid) return true;
-    showStep(invalid === nameInput ? 0 : 1, false);
-    invalid.reportValidity();
+    focusInvalidField(invalid);
     return false;
 }
 
@@ -138,7 +211,12 @@ function setBusy(value) {
 
 form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (busy || !validateSetup()) return;
+    if (busy) return;
+    if (activeStep < panels.length - 1) {
+        advanceStep();
+        return;
+    }
+    if (!validateSetup()) return;
     if (!world) {
         setStatus("The road network must finish loading before you can run a preview.", true);
         return;
@@ -155,24 +233,30 @@ form.addEventListener("submit", async event => {
         description: state.scenarioDescription,
         condition: conditions[state.roadCondition],
     };
+    const request = {
+        start, end, blocked,
+        stock: state.availablePacks,
+        demand: previewDemand,
+        vehicle: state.vehicleType.toLowerCase(),
+        fleet: state.vehicleCount,
+        strategy: strategies[state.strategy].policy,
+        include_playback: true,
+    };
     setBusy(true);
     setStatus("Running the simulation in Python…");
 
     try {
-        const result = await simulateFromPython({
-            start, end, blocked,
-            stock: state.availablePacks,
-            vehicle: state.vehicleType.toLowerCase(),
-            fleet: state.vehicleCount,
-            strategy: strategies[state.strategy],
-            include_playback: true,
-        });
-        if (result.graph_sha256 !== world.metadata.sha256["ginatilan_roads_clipped.geojson"] ||
-            result.start !== start || result.strategy !== strategies[state.strategy] ||
-            !result.destinations?.some(site => site.node === end) ||
-            result.playback?.version !== 1 || result.playback.vehicles?.length !== state.vehicleCount ||
-            !Array.isArray(result.playback.events) || !result.playback.routes) {
-            throw new Error("Python returned an incomplete timeline or a different graph.");
+        const result = await simulateFromPython(request);
+        const timeline = result?.playback;
+        if (result?.graph_sha256 !== world.metadata.sha256["ginatilan_roads_clipped.geojson"] ||
+            ["start", "stock", "demand", "vehicle", "fleet", "strategy"].some(key => result[key] !== request[key]) ||
+            !Array.isArray(result.blocked) || result.blocked.length !== blocked.length ||
+            blocked.some(edge => !result.blocked.includes(edge)) ||
+            !Array.isArray(result.destinations) || !result.destinations.some(site => site.node === end) ||
+            timeline?.version !== 1 || !Number.isFinite(timeline.duration_min) ||
+            !Array.isArray(timeline.vehicles) || timeline.vehicles.length !== request.fleet ||
+            !Array.isArray(timeline.events) || !timeline.routes) {
+            throw new Error("Python returned an incomplete timeline or different scenario inputs.");
         }
         stateStore.savePreviewRun({scenario, result});
         setStatus("Preview ready. Opening Live 3D Simulation…");
@@ -218,6 +302,8 @@ async function initializeMap() {
 window.addEventListener("pageshow", event => {
     if (event.persisted) window.location.reload();
 });
+byId("previewDemand").textContent = `${previewDemand.toLocaleString()} packs`;
 applyDraft(stateStore.getState());
 renderSummary(saveDraft());
+showStep(0, false);
 initializeMap();
