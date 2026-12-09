@@ -1,0 +1,180 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Learn how Ginatilan ReliefSim 3D models GIS-based disaster relief routes and deliveries for academic scenario analysis.">
+  <title>About the Project · Ginatilan ReliefSim 3D</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/Frontend/shared.css">
+  <link rel="stylesheet" href="/Frontend/about-project.css">
+  <script defer src="/vendor/lucide.min.js"></script>
+</head>
+<body class="about-page">
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <a class="logo about-logo" href="/Frontend/Dashboard/dashboard.html" aria-label="Ginatilan ReliefSim 3D dashboard">
+      <i data-lucide="map" aria-hidden="true"></i><span><strong>Ginatilan</strong><small>ReliefSim 3D</small></span>
+    </a>
+    <p class="menu-title">MAIN</p>
+    <nav aria-label="Main navigation">
+      <a href="/Frontend/Dashboard/dashboard.html"><i data-lucide="house" aria-hidden="true"></i>Dashboard</a>
+      <a href="/Frontend/simulationSetup/simulation.html"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Simulation Setup</a>
+      <a href="/Frontend/GIS/gis.html"><i data-lucide="map" aria-hidden="true"></i>GIS Road Network</a>
+      <a href="/Frontend/Live%20Simulation/live-simulation.html"><i data-lucide="circle-play" aria-hidden="true"></i>Live 3D Simulation</a>
+      <a href="/Frontend/results.html"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>Results</a>
+      <a href="/Frontend/comparison.html"><i data-lucide="layers" aria-hidden="true"></i>Scenario Comparison</a>
+    </nav>
+    <p class="menu-title system">SYSTEM</p>
+    <nav aria-label="System navigation">
+      <a href="/Frontend/about.html" class="active" aria-current="page"><i data-lucide="info" aria-hidden="true"></i>About the Project</a>
+    </nav>
+  </aside>
+
+  <main class="about-main" id="main-content">
+    <header class="about-header">
+      <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
+      <span class="page-name">Project Information</span>
+      <span class="team-label">Academic Simulation</span>
+    </header>
+
+    <section class="about-hero" aria-labelledby="page-title">
+      <p class="eyebrow">GINATILAN · CEBU · PHILIPPINES</p>
+      <h1 id="page-title">About Ginatilan ReliefSim 3D</h1>
+      <p class="about-subtitle">GIS-Based Disaster Relief Routing and Delivery Simulation</p>
+      <p class="hero-copy">A learning and planning environment for exploring how road access, limited supplies, vehicle choices, and delivery priorities can shape relief distribution scenarios.</p>
+      <div class="hero-actions">
+        <a class="action primary" href="/Frontend/simulationSetup/simulation.html"><i data-lucide="play" aria-hidden="true"></i>Start Simulation</a>
+        <a class="action" href="/Frontend/GIS/gis.html"><i data-lucide="map" aria-hidden="true"></i>Explore GIS Map</a>
+        <a class="action" href="/Frontend/Live%20Simulation/live-simulation.html"><i data-lucide="box" aria-hidden="true"></i>View Live 3D</a>
+      </div>
+      <p class="scope-note"><strong>Academic use:</strong> This is a computer simulation for study and demonstration. It is not an emergency dispatch, navigation, or live disaster response system.</p>
+    </section>
+
+    <section class="about-section intro-section" aria-labelledby="intro-title">
+      <div class="section-heading"><p class="eyebrow">THE PROJECT</p><h2 id="intro-title">Why study relief routing?</h2></div>
+      <div class="intro-grid">
+        <p>After a disaster, damaged or closed roads can change which communities are reachable and how far relief vehicles must travel. Planners can use scenario exercises to think through those challenges before making real-world decisions.</p>
+        <p>Ginatilan, Cebu is the study area because the project includes a mapped local road network and a municipal boundary for a place-based GIS exercise. Users can configure supplies, vehicles, receiving points, delivery priorities, and hypothetical road closures, then compare the modelled outcomes.</p>
+      </div>
+    </section>
+
+    <section class="about-section" aria-labelledby="objectives-title">
+      <div class="section-heading"><p class="eyebrow">WHAT IT AIMS TO DO</p><h2 id="objectives-title">Project objectives</h2><p>These objectives match functions present in the current application.</p></div>
+      <div class="objective-grid">
+        <article class="info-card"><span class="number">01</span><h3>Map the road network</h3><p>Show Ginatilan road data and the study boundary in a geographic information system (GIS) view.</p></article>
+        <article class="info-card"><span class="number">02</span><h3>Calculate routes</h3><p>Use Python graph routing to find shortest paths across connected road links.</p></article>
+        <article class="info-card"><span class="number">03</span><h3>Explore closures</h3><p>Test selected, hypothetical road-link closures and see how route reachability or distance changes.</p></article>
+        <article class="info-card"><span class="number">04</span><h3>Compare delivery policies</h3><p>Compare closest-first with highest-unmet-need-first dispatch using configured scenario inputs.</p></article>
+        <article class="info-card"><span class="number">05</span><h3>Replay vehicle events</h3><p>View the Python-generated delivery timeline as vehicle movement in the 3D scene.</p></article>
+        <article class="info-card"><span class="number">06</span><h3>Review computed outcomes</h3><p>Inspect deliveries, unmet demand, travel time, trip counts, and compare completed runs.</p></article>
+      </div>
+    </section>
+
+    <section class="about-section" aria-labelledby="flow-title">
+      <div class="section-heading"><p class="eyebrow">FROM INPUTS TO INSIGHT</p><h2 id="flow-title">How it works</h2><p>Each step prepares or explains the next part of a scenario run.</p></div>
+      <ol class="flow-list">
+        <li><span class="flow-index">1</span><h3>Simulation Setup</h3><p>Choose a scenario, supplies, fleet, receiving point, and delivery strategy.</p></li>
+        <li><span class="flow-index">2</span><h3>GIS Road Network</h3><p>Inspect the mapped road graph and select links to close for a hypothetical case.</p></li>
+        <li><span class="flow-index">3</span><h3>Live 3D Simulation</h3><p>Replay vehicle movements from the event timeline generated by Python.</p></li>
+        <li><span class="flow-index">4</span><h3>Results</h3><p>Review the calculated delivery totals, times, trips, and unmet demand.</p></li>
+        <li><span class="flow-index">5</span><h3>Scenario Comparison</h3><p>Compare saved runs from the current browser session to see how outcomes differ.</p></li>
+      </ol>
+    </section>
+
+    <section class="about-section" aria-labelledby="features-title">
+      <div class="section-heading"><p class="eyebrow">IN THE APPLICATION</p><h2 id="features-title">Key features</h2></div>
+      <div class="feature-grid">
+        <article class="info-card"><i data-lucide="route" aria-hidden="true"></i><h3>GIS road visualization</h3><p>Explore the supplied Ginatilan road graph and map context in the browser.</p></article>
+        <article class="info-card"><i data-lucide="waypoints" aria-hidden="true"></i><h3>Python shortest paths</h3><p>Routes use graph links and distance weights; the selected delivery policy is handled separately by the dispatch model.</p></article>
+        <article class="info-card"><i data-lucide="construction" aria-hidden="true"></i><h3>Hypothetical closures</h3><p>Exclude selected graph links from a route or run to explore modeled access changes.</p></article>
+        <article class="info-card"><i data-lucide="truck" aria-hidden="true"></i><h3>Configurable logistics</h3><p>Set relief stock, vehicle type and count, demand, and a supported delivery strategy.</p></article>
+        <article class="info-card"><i data-lucide="clock-3" aria-hidden="true"></i><h3>Discrete-event delivery model</h3><p>Python calculates trips, loading and unloading events, deliveries, returns, and vehicle availability.</p></article>
+        <article class="info-card"><i data-lucide="box" aria-hidden="true"></i><h3>3D playback and review</h3><p>Three.js presents the mapped scene and plays the computed timeline; results and comparison summarize model outputs.</p></article>
+      </div>
+      <p class="feature-note"><strong>Odette reference:</strong> The project documents an optional, permissioned local LGU kit with 2021 impact records and a separate 2022 candidate-facility list. It is not bundled as public data, and candidate locations are not confirmed historical delivery destinations.</p>
+    </section>
+
+    <section class="about-section" aria-labelledby="architecture-title">
+      <div class="section-heading"><p class="eyebrow">TECHNOLOGY</p><h2 id="architecture-title">How the parts connect</h2><p>The browser requests map and simulation data from the local Python server. Python returns route results and an event timeline for the 3D viewer and results pages.</p></div>
+      <div class="architecture" role="img" aria-label="Frontend sends same-origin requests to the Python HTTP server. Python routing and simulation return route and event data to the frontend, which visualizes events in Three.js and summarizes results.">
+        <div class="arch-box"><span>01 · FRONTEND</span><strong>HTML · CSS · JavaScript</strong><small>Setup, navigation, map controls, results</small></div>
+        <div class="arch-arrow" aria-hidden="true">↔<small>HTTP / JSON</small></div>
+        <div class="arch-box server-box"><span>02 · PYTHON BACKEND</span><strong>HTTP server · GIS graph · DES</strong><small>Route calculation and delivery events</small></div>
+        <div class="arch-arrow" aria-hidden="true">→<small>route + timeline</small></div>
+        <div class="arch-box"><span>03 · VISUAL REVIEW</span><strong>Three.js · 3D playback</strong><small>Vehicle playback, results, comparison</small></div>
+      </div>
+      <div class="tech-list"><span><b>Frontend</b> HTML, CSS, browser JavaScript</span><span><b>3D</b> Three.js r170</span><span><b>Backend</b> Python standard-library HTTP server</span><span><b>Routing & simulation</b> Python GIS road graph and deterministic discrete-event model</span><span><b>Data</b> GIS road and boundary files, elevation, imagery, and OSM footprints</span></div>
+    </section>
+
+    <section class="about-section" aria-labelledby="method-title">
+      <div class="section-heading"><p class="eyebrow">MODEL METHOD</p><h2 id="method-title">What happens during a run?</h2></div>
+      <ol class="method-list">
+        <li><span>1</span><p>The application loads the supplied GIS road network and its connected graph links.</p></li>
+        <li><span>2</span><p>You set the scenario inputs, including stock, vehicle fleet, demand, and delivery policy.</p></li>
+        <li><span>3</span><p>Python calculates shortest paths over the available links. A selected closure removes a link from that run's route search.</p></li>
+        <li><span>4</span><p>The dispatch policy chooses which reachable receiving point to serve next. Routing answers “which road path?” while the policy answers “which delivery next?”</p></li>
+        <li><span>5</span><p>The discrete-event model calculates loading, travel, delivery, return, vehicle trips, and any unmet demand.</p></li>
+        <li><span>6</span><p>The 3D viewer replays the returned event timeline; Results and Scenario Comparison display computed summaries.</p></li>
+      </ol>
+    </section>
+
+    <section class="about-section limits-section" aria-labelledby="limits-title">
+      <div class="section-heading"><p class="eyebrow">READ THE RESULTS CAREFULLY</p><h2 id="limits-title">Assumptions and limitations</h2><p>Use the outputs to compare modelled scenarios and ask planning questions.</p></div>
+      <ul class="limits-list">
+        <li>Vehicle speeds, capacity, demand, supply, service times, and some locations are configurable assumptions or illustrative examples.</li>
+        <li>Road closure cases are hypothetical unless a specific source says otherwise.</li>
+        <li>The elevation grid and satellite imagery have source resolution, date, and accuracy limits; they are not field surveys.</li>
+        <li>Some buildings, heights, trees, and visual details are illustrative. OpenStreetMap building footprints may be incomplete.</li>
+        <li>Candidate receiving locations, including any later LGU facility records, are not evidence of confirmed historical 2021 delivery destinations.</li>
+        <li>The app does not track live disasters, vehicles, road conditions, or emergency calls.</li>
+        <li>Travel times are model outputs based on assumed speeds and model rules, not verified historical delivery times.</li>
+        <li>A mapped road link does not prove current road condition, safety, or vehicle access. Field verification is needed for real operations.</li>
+      </ul>
+    </section>
+
+    <section class="about-section data-section" aria-labelledby="data-title">
+      <div class="section-heading"><p class="eyebrow">DATA PROVENANCE</p><h2 id="data-title">Datasets and research sources</h2><p>Sources below follow the repository attribution notes. Read the source terms before reusing the datasets.</p></div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Dataset sources table; scroll horizontally on a small screen">
+        <table class="source-table">
+          <thead><tr><th scope="col">Dataset</th><th scope="col">Purpose</th><th scope="col">Source and notes</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Road network</th><td>Routing and road display</td><td><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>; source snapshot attribution is recorded in the project.</td></tr>
+            <tr><th scope="row">Municipal boundary</th><td>Study-area display context</td><td><a href="https://www.geoboundaries.org/" target="_blank" rel="noreferrer">geoBoundaries</a>, per project attribution. The original release, license variant, and accuracy are not independently established.</td></tr>
+            <tr><th scope="row">Terrain elevation</th><td>Illustrative 3D ground surface</td><td><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noreferrer">Mapzen terrain tiles on AWS Open Data</a>, with USGS and NOAA source credits as documented. Pixel-level source mix and local vertical accuracy are unverified.</td></tr>
+            <tr><th scope="row">Geographic imagery</th><td>Terrain appearance and map context</td><td><a href="https://esa-worldcover.org/en/data-access" target="_blank" rel="noreferrer">ESA WorldCover 2021 / modified Copernicus Sentinel data</a>, processed through Terrascope MapProxy; crop terms and credit are recorded in the <a href="/assets/gis/ATTRIBUTION.md">project attribution file</a>.</td></tr>
+            <tr><th scope="row">Building footprints</th><td>Illustrative 3D structures</td><td><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, ODbL. Footprint coverage and rendered heights are not complete or field-verified.</td></tr>
+            <tr><th scope="row">LGU reference records</th><td>Optional Odette scenario context</td><td>Permissioned local LGU kit described in <a href="/DEMO_DEC9.md">the demo notes</a>: impact records are from 2021 and candidate facility records from 2022. Keep source years distinct; no public link to private records is provided.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="data-note">For the full provider credits, licenses, processing notes, and limitations, see <a href="/assets/gis/ATTRIBUTION.md">GIS data attribution</a> and the <a href="/docs/ARCHITECTURE_AUDIT.md">architecture audit</a>.</p>
+    </section>
+
+    <section class="about-section team-section" aria-labelledby="team-title">
+      <div class="section-heading"><p class="eyebrow">PEOPLE</p><h2 id="team-title">Project team</h2><p>The repository documents software components but does not verify individual names or assigned roles. These role labels are placeholders for the project leader to confirm.</p></div>
+      <div class="team-grid">
+        <article class="info-card"><span class="team-icon"><i data-lucide="clipboard-list" aria-hidden="true"></i></span><h3>Project coordination, Python simulation & integration</h3><p>Name to be confirmed by the project leader</p></article>
+        <article class="info-card"><span class="team-icon"><i data-lucide="layout-dashboard" aria-hidden="true"></i></span><h3>Dashboard development</h3><p>Name to be confirmed by the project leader</p></article>
+        <article class="info-card"><span class="team-icon"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i></span><h3>Simulation Setup, Results & Comparison</h3><p>Name to be confirmed by the project leader</p></article>
+        <article class="info-card"><span class="team-icon"><i data-lucide="map" aria-hidden="true"></i></span><h3>GIS & 3D development</h3><p>Name to be confirmed by the project leader</p></article>
+      </div>
+    </section>
+
+    <section class="about-section acknowledgements" aria-labelledby="ack-title">
+      <div class="section-heading"><p class="eyebrow">CREDITS</p><h2 id="ack-title">References and acknowledgments</h2></div>
+      <ul>
+        <li>OpenStreetMap contributors for the road and building data; use follows the applicable ODbL attribution and share-alike terms.</li>
+        <li>geoBoundaries for the municipal boundary source, as attributed by the project.</li>
+        <li>Mapzen terrain providers, USGS, NOAA/NCEI, ESA WorldCover, Copernicus Sentinel data, and Terrascope as listed in the project attribution.</li>
+        <li>LGU Ginatilan for the permissioned reference data-sharing arrangement described in the project demo notes. Private source files stay outside this public page.</li>
+      </ul>
+      <p class="ack-links"><a href="/assets/gis/ATTRIBUTION.md">Full dataset attribution</a><a href="/DEMO_DEC9.md">Odette reference notes</a><a href="/README_START_HERE.txt">Project documentation</a></p>
+    </section>
+
+    <footer class="about-footer">Ginatilan ReliefSim 3D · Academic scenario simulation · Cebu, Philippines</footer>
+  </main>
+</div>
+<script src="/Frontend/shared.js"></script>
+</body>
+</html>

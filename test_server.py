@@ -205,7 +205,8 @@ class APITests(unittest.TestCase):
     def test_required_frontend_assets_are_served(self):
         styles = ('/Frontend/shared.css', '/Frontend/Dashboard/dashboard.css',
                   '/Frontend/simulationSetup/simulation.css', '/Frontend/GIS/gis.css',
-                  '/Frontend/Live%20Simulation/live-simulation.css', '/Frontend/reliefsim-pages.css')
+                  '/Frontend/Live%20Simulation/live-simulation.css', '/Frontend/reliefsim-pages.css',
+                  '/Frontend/about-project.css')
         scripts = ('/Frontend/shared.js', '/Frontend/simulation-state.js', '/Frontend/Dashboard/dashboard.js',
                    '/Frontend/simulationSetup/simulation.js', '/Frontend/simulationSetup/route-preview.js',
                    '/Frontend/GIS/gis-integration.js', '/Frontend/Live%20Simulation/live-simulation.js',
@@ -252,6 +253,33 @@ class APITests(unittest.TestCase):
                 self.assertGreater(len(data), 100)
 
         self.assertEqual(self.request('/Frontend/private.txt')[0], 404)
+
+    def test_about_project_page_and_public_sources_are_served(self):
+        status, content_type, page = self.request('/Frontend/about.html')
+        self.assertEqual((status, content_type), (200, 'text/html'))
+        for marker in (b'About Ginatilan ReliefSim 3D', b'Project objectives',
+                       b'How it works', b'Assumptions and limitations',
+                       b'Project team', b'Scenario Comparison',
+                       b'aria-current="page"'):
+            self.assertIn(marker, page)
+
+        for path, mime in (
+            ('/Frontend/about-project.css', 'text/css'),
+            ('/Frontend/shared.js', 'text/javascript'),
+            ('/assets/gis/ATTRIBUTION.md', 'text/markdown'),
+            ('/DEMO_DEC9.md', 'text/markdown'),
+            ('/README_START_HERE.txt', 'text/plain'),
+            ('/docs/ARCHITECTURE_AUDIT.md', 'text/markdown'),
+        ):
+            with self.subTest(path=path):
+                status, content_type, body = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertTrue(content_type.startswith(mime))
+                self.assertTrue(body)
+
+        for path in ('/server.py', '/simulation.py', '/Frontend/private.txt'):
+            with self.subTest(private_path=path):
+                self.assertEqual(self.request(path)[0], 404)
 
     def test_fixed_playback_has_python_route_and_delivery_after_arrival(self):
         request = {
