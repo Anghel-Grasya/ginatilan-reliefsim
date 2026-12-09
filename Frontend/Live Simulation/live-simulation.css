@@ -718,3 +718,259 @@ body {
     }
 
 }
+
+/* Match the shared navigation and keep the simulation usable at narrow widths. */
+.sidebar {
+    flex: 0 0 240px;
+    width: 240px;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 24px 16px;
+}
+
+.simulation-section {
+    grid-template-columns: minmax(0, 1.7fr) minmax(260px, .8fr);
+    align-items: start;
+}
+
+.simulation-container,
+.right-column,
+.bottom-section > .card {
+    min-width: 0;
+}
+
+.simulation-container {
+    position: relative;
+}
+
+.simulation-area {
+    height: clamp(260px, 42vw, 430px);
+}
+
+.simulation-overlay {
+    top: 0;
+    left: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.simulation-overlay div {
+    margin-bottom: 0;
+}
+
+.simulation-controls {
+    min-height: 60px;
+    height: auto;
+    flex-wrap: wrap;
+}
+
+.simulation-controls button {
+    display: inline-flex;
+    min-height: 38px;
+    align-items: center;
+    gap: 7px;
+}
+
+.simulation-controls button svg,
+.location svg,
+.results-button svg,
+.route-link svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+}
+
+.simulation-time {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+
+.card h3 {
+    line-height: 1.35;
+}
+
+.vehicle-placeholder {
+    display: grid;
+    flex: 0 0 55px;
+    place-items: center;
+}
+
+.vehicle-placeholder svg {
+    width: 24px;
+    height: 24px;
+    color: var(--teal);
+}
+
+.detail {
+    gap: 12px;
+}
+
+.detail > b {
+    text-align: right;
+}
+
+.load-indicator {
+    display: inline-block;
+    width: 48px;
+    height: 6px;
+    margin-left: 6px;
+    border-radius: 99px;
+    background: linear-gradient(to right, var(--teal) 80%, var(--border) 80%);
+    vertical-align: middle;
+}
+
+.map-area {
+    min-height: 130px;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.map-area > svg {
+    width: 28px;
+    height: 28px;
+    color: var(--teal);
+}
+
+.route-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 12px;
+    color: var(--teal);
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.route-link:hover {
+    color: var(--color-accent-bright);
+}
+
+.page-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.page-title-copy {
+    min-width: 0;
+    padding-left: 14px;
+    border-left: 4px solid var(--teal);
+}
+
+.page-title-copy p {
+    max-width: 720px;
+}
+
+.location {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 7px;
+    margin-left: 0;
+}
+
+.bottom-section .card > p {
+    margin: 10px 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.option-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 12px 0;
+    color: var(--text);
+}
+
+.option-toggle input {
+    width: 18px;
+    min-height: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--teal);
+}
+
+.results-button {
+    display: inline-flex;
+    float: right;
+    align-items: center;
+    gap: 8px;
+    color: #062029;
+    text-decoration: none;
+}
+
+@media (max-width: 1150px) {
+    .simulation-section,
+    .bottom-section {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .bottom-section {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 750px) {
+    .sidebar {
+        display: block;
+    }
+
+    .page-title {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .location {
+        align-self: flex-start;
+    }
+
+    .bottom-section {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .simulation-overlay {
+        right: 0;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .simulation-overlay div {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 480px) {
+    .simulation-controls button {
+        flex: 1 1 calc(50% - 8px);
+        justify-content: center;
+    }
+
+    .simulation-time {
+        width: 100%;
+        margin: 0;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .simulation-area {
+        height: 280px;
+    }
+
+    .simulation-overlay {
+        margin: 10px;
+    }
+
+    .simulation-overlay div {
+        font-size: 11px;
+    }
+}
