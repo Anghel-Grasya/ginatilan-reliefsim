@@ -224,6 +224,7 @@ class APITests(unittest.TestCase):
             '/Frontend/simulationSetup/simulation.html',
             '/Frontend/simulationSetup/route-preview.js',
             '/Frontend/simulation-state.js',
+            '/Frontend/gis-planning.js',
             '/Frontend/GIS/gis.html',
             '/Frontend/GIS/gis-integration.js',
             '/Frontend/Live%20Simulation/live-simulation.html',

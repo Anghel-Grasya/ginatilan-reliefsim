@@ -30,6 +30,7 @@ PUBLIC_FILES = {
     '/Frontend/simulationSetup/simulation.html', '/Frontend/simulationSetup/simulation.css',
     '/Frontend/simulationSetup/simulation.js', '/Frontend/simulationSetup/route-preview.js',
     '/Frontend/GIS/gis.html', '/Frontend/GIS/gis.css', '/Frontend/GIS/gis-integration.js',
+    '/Frontend/gis-planning.js',
     '/Frontend/Live Simulation/live-simulation.html', '/Frontend/Live Simulation/live-simulation.css',
     '/Frontend/Live Simulation/live-simulation.js',
     '/assets/gis/imagery.json', '/assets/gis/sentinel-2-2021.png',

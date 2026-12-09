@@ -1,72 +1,44 @@
+.gis-title { margin-bottom: 16px; }
 .gis-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 345px);
     gap: var(--space-gap);
+    align-items: start;
 }
-
-.map-panel {
-    min-width: 0;
-    padding: var(--space-panel);
-}
-
-.map-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 14px;
-}
-
-.map-header h3 {
-    margin: 0;
-}
-
-.legend {
+.map-panel { min-width: 0; padding: 14px; }
+.map-header, .map-views, .map-camera, .map-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
-}
-
-.legend span {
-    display: flex;
-    align-items: center;
     gap: 6px;
-    color: var(--color-muted);
-    font-size: 12px;
-    white-space: nowrap;
 }
-
-.legend div {
-    width: 12px;
-    height: 12px;
-    flex: 0 0 12px;
-    border-radius: 50%;
+.map-header { justify-content: space-between; }
+.map-camera { margin-left: auto; }
+.map-header button, .map-actions button, .side-panel button {
+    border-color: var(--color-border-strong);
+    background: var(--color-panel-raised);
+    color: var(--color-text);
 }
-
-.normal {
-    background: var(--color-accent-bright);
+.map-header button:hover, .map-actions button:hover, .side-panel button:hover {
+    background: var(--color-panel-hover);
 }
-
-.blocked {
-    background: #ff5c5c;
+.map-header button, .map-actions button { margin: 0; padding: 6px 9px; }
+.map-actions { margin: 9px 0; }
+.map-views button[aria-pressed="true"], .map-actions button.active, #runGISPlan {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+    font-weight: 700;
 }
-
-.clearing {
-    background: #f7c948;
-}
-
 #map {
     position: relative;
-    width: 100%;
-    height: min(65vh, 620px);
-    min-height: 400px;
+    height: clamp(340px, calc(100svh - 330px), 620px);
     overflow: hidden;
     border: 1px solid var(--color-border);
     border-radius: 10px;
     background: var(--color-map);
 }
-
+.gis-view, .gis-labels { position: absolute; inset: 0; }
+.scene-label[hidden] { display: none; }
 #map canvas {
     display: block;
     width: 100%;
@@ -74,189 +46,129 @@
     cursor: grab;
     touch-action: none;
 }
-
-#map canvas:active {
-    cursor: grabbing;
-}
-
-#sceneLabels {
-    position: absolute;
-    z-index: 1;
-    inset: 0;
-    overflow: hidden;
-    pointer-events: none;
-}
-
+#map canvas:active { cursor: grabbing; }
+.gis-labels { z-index: 1; overflow: hidden; pointer-events: none; }
 .scene-label {
     position: absolute;
     transform: translate(-50%, -100%);
     padding: 4px 7px;
     border: 1px solid #50727c;
     border-radius: 4px;
-    background: #091b2cdd;
+    background: #091b2cf5;
     color: #e6fff3;
     font-size: 10px;
     white-space: nowrap;
 }
-
-.scene-label[hidden] {
-    display: none;
+.gis-labels button {
+    min-height: 22px;
+    max-width: 170px;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: auto;
+    cursor: pointer;
 }
-
-.map-status,
-.scenario-summary {
-    margin: 12px 0 0;
-    color: var(--color-muted);
-    font-size: 12px;
-    overflow-wrap: anywhere;
+.gis-labels .facility-label { border-color: var(--facility-color); color: var(--facility-color); }
+.map-caption, .map-source, .map-next { margin: 6px 0; color: var(--color-muted); font-size: 12px; }
+.map-source a, .map-next, .side-panel a { color: var(--color-accent-bright); }
+.map-next { display: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 9px; }
+.legend span { display: flex; align-items: center; gap: 5px; color: var(--color-muted); font-size: 12px; }
+.legend i { width: 9px; height: 9px; border-radius: 50%; }
+.boundary-key { background: #83ccc3; }
+.route-key { background: #35dc9c; }
+.closure-key { background: #ff536e; }
+.warehouse-key { background: #8fbcff; }
+.candidate-key { border: 1px solid #c1e6ff; }
+.receiver-key { background: #ffd278; }
+.unreachable-key { background: #ff7d92; }
+.reference-key { background: #c5a9ff; }
+#roadLegend { border-top: 1px solid var(--color-border); padding-top: 6px; }
+.side-panel { display: grid; min-width: 0; gap: 10px; }
+.side-panel .panel { min-width: 0; padding: 12px; }
+#gisRouteSummary { margin: 0; font-size: 17px; }
+.side-panel summary { font-weight: 650; cursor: pointer; }
+.side-panel summary:focus-visible { outline: 2px solid var(--color-accent-bright); outline-offset: 2px; }
+.planning-section > summary { font-size: 14px; }
+.section-count, .location-badge { float: right; margin-left: 6px; color: var(--color-muted); }
+.plan-totals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    margin: 8px 0;
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    overflow: hidden;
+    background: var(--color-border);
 }
-
-.scenario-summary {
-    padding-top: 12px;
-    border-top: 1px solid var(--color-border);
-}
-
-.map-actions {
+.plan-totals div { padding: 5px 7px; background: var(--color-panel-raised); }
+.plan-totals .depot-total { grid-column: 1 / -1; }
+.plan-totals dt { color: var(--color-muted); font-size: 11px; }
+.plan-totals dd { margin: 1px 0 0; color: var(--color-text); font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.plan-settings {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 14px;
+    gap: 4px 12px;
+    margin: 7px 0 10px;
 }
-
-.map-actions button {
-    min-width: 0;
-    margin: 0;
-    border-color: var(--color-border-strong);
-    background: var(--color-panel-raised);
-    color: var(--color-text);
-    text-align: center;
-    overflow-wrap: anywhere;
-}
-
-.map-actions button:last-child {
-    grid-column: 1 / -1;
-}
-
-.map-actions button:hover {
-    background: var(--color-panel-hover);
-}
-
-.map-actions button.active {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-    color: var(--color-accent-ink);
-}
-
-.route-status {
-    color: var(--color-muted);
+.plan-settings div:first-child { grid-column: 1 / -1; }
+.plan-settings dt { color: var(--color-muted); font-size: 11px; }
+.plan-settings dd { margin: 1px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+#selectedRoute { font-weight: 650; }
+#selectedRoute.unreachable-route, .side-panel .demand-alert { color: #ff9ab0; }
+.side-panel p:empty, .receiver-result:empty { display: none; }
+.side-panel p { margin: 6px 0; color: var(--color-muted); font-size: 13px; overflow-wrap: anywhere; }
+.panel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; margin-top: 7px; font-size: 13px; }
+.side-panel button { margin: 0; padding: 5px 8px; }
+.side-panel select { margin: 4px 0; }
+#gisRouteSummary { scroll-margin-top: 12px; }
+#runGISPlan { width: 100%; }
+#warehouseLocation { overflow-wrap: anywhere; }
+.info { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 12px; }
+.info b { color: var(--color-accent-bright); }
+.receiver-list, .closure-list {
+    display: grid;
+    max-height: min(46svh, 360px);
+    gap: 5px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 2px;
+    margin: 6px 0;
+    list-style: none;
     font-size: 13px;
-    overflow-wrap: anywhere;
 }
-
-#clearClosures {
-    margin-top: 12px;
-}
-
-.side-panel {
+.closure-list li { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.receiver-list .active-depot { border-left: 3px solid var(--color-accent); }
+.active-depot .location-badge { color: var(--color-accent-bright); }
+.location-name { overflow-wrap: anywhere; }
+.location-fields { display: grid; gap: 5px; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--color-border); }
+.location-actions {
     display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: var(--space-gap);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
 }
-
-.side-panel .panel h3 {
-    margin-bottom: 14px;
+.location-actions .receiver-route { flex: 1 1 120px; }
+.location-actions button { font-size: 12px; }
+.receiver-row { display: grid; gap: 4px; min-width: 0; padding: 7px; border: 1px solid var(--color-border); border-radius: 8px; }
+.receiver-row strong, .receiver-row small { overflow-wrap: anywhere; }
+.receiver-row small, .receiver-row label { color: var(--color-muted); }
+.receiver-row .unreachable-route { color: #ff9ab0; }
+.receiver-row .reachable-route { color: #73e3b7; }
+.receiver-row label { margin: 0; font-size: 12px; }
+.receiver-row input { margin: 2px 0 0; padding: 5px 6px; }
+@media (min-width: 1024px) and (min-height: 690px) {
+    .map-panel { position: sticky; top: 10px; }
 }
-
-.side-panel select {
-    margin-bottom: 14px;
+@media (max-width: 1023px) {
+    .gis-layout { grid-template-columns: minmax(0, 1fr); }
+    .map-next { display: inline-block; }
+    #map { height: clamp(330px, 49svh, 550px); }
 }
-
-.filter {
-    width: 100%;
-    margin: 0 0 8px;
-    border-color: var(--color-border-strong);
-    background: var(--color-panel-raised);
-    color: var(--color-text);
-    text-align: left;
-}
-
-.filter:last-child {
-    margin-bottom: 0;
-}
-
-.filter:hover {
-    background: var(--color-panel-hover);
-}
-
-.filter.active {
-    background: var(--color-accent);
-    color: var(--color-accent-ink);
-}
-
-.info {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 11px 0;
-    border-bottom: 1px solid var(--color-border);
-}
-
-.info:last-child {
-    padding-bottom: 0;
-    border-bottom: 0;
-}
-
-.info span {
-    color: var(--color-muted);
-}
-
-.info b {
-    color: var(--color-accent-bright);
-}
-
-.side-panel .panel p {
-    margin: 0;
-    color: var(--color-muted);
-    font-size: 14px;
-    overflow-wrap: anywhere;
-}
-
-@media (max-width: 1150px) {
-    .gis-layout {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .side-panel {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .side-panel .panel:last-child {
-        grid-column: 1 / -1;
-    }
-}
-
 @media (max-width: 600px) {
-    .map-panel {
-        padding: 14px;
-    }
-
-    .map-header {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .legend {
-        gap: 8px 12px;
-    }
-
-    #map {
-        height: 360px;
-        min-height: 320px;
-    }
-
-    .side-panel {
-        display: flex;
-    }
+    .map-panel { padding: 10px; }
+    .map-camera { margin-left: 0; }
+    #map { height: clamp(305px, 48svh, 420px); }
+    .gis-labels [data-short-name] { font-size: 0; min-height: 22px; padding: 2px 5px; }
+    .gis-labels [data-short-name]::after { content: attr(data-short-name); font-size: 11px; }
 }

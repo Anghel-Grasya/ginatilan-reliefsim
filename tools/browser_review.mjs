@@ -9,11 +9,14 @@ import {pathToFileURL} from 'node:url';
 import {reviewPlayback} from './playback_browser.mjs';
 import {reviewReference} from './lgu_browser.mjs';
 import {reviewSetup} from './setup_browser.mjs';
+import {reviewGIS} from './gis_browser.mjs';
 
 const out = process.env.RELIEFSIM_REVIEW_OUT
   ? pathToFileURL(resolve(process.env.RELIEFSIM_REVIEW_OUT) + sep)
   : new URL('../docs/evidence/', import.meta.url);
 const setupMode = process.argv.includes('--setup');
+const gisReferenceMode = process.argv.includes('--gis-reference');
+const gisMode = process.argv.includes('--gis') || gisReferenceMode;
 const playbackMode = process.argv.find(arg => ['--playback', '--playback-single'].includes(arg));
 const referenceMode = process.argv.includes('--lgu');
 const baseUrl = new URL(process.env.RELIEFSIM_REVIEW_URL || 'http://127.0.0.1:8000');
@@ -46,7 +49,7 @@ try {
       if (value.error) p.reject(new Error(JSON.stringify(value.error)));
       else p.resolve(value.result);
     } else if (errors.length < 10) {
-      if (setupMode && value.method === 'Network.responseReceived' && value.params.response.status >= 400)
+      if ((setupMode || gisMode) && value.method === 'Network.responseReceived' && value.params.response.status >= 400)
         errors.push([value.params.response.status, value.params.response.url]);
       if (value.method === 'Runtime.exceptionThrown') errors.push(value.params.exceptionDetails);
       if (value.method === 'Runtime.consoleAPICalled' && value.params.type === 'error') {
@@ -80,7 +83,11 @@ try {
   await call('Network.setCacheDisabled', {cacheDisabled: true});
   await call('Network.setBlockedURLs', {urls: ['https://*']});
   await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
-  if (setupMode) {
+  if (gisMode) {
+    const result = await reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, referenceOnly: gisReferenceMode});
+    console.log(JSON.stringify(result, null, 2));
+    if (errors.length) throw new Error(JSON.stringify(errors));
+  } else if (setupMode) {
     const result = await reviewSetup({call, evaluate, waitFor, baseUrl, out});
     console.log(JSON.stringify(result, null, 2));
     if (errors.length) throw new Error(JSON.stringify(errors));

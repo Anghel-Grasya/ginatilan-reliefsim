@@ -33,7 +33,31 @@
         const blocked = Array.isArray(value.blocked)
             ? [...new Set(value.blocked.filter(id => node(id) !== null))]
             : [];
-        return {graphId: value.graphId, start: node(value.start), end: node(value.end), blocked};
+        const label = name => typeof name === "string" ? name.trim().slice(0, 100) : "";
+        const start = node(value.start);
+        const depotCandidates = new Map();
+        for (const item of Array.isArray(value.depotCandidates) ? value.depotCandidates : []) {
+            const id = node(item?.node);
+            if (id !== null && !depotCandidates.has(id)) {
+                depotCandidates.set(id, {node: id, name: label(item.name)});
+            }
+        }
+        if (start !== null && !depotCandidates.has(start)) depotCandidates.set(start, {node: start, name: ""});
+        const legacyEnd = node(value.end);
+        const saved = Array.isArray(value.destinations)
+            ? value.destinations : legacyEnd === null ? [] : [{node: legacyEnd, demand: 800}];
+        const destinations = [];
+        const seen = new Set();
+        for (const item of saved) {
+            const id = node(item?.node);
+            if (id === null || seen.has(id) || !Number.isInteger(item.demand)
+                || item.demand < 0 || item.demand > 100000) continue;
+            seen.add(id);
+            const name = label(item.name);
+            destinations.push(name ? {node: id, demand: item.demand, name} : {node: id, demand: item.demand});
+        }
+        return {graphId: value.graphId, start, end: destinations[0]?.node ?? null,
+            depotCandidates: [...depotCandidates.values()], destinations, blocked};
     }
 
     function normalize(value) {
@@ -172,12 +196,17 @@
         getGISSelection(world) {
             const graphId = world?.metadata.sha256["ginatilan_roads_clipped.geojson"];
             const selection = current.gisSelection;
-            if (!graphId || graphId !== selection?.graphId) return {graphId, start: null, end: null, blocked: []};
+            if (!graphId || graphId !== selection?.graphId) return {
+                graphId, start: null, end: null, depotCandidates: [], destinations: [], blocked: [],
+            };
             const validNode = id => id !== null && id < world.nodes.length ? id : null;
+            const destinations = selection.destinations.filter(site => validNode(site.node) !== null);
             return {
                 graphId,
                 start: validNode(selection.start),
-                end: validNode(selection.end),
+                end: destinations[0]?.node ?? null,
+                depotCandidates: selection.depotCandidates.filter(site => validNode(site.node) !== null),
+                destinations,
                 blocked: selection.blocked.filter(id => id < world.edges.length),
             };
         },

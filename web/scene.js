@@ -122,7 +122,7 @@ function removeContents(group) {
 }
 
 export class GISScene {
-  constructor(canvas, labelLayer, world, onPick, context = null) {
+  constructor(canvas, labelLayer, world, onPick, context = null, {terrainInspection = false} = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     this.world = world;
@@ -137,12 +137,15 @@ export class GISScene {
     this.renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: false});
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 100000);
+    this.camera = terrainInspection ? new THREE.PerspectiveCamera(40, 1, 1, 100000)
+      : new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 100000);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
     this.controls.minZoom = 0.5;
     this.controls.maxZoom = 100;
+    this.controls.minDistance = terrainInspection ? 50 : 0;
+    this.controls.maxDistance = terrainInspection ? 80000 : Infinity;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
     this.scene.add(new THREE.HemisphereLight('#edf6ff', '#758176', 1.7));
     this.sun = new THREE.DirectionalLight('#fff0db', 2.0);
@@ -162,33 +165,36 @@ export class GISScene {
       this.facilities, this.vehicleLayer);
     this.buildGround();
     this.buildRoads();
-    if (context?.buildings.features.length) this.buildBuildings(context.buildings);
-    if (context?.texture) {
+    if (!terrainInspection && context?.buildings.features.length) this.buildBuildings(context.buildings);
+    if (!terrainInspection && context?.texture) {
       const vegetation = buildVegetation(this.grid, context.texture.image, this.points, world.edges,
         this.buildingFootprints ?? [], this.sampleLocal, this.town);
       this.scenery.add(...vegetation.meshes);
       this.trees = vegetation.count;
     }
-    this.setMapMode('simulation');
+    this.setMapMode(terrainInspection ? 'inspection' : 'simulation');
     this.setView('iso');
     this.observe = new ResizeObserver(() => this.resize());
     this.observe.observe(canvas.parentElement);
     this.resize();
     canvas.addEventListener('pointerdown', event => {
       this.cameraMotion = null;
-      if (event.button === 0) this.down = [event.clientX, event.clientY];
+      this.down = onPick && event.isPrimary && event.button === 0 ? [event.clientX, event.clientY] : null;
     });
+    const moved = event => this.down && Math.hypot(event.clientX - this.down[0], event.clientY - this.down[1]) > 5;
+    canvas.addEventListener('pointermove', event => { if (moved(event)) this.down = null; });
     canvas.addEventListener('pointerup', event => {
-      const down = this.down;
+      const pickOnRelease = this.down && event.isPrimary && event.button === 0 && !moved(event);
       this.down = null;
-      if (!down || event.button !== 0 || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 5) return;
+      if (!pickOnRelease) return;
       const selection = this.pick(event.clientX, event.clientY);
-      if (selection) onPick(selection);
+      if (selection || this.reportEmptyPicks) onPick(selection);
     });
     canvas.addEventListener('pointercancel', () => { this.down = null; });
     canvas.addEventListener('webglcontextlost', event => {
       event.preventDefault();
-      document.getElementById('sceneStatus').textContent = 'WebGL context lost. Reload the page to restore the scene.';
+      const status = document.getElementById('sceneStatus') || document.getElementById('mapStatus');
+      if (status) status.textContent = 'WebGL context lost. Reload the page to restore the scene.';
     });
     // OrbitControls damping emits changes until settled; idle views consume no frames.
     this.controls.addEventListener('change', () => this.requestRender());
@@ -225,7 +231,9 @@ export class GISScene {
       this.scene.add(ground);
       const gridSize = Math.ceil(this.span * 2 / 1000) * 1000;
       const grid = new THREE.GridHelper(gridSize, gridSize / 1000, '#34515e', '#294651');
-      this.scene.add(grid);
+      this.flatMapDetails = new THREE.Group();
+      this.flatMapDetails.add(grid);
+      this.scene.add(this.flatMapDetails);
     }
     for (const feature of this.world.boundary.features) {
       for (const polygon of polygons(feature.geometry)) {
@@ -240,7 +248,7 @@ export class GISScene {
             new THREE.MeshLambertMaterial({color: '#264b46', side: THREE.DoubleSide}));
           fill.rotation.x = -Math.PI / 2;
           fill.position.y = 0.4;
-          this.scene.add(fill);
+          this.flatMapDetails.add(fill);
         }
         for (const ring of polygon) {
           const points = [];
@@ -263,6 +271,24 @@ export class GISScene {
     const north = box.min.z - 180;
     this.addLabel('N', new THREE.Vector3(this.center.x, this.sampleLocal(this.center.x, north) + 28, north),
       'north-label');
+  }
+
+  setFlatImagery(context) {
+    if (!this.flatMapDetails) return;
+    if (context && !this.flatImagery) {
+      const {west, east, north, south} = context.terrain.bounds;
+      const [left, , top] = this.project.toLocal([west, north]);
+      const [right, , bottom] = this.project.toLocal([east, south]);
+      const geometry = new THREE.PlaneGeometry(right - left, bottom - top);
+      const material = new THREE.MeshBasicMaterial({map: context.texture});
+      this.flatImagery = new THREE.Mesh(geometry, material);
+      this.flatImagery.rotation.x = -Math.PI / 2;
+      this.flatImagery.position.set((left + right) / 2, 0, (top + bottom) / 2);
+      this.scene.add(this.flatImagery);
+    }
+    if (this.flatImagery) this.flatImagery.visible = Boolean(context);
+    this.flatMapDetails.visible = !context;
+    this.requestRender();
   }
 
   buildTerrain(data) {
@@ -433,8 +459,13 @@ export class GISScene {
   }
 
   showRoute(nodes) {
-    this.overlay(this.routeLayer, nodes.slice(1).map((n, i) => [this.points[nodes[i]], this.points[n]]),
-      '#35dc9c', 15, 3);
+    this.showRoutes([nodes]);
+  }
+
+  showRoutes(paths) {
+    const segments = paths.flatMap(nodes => nodes.slice(1).map((node, i) =>
+      [this.points[nodes[i]], this.points[node]]));
+    this.overlay(this.routeLayer, segments, '#35dc9c', 15, 3);
   }
 
   showBlocks(blocks) {
@@ -475,7 +506,7 @@ export class GISScene {
     removeContents(this.facilities);
     for (const label of this.labels.filter(item => item.facility)) label.element.remove();
     this.labels = this.labels.filter(item => !item.facility);
-    for (const {node, point, name, color} of sites) {
+    for (const {node, point, name, color, onSelect, shortName} of sites) {
       if (node === null && !point) continue;
       const [x, , z] = node === null ? this.project.toLocal(point) : this.points[node];
       const elevation = this.sampleLocal(x, z);
@@ -486,8 +517,12 @@ export class GISScene {
       const segments = perimeter.map((at, i) => [at, perimeter[(i + 1) % perimeter.length]]);
       // Keep the marker open so a parked truck can occupy the actual connected node.
       this.facilities.add(new THREE.Mesh(ribbonGeometry(segments, 7, this.grid), roadMaterial(color, 5)));
-      const label = this.addLabel(name, new THREE.Vector3(x, elevation + 72, z), 'facility-label', true);
+      const label = this.addLabel(name, new THREE.Vector3(x, elevation + 72, z), 'facility-label', true, onSelect);
       label.element.style.setProperty('--facility-color', color);
+      if (shortName) {
+        label.element.dataset.shortName = shortName;
+        label.element.setAttribute('aria-label', name);
+      }
     }
     this.requestRender();
   }
@@ -593,8 +628,12 @@ export class GISScene {
     this.requestRender();
   }
 
-  addLabel(text, position, className, facility = false) {
-    const element = document.createElement('span');
+  addLabel(text, position, className, facility = false, onSelect) {
+    const element = document.createElement(onSelect ? 'button' : 'span');
+    if (onSelect) {
+      element.type = 'button';
+      element.addEventListener('click', onSelect);
+    }
     element.className = `scene-label ${className}`;
     element.textContent = text;
     this.labelLayer.append(element);
@@ -652,21 +691,37 @@ export class GISScene {
     this.followed = null;
     this.controls.reset();
     this.controls.target.copy(this.center);
-    this.camera.position.copy(this.center).add(mode === 'top'
-      ? new THREE.Vector3(0, this.span * 2, 0.01)
-      : new THREE.Vector3(-this.span * 0.86, this.span * 1.1, this.span * 0.93));
+    const offset = mode === 'top' ? new THREE.Vector3(0, 2, 0.000001)
+      : mode === 'side' ? new THREE.Vector3(-1, 0.24, 0.72)
+        : new THREE.Vector3(-0.86, 1.1, 0.93);
+    this.camera.position.copy(this.center).addScaledVector(offset, this.span);
     this.camera.zoom = 1;
     this.camera.lookAt(this.center);
     this.controls.update();
     this.camera.updateMatrixWorld();
-    let halfWidth = 0, halfHeight = 0;
+    const perspective = this.camera.isPerspectiveCamera;
+    const distance = this.controls.getDistance();
+    const aspect = Math.max(1, this.canvas.clientWidth) / Math.max(1, this.canvas.clientHeight);
+    const verticalSlope = perspective ? Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) : 0;
+    let halfWidth = 0, halfHeight = 0, fitDistance = 0;
     const {min, max} = this.frameBounds;
     for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) {
       const viewport = new THREE.Vector3(x, y, z).applyMatrix4(this.camera.matrixWorldInverse);
-      halfWidth = Math.max(halfWidth, Math.abs(viewport.x));
-      halfHeight = Math.max(halfHeight, Math.abs(viewport.y));
+      if (perspective) {
+        // Each corner has a different depth. Fit against both sides of its view frustum.
+        const edge = Math.max(Math.abs(viewport.x) / aspect, Math.abs(viewport.y));
+        fitDistance = Math.max(fitDistance, distance + viewport.z + edge * 1.08 / verticalSlope);
+      } else {
+        halfWidth = Math.max(halfWidth, Math.abs(viewport.x));
+        halfHeight = Math.max(halfHeight, Math.abs(viewport.y));
+      }
     }
-    this.fitExtents = {halfWidth, halfHeight};
+    if (perspective) {
+      this.camera.position.sub(this.center).setLength(fitDistance).add(this.center);
+      this.controls.update();
+    } else {
+      this.fitExtents = {halfWidth, halfHeight};
+    }
     this.resize();
     this.controls.saveState();
     this.view = mode;
@@ -676,8 +731,16 @@ export class GISScene {
 
   zoom(factor) {
     this.cameraMotion = null;
-    this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * factor, 0.5, 100);
-    this.camera.updateProjectionMatrix();
+    if (this.camera.isPerspectiveCamera) {
+      const distance = THREE.MathUtils.clamp(this.controls.getDistance() / factor,
+        this.controls.minDistance, this.controls.maxDistance);
+      const target = this.controls.target;
+      this.camera.position.sub(target).setLength(distance).add(target);
+      this.controls.update();
+    } else {
+      this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * factor, 0.5, 100);
+      this.camera.updateProjectionMatrix();
+    }
     this.requestRender();
   }
 
@@ -685,12 +748,16 @@ export class GISScene {
     const width = Math.max(1, this.canvas.clientWidth), height = Math.max(1, this.canvas.clientHeight);
     this.renderer.setSize(width, height, false);
     const aspect = width / height;
-    const halfHeight = Math.max(this.fitExtents.halfHeight, this.fitExtents.halfWidth / aspect) * 1.055;
-    this.fittedHalfHeight = halfHeight;
-    this.camera.left = -halfHeight * aspect;
-    this.camera.right = halfHeight * aspect;
-    this.camera.top = halfHeight;
-    this.camera.bottom = -halfHeight;
+    if (this.camera.isPerspectiveCamera) {
+      this.camera.aspect = aspect;
+    } else {
+      const halfHeight = Math.max(this.fitExtents.halfHeight, this.fitExtents.halfWidth / aspect) * 1.055;
+      this.fittedHalfHeight = halfHeight;
+      this.camera.left = -halfHeight * aspect;
+      this.camera.right = halfHeight * aspect;
+      this.camera.top = halfHeight;
+      this.camera.bottom = -halfHeight;
+    }
     this.camera.updateProjectionMatrix();
     this.requestRender();
   }
