@@ -16,6 +16,28 @@
     const seconds = Math.round(minutes * 60);
     return `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(Math.floor(seconds % 3600 / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   };
+  const eventCategory = type => {
+    if (type === "DELIVER") return "delivery";
+    if (["DEPART", "ARRIVE", "RETURN_DEPART", "RETURN_ARRIVE", "AVAILABLE"].includes(type)) return "vehicle";
+    if (["REQUEST", "LOAD", "LOAD_COMPLETE"].includes(type)) return "loading";
+    return "other";
+  };
+
+  function applyEventFilter(category) {
+    const rows = [...$("events").tBodies[0].rows];
+    let visible = 0;
+    for (const row of rows) {
+      const show = category === "all" || row.dataset.eventCategory === category;
+      row.hidden = !show;
+      if (show) visible++;
+    }
+    $("eventHint").textContent = `Showing ${number(visible)} of ${number(rows.length)} events`;
+    document.querySelectorAll("[data-event-filter]").forEach(button => {
+      const selected = button.dataset.eventFilter === category;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+  }
 
   function renderSidebar() {
     const items = [
@@ -118,15 +140,20 @@
 
     renderChart(events, result.delivered);
     const chronological = [...events].sort((a, b) => a.minute - b.minute || (a.vehicle || 0) - (b.vehicle || 0));
-    const eventRows = [["Time (sim)", "Event", "Details"]];
+    const eventRows = [];
     for (const event of chronological) {
-      const vehicle = event.vehicle == null ? "" : `Vehicle ${event.vehicle} · `;
-      eventRows.push([`${Number(event.minute).toFixed(2)} min`, phases[event.type] || event.type,
-        `${vehicle}${event.destination || ""}${Number.isFinite(event.quantity) ? ` · ${number(event.quantity)} packs` : ""}`]);
+      const vehicle = event.vehicle == null ? "" : `Vehicle ${event.vehicle} - `;
+      eventRows.push({category: eventCategory(event.type), cells: [
+        `${Number(event.minute).toFixed(2)} min`, phases[event.type] || event.type,
+        `${vehicle}${event.destination || ""}${Number.isFinite(event.quantity) ? ` - ${number(event.quantity)} packs` : ""}`,
+      ]});
     }
-    $("events").innerHTML = eventRows.map((row, index) => `<tr>${row.map(cell =>
-      index === 0 ? `<th>${esc(cell)}</th>` : `<td>${esc(cell)}</td>`).join("")}</tr>`).join("");
-    $("eventHint").textContent = `Showing ${number(chronological.length)} events from the Python playback timeline.`;
+    $("events").innerHTML = `<thead><tr>${["Time (sim)", "Event", "Details"].map(cell => `<th scope="col">${cell}</th>`).join("")}</tr></thead><tbody>${eventRows.map(({category, cells}) =>
+      `<tr data-event-category="${category}">${cells.map(cell => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+    document.querySelectorAll("[data-event-filter]").forEach(button => {
+      button.addEventListener("click", () => applyEventFilter(button.dataset.eventFilter));
+    });
+    applyEventFilter("all");
 
     const findings = [
       [`${served} of demand satisfied`, `${number(result.delivered)} of ${number(result.demand)} requested packs were delivered.`],

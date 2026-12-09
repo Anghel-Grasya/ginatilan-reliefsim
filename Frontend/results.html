@@ -6,7 +6,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="reliefsim-pages.css">
 </head>
-<body>
+<body class="results-page">
 <div class="app">
   <aside class="sidebar" id="sidebar"></aside>
   <main class="main">
@@ -37,13 +37,29 @@
           <div class="hint" id="chartHint"></div><div id="chart" class="chart"></div></div>
       </div>
 
-      <div class="two">
-        <div class="card"><h3>Event History</h3>
-          <div class="table-wrap"><table id="events"></table></div><div class="hint" id="eventHint"></div></div>
-        <div class="card"><h3>Key Findings</h3><ul class="findings" id="findings"></ul></div>
-      </div>
+      <details class="card findings-card" open>
+        <summary class="disclosure-heading"><span><strong>Key Findings</strong><small>Quick summary of this run</small></span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+        <ul class="findings" id="findings"></ul>
+      </details>
 
-      <div class="mock" id="assumptions"></div>
+      <section class="card events-card">
+        <div class="section-heading">
+          <div><h3>Event History</h3><div class="hint" id="eventHint" aria-live="polite"></div></div>
+          <span class="table-note">Choose an event type or scroll the list</span>
+        </div>
+        <div class="event-filters" role="group" aria-label="Filter event history">
+          <button class="filter-btn active" type="button" data-event-filter="all" aria-pressed="true">All events</button>
+          <button class="filter-btn" type="button" data-event-filter="delivery" aria-pressed="false">Deliveries</button>
+          <button class="filter-btn" type="button" data-event-filter="vehicle" aria-pressed="false">Vehicle activity</button>
+          <button class="filter-btn" type="button" data-event-filter="loading" aria-pressed="false">Loading</button>
+        </div>
+        <div class="table-wrap events-wrap"><table id="events"></table></div>
+      </section>
+
+      <details class="assumptions">
+        <summary>About these results and model assumptions</summary>
+        <p id="assumptions"></p>
+      </details>
       <div class="actions">
         <a class="btn" href="Live%20Simulation/live-simulation.html">← Back to Live Simulation</a>
         <a class="btn primary" href="comparison.html">Compare Scenarios →</a>
