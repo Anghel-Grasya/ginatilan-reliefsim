@@ -8,6 +8,7 @@ import {activeDepotName, candidateName, matchesPlan, previewRoutes, receiverName
 const $ = id => document.getElementById(id);
 const store = window.ReliefSimSimulationState;
 const modes = [...document.querySelectorAll("[data-map-mode]")];
+const viewButtons = [...document.querySelectorAll("[data-gis-view]")];
 const terrainPresets = [...document.querySelectorAll("[data-terrain-preset]")];
 const color = {depot: "#8fbcff", candidate: "#c1e6ff", receiver: "#ffd278", disconnected: "#ff7d92", reference: "#c5a9ff"};
 const text = (id, value) => { $(id).textContent = value; };
@@ -18,7 +19,9 @@ const modeHelp = {
 };
 const scenes = {};
 let world, selection, preview;
-let mode = "start", view = "roads", intendedView = "roads", terrainLoading, terrainStatus;
+let mode = "start", view = "roads", requestedView = "roads", viewRequest = 0;
+let mapAssets, assetRequest, terrainStatus;
+const activeScene = () => view === "terrain" ? scenes.terrain : scenes.roads;
 let revision = 0, running = false, requestFailed = false, referenceSites = [];
 const coordinate = ([lon, lat]) => `${lat.toFixed(5)}° N, ${lon.toFixed(5)}° E`;
 const number = value => value.toLocaleString();
@@ -30,9 +33,13 @@ const demandFields = () => [...$("receiverList").querySelectorAll('input[type="n
 
 function renderScenario(state) {
     $("scenarioCondition").value = state.roadCondition;
-    const fleet = `${Math.min(state.vehicleCount, 10)} × ${state.vehicleType}`;
+    text("gisScenarioName", state.scenarioName.trim() || "GIS planning scenario");
+    text("gisScenarioCondition", state.roadCondition);
+    text("gisScenarioFleet", `${Math.min(state.vehicleCount, 10)} × ${state.vehicleType} · ${state.capacityPerVehicle} packs each`);
+    text("gisScenarioStrategy", state.strategy);
+    text("gisScenarioSupply", `${number(state.availablePacks)} packs in stock`);
     const speed = VEHICLE_SPEED_KPH[state.vehicleType.toLowerCase()];
-    text("scenarioSummary", `${state.scenarioName} · ${fleet} · ${state.capacityPerVehicle} packs each · ${number(state.availablePacks)} packs in stock · ${state.strategy}. Route estimates use ${speed} km/h and exclude handling time.`);
+    text("gisTravelAssumption", `Travel estimates use ${speed} km/h and exclude handling time.`);
 }
 
 function saveSelection() {
@@ -53,7 +60,7 @@ function setMode(next) {
 
 function renderMapInstructions() {
     text("mapInstructions", view === "terrain"
-        ? "Left-drag to orbit, right-drag to pan, scroll or pinch to zoom. Edit sites and closures in 2D."
+        ? "Left-drag to orbit, right-drag to pan, and scroll or pinch to zoom."
         : `${modeHelp[mode]} Drag to pan and scroll to zoom.`);
 }
 
@@ -83,12 +90,13 @@ function redrawMarkers() {
         node: site.node, point: site.point, name: `2022 · ${site.name}`, shortName: `L${index + 1}`,
         color: color.reference, onSelect: () => selectRow(`reference-${index}`),
     }] : []);
-    scenes[view].showSites([...depots, ...receivers, ...references]);
+    activeScene().showSites([...depots, ...receivers, ...references]);
 }
 
 function renderMap() {
-    scenes[view].showRoutes(paths().map(path => path.nodes));
-    scenes[view].showBlocks(selection.blocked);
+    const scene = activeScene();
+    scene.showRoutes(paths().map(path => path.nodes));
+    scene.showBlocks(selection.blocked);
     redrawMarkers();
 }
 
@@ -130,7 +138,7 @@ function locationRow(id, site, name, badgeText, expanded) {
         redrawMarkers();
     };
     label.append(input);
-    fields.append(makeElement("small", `${coordinate(world.nodes[site.node])} · Illustrative planning point`), label);
+    fields.append(label);
     editor.append(summary, fields);
     item.append(editor);
     return {item, fields};
@@ -138,7 +146,8 @@ function locationRow(id, site, name, badgeText, expanded) {
 
 function activeDepot(node) {
     selection.start = node;
-    text("mapStatus", "Active dispatch depot updated. Checking routes from this location.");
+    text("mapStatus", selection.destinations.length ? "Active depot changed. Checking routes."
+        : "Active depot set. Choose Add receiver to place a delivery stop.");
     recalculate();
 }
 
@@ -151,13 +160,14 @@ function renderDepots() {
     const expanded = expandedEditors(depotList);
     text("gisDepotCount", number(selection.depotCandidates.length));
     depotList.replaceChildren();
-    if (!selection.depotCandidates.length) depotList.append(makeElement("li", "Use Choose depot on the map."));
+    if (!selection.depotCandidates.length) depotList.append(makeElement("li", "Choose a depot on the map."));
     for (const [index, site] of selection.depotCandidates.entries()) {
         const active = site.node === selection.start;
-        const {item, fields} = locationRow(`depot-${site.node}`, site, candidateName(index), active ? "Active" : "Alternative", expanded);
+        const {item} = locationRow(`depot-${site.node}`, site, candidateName(index), active ? "Active" : "Alternative", expanded);
         item.classList.toggle("active-depot", active);
+        item.append(makeElement("small", coordinate(world.nodes[site.node])));
         if (!active) {
-            const controls = makeElement("div", undefined, "panel-actions");
+            const controls = makeElement("div", undefined, "location-actions");
             controls.append(action("Set active", `Set ${candidateName(index, site)} active`, () => {
                 activeDepot(site.node);
                 $(`depot-${site.node}`).querySelector("summary").focus();
@@ -168,7 +178,7 @@ function renderDepots() {
                 redrawMarkers();
                 $("gisDepotsSummary").focus();
             }));
-            fields.append(controls);
+            item.append(controls);
         }
         depotList.append(item);
     }
@@ -185,7 +195,7 @@ function renderSites() {
         const {node, demand} = site;
         const name = receiverName(index, site);
         const {item, fields} = locationRow(`receiver-${node}`, site, receiverName(index), `${number(demand)} packs`, expanded);
-        const controls = makeElement("div", undefined, "receiver-controls");
+        fields.prepend(makeElement("small", `${coordinate(world.nodes[node])} · Illustrative site`));
         const label = makeElement("label", "Assumed packs");
         const input = makeElement("input");
         Object.assign(input, {type: "number", min: "0", max: "100000", step: "1", required: true, value: demand});
@@ -203,9 +213,10 @@ function renderSites() {
             recalculate();
             $("gisReceiversSummary").focus();
         });
-        controls.append(label, remove);
-        fields.append(controls);
-        item.append(makeElement("small", "", "receiver-route"), makeElement("small", "", "receiver-result"));
+        fields.append(label);
+        const controls = makeElement("div", undefined, "location-actions");
+        controls.append(makeElement("small", "", "receiver-route"), remove);
+        item.append(controls, makeElement("small", "", "receiver-result"));
         list.append(item);
     }
     $("loadGisExample").disabled = selection.start !== null || selection.destinations.length > 0 || selection.blocked.length > 0;
@@ -238,8 +249,9 @@ function renderRouteResults() {
         const route = routes.get(node);
         const note = row.querySelector(".receiver-route");
         const km = route?.distance_m / 1000;
+        const unreachable = selection.blocked.length ? "Unreachable with current closures" : "Unreachable on this road network";
         note.textContent = route ? (route.reachable ? `Reachable · ${km.toFixed(2)} km · about ${Math.ceil(km / speed * 60)} min one way`
-            : "Unreachable with these road links") : requestFailed ? "Route check failed"
+            : unreachable) : requestFailed ? "Route check failed"
             : ready() ? "Checking Python route…" : "Select an active dispatch depot";
         note.classList.toggle("unreachable-route", route?.reachable === false);
         note.classList.toggle("reachable-route", route?.reachable === true);
@@ -251,7 +263,6 @@ function renderRouteResults() {
 
 function setRouteStatus(message, warning = false) {
     text("selectedRoute", message);
-    text("mapRouteStatus", message);
     $("selectedRoute").classList.toggle("unreachable-route", warning);
 }
 
@@ -314,7 +325,7 @@ async function recalculate() {
 }
 
 function pick(hit) {
-    if (view !== "roads") return;
+    if (view === "terrain") return;
     if (!hit) {
         text("mapStatus", "No mapped road at that point. Zoom in and click an existing link.");
         return;
@@ -340,7 +351,7 @@ function pick(hit) {
             saveSelection();
             renderDepots();
             redrawMarkers();
-            text("mapStatus", "Alternative depot saved. Use Set active in Warehouses to route from it.");
+            text("mapStatus", "Alternative saved. Choose Set active in Dispatch depots to route from it.");
         }
         return;
     } else {
@@ -422,50 +433,76 @@ function showView(next, message) {
     $("gisRoads").hidden = terrain;
     $("gisTerrain").hidden = !terrain;
     $("gisTerrainCamera").hidden = !terrain;
-    $("gisRoadView").setAttribute("aria-pressed", String(!terrain));
-    $("gisTerrainView").setAttribute("aria-pressed", String(terrain));
+    $("gisPlanningActions").hidden = terrain;
+    $("gisTerrainNote").hidden = !terrain;
+    for (const button of viewButtons) {
+        button.setAttribute("aria-pressed", String(button.dataset.gisView === next));
+    }
+    if (!terrain) scenes.roads.setFlatImagery(next === "satellite" ? mapAssets.context : null);
     renderMapInstructions();
     text("mapStatus", message);
-    scenes[next].resize();
+    activeScene().resize();
     renderMap();
 }
 
+function loadMapAssets() {
+    if (mapAssets) return mapAssets;
+    if (!assetRequest) {
+        const notices = [];
+        assetRequest = loadLandscape(world, message => notices.push(message), {includeBuildings: false})
+            .then(context => {
+                const result = {context, notice: notices.join(" ")};
+                if (context?.texture) mapAssets = result;
+                return result;
+            })
+            .finally(() => { assetRequest = null; });
+    }
+    return assetRequest;
+}
+
 async function switchView(next) {
-    intendedView = next;
+    requestedView = next;
+    const request = ++viewRequest;
+    for (const button of viewButtons) button.removeAttribute("aria-busy");
     if (next === "roads") {
-        showView("roads", "Map ready · north up.");
+        showView(next, "North-up road map.");
         return;
     }
-    if (scenes.terrain) {
-        showView("terrain", terrainStatus);
+    if (next === "terrain" && scenes.terrain) {
+        showView(next, terrainStatus);
         return;
     }
-    if (terrainLoading) return;
-    text("mapStatus", "Loading local elevation and satellite imagery…");
-    const notices = [];
-    terrainLoading = loadLandscape(world, message => notices.push(message), {includeBuildings: false});
-    $("gisTerrainView").setAttribute("aria-busy", "true");
+    const button = viewButtons.find(button => button.dataset.gisView === next);
+    button.setAttribute("aria-busy", "true");
+    text("mapStatus", next === "terrain" ? "Loading elevation and imagery…" : "Loading satellite imagery…");
     try {
-        const context = await terrainLoading;
-        terrainStatus = notices.join(" ") || "Terrain ready for inspection.";
-        if (intendedView !== "terrain") {
-            context?.texture?.dispose();
-            return;
+        const {context, notice} = await loadMapAssets();
+        if (request !== viewRequest) return;
+        if (next === "satellite") {
+            if (!context?.texture) {
+                text("mapStatus", "Satellite imagery is unavailable. The 2D road map is available.");
+                return;
+            }
+            showView(next, "North-up satellite map.");
+        } else if (context) {
+            scenes.terrain = createScene("terrain", context);
+            terrainStatus = notice || "Terrain ready for inspection.";
+            showView(next, terrainStatus);
+            setTerrainPreset("iso");
+        } else {
+            text("mapStatus", notice);
         }
-        if (!context) {
-            text("mapStatus", terrainStatus);
-            return;
-        }
-        scenes.terrain = createScene("terrain", context);
-        showView("terrain", terrainStatus);
-        setTerrainPreset("iso");
     } catch (error) {
-        delete scenes.terrain;
-        $("gisTerrain").replaceChildren();
-        if (intendedView === "terrain") showView("roads", `Terrain unavailable. The 2D map is ready. ${error.message}`);
+        if (request !== viewRequest) return;
+        if (next === "terrain") {
+            delete scenes.terrain;
+            $("gisTerrain").replaceChildren();
+            showView("roads", `Terrain unavailable. ${error.message}`);
+        } else {
+            text("mapStatus", `Satellite imagery unavailable. ${error.message}`);
+        }
     } finally {
-        terrainLoading = null;
-        $("gisTerrainView").removeAttribute("aria-busy");
+        if (request === viewRequest) button.removeAttribute("aria-busy");
     }
 }
 
@@ -499,17 +536,14 @@ async function initialize() {
 }
 
 for (const button of modes) button.onclick = () => {
+    if (view === "terrain") return;
     setMode(button.dataset.mapMode);
-    if (intendedView !== "roads") switchView("roads");
+    if (requestedView === "terrain") switchView(view);
 };
-document.querySelector(".map-next").onclick = () => {
-    $("gisRoutePanel").open = true;
-    $("gisRouteSummary").focus({preventScroll: true});
-};
-$("gisRoadView").onclick = () => switchView("roads");
-$("gisTerrainView").onclick = () => switchView("terrain");
-$("gisZoomIn").onclick = () => scenes[view].zoom(1.35);
-$("gisZoomOut").onclick = () => scenes[view].zoom(1 / 1.35);
+document.querySelector(".map-next").onclick = () => $("gisRouteSummary").focus({preventScroll: true});
+for (const button of viewButtons) button.onclick = () => switchView(button.dataset.gisView);
+$("gisZoomIn").onclick = () => activeScene().zoom(1.35);
+$("gisZoomOut").onclick = () => activeScene().zoom(1 / 1.35);
 function setTerrainPreset(preset, smooth = false) {
     scenes.terrain.setView(preset, smooth);
     for (const button of terrainPresets) {
@@ -518,8 +552,8 @@ function setTerrainPreset(preset, smooth = false) {
 }
 
 $("gisFit").onclick = () => {
-    if (view === "roads") scenes.roads.setView("top");
-    else setTerrainPreset("iso");
+    if (view === "terrain") setTerrainPreset("iso");
+    else scenes.roads.setView("top");
 };
 for (const button of terrainPresets) button.onclick = () => setTerrainPreset(button.dataset.terrainPreset, true);
 $("clearClosures").onclick = () => {
@@ -540,16 +574,16 @@ $("scenarioCondition").onchange = event => store.updateRoadCondition(event.curre
 store.subscribe(renderScenario);
 renderScenario(store.getState());
 window.ReliefSimGISIntegration = Object.freeze({
-    roadNodeScreen: node => scenes[view]?.roadNodeScreen(node),
+    roadNodeScreen: node => activeScene()?.roadNodeScreen(node),
     routePaths: () => preview?.playback.routes ?? {},
     viewState: () => {
-        const scene = scenes[view];
+        const scene = activeScene();
         if (!scene) return null;
         const {position, target, zoom} = scene.cameraPose();
         return {view, preset: scene.view, position: position.toArray(), target: target.toArray(), zoom,
             projection: scene.camera.type, distance: scene.controls.getDistance(),
             elevationRange: scene.frameBounds.max.y - scene.frameBounds.min.y,
-            imagery: Boolean(scene.context?.texture), scenery: scene.scenery.children.length,
+            imagery: Boolean(scene.context?.texture || scene.flatImagery?.visible), scenery: scene.scenery.children.length,
             vehicles: scene.vehicles.size, frames: scene.frames ?? 0,
             routeCount: scene.routeLayer.children.length, closureCount: scene.blockLayer.children.length};
     },

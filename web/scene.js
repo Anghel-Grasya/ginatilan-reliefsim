@@ -231,7 +231,9 @@ export class GISScene {
       this.scene.add(ground);
       const gridSize = Math.ceil(this.span * 2 / 1000) * 1000;
       const grid = new THREE.GridHelper(gridSize, gridSize / 1000, '#34515e', '#294651');
-      this.scene.add(grid);
+      this.flatMapDetails = new THREE.Group();
+      this.flatMapDetails.add(grid);
+      this.scene.add(this.flatMapDetails);
     }
     for (const feature of this.world.boundary.features) {
       for (const polygon of polygons(feature.geometry)) {
@@ -246,7 +248,7 @@ export class GISScene {
             new THREE.MeshLambertMaterial({color: '#264b46', side: THREE.DoubleSide}));
           fill.rotation.x = -Math.PI / 2;
           fill.position.y = 0.4;
-          this.scene.add(fill);
+          this.flatMapDetails.add(fill);
         }
         for (const ring of polygon) {
           const points = [];
@@ -269,6 +271,24 @@ export class GISScene {
     const north = box.min.z - 180;
     this.addLabel('N', new THREE.Vector3(this.center.x, this.sampleLocal(this.center.x, north) + 28, north),
       'north-label');
+  }
+
+  setFlatImagery(context) {
+    if (!this.flatMapDetails) return;
+    if (context && !this.flatImagery) {
+      const {west, east, north, south} = context.terrain.bounds;
+      const [left, , top] = this.project.toLocal([west, north]);
+      const [right, , bottom] = this.project.toLocal([east, south]);
+      const geometry = new THREE.PlaneGeometry(right - left, bottom - top);
+      const material = new THREE.MeshBasicMaterial({map: context.texture});
+      this.flatImagery = new THREE.Mesh(geometry, material);
+      this.flatImagery.rotation.x = -Math.PI / 2;
+      this.flatImagery.position.set((left + right) / 2, 0, (top + bottom) / 2);
+      this.scene.add(this.flatImagery);
+    }
+    if (this.flatImagery) this.flatImagery.visible = Boolean(context);
+    this.flatMapDetails.visible = !context;
+    this.requestRender();
   }
 
   buildTerrain(data) {

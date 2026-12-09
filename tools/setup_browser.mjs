@@ -196,7 +196,10 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await viewport(1366, 768);
   await click('.actions a');
   await waitFor("!!document.querySelector('[data-map-mode]:enabled')");
-  assert.match(await read('scenarioSummary'), /2 × Car.*30 packs each.*56.*stock.*Highest-need-first/);
+  assert.equal(await read('gisScenarioFleet'), '2 × Car · 30 packs each');
+  assert.equal(await read('gisScenarioSupply'), '56 packs in stock');
+  assert.equal(await read('gisScenarioStrategy'), 'Highest-need-first');
+  assert.equal(await read('gisScenarioCondition'), 'Under Clearing');
 
   const locations = await evaluate(`(async () => {
     const world = await (await fetch('/api/world')).json();

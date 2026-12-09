@@ -36,7 +36,7 @@ In **Block / reopen road** mode, select a road. Red barricades mark hypothetical
 Open the [Dashboard](http://127.0.0.1:8000/) and choose **Simulation Setup**,
 then **GIS Road Network**. In **2D Road Network**, click **Choose depot** and
 select one or more road points. The first candidate is active for the run.
-Additional candidates stay available in **Warehouses**. Choose **Set active**
+Additional candidates stay available in **Dispatch depots**. Choose **Set active**
 to recalculate from an alternative. Python uses the active depot and the stock
 set in Simulation Setup. Use **Add receiver** to select several road points and
 enter each site's assumed packs. Give planning locations recognizable names in
@@ -47,8 +47,9 @@ available paths in green and reports unreachable receivers. **3D Terrain**
 shows the same plan over the bundled DEM and imagery. Try **Side View** to
 see the terrain relief, **Isometric** for a tilted overview, and **Top View**
 to look down. Left-drag to orbit, right-drag to pan and scroll to zoom. Switch
-back to **2D Map** to edit locations or closures. Use **Run Python and open
-Live 3D** to open the separate playback page. Press **Start** and open
+back to **2D Map** or **2D Satellite** to edit locations or closures. Review
+the Route Summary and choose **Run Python and open Live 3D** to open the
+separate playback page. Press **Start** and open
 **Results** for matching receiver totals and events. After a second run,
 **Scenario Comparison** shows both Python outcomes for the current tab.
 

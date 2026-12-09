@@ -135,8 +135,9 @@ Project Team
     <div class="map-panel">
         <div class="map-header">
             <div class="map-views" role="group" aria-label="Map view">
-                <button id="gisRoadView" type="button" aria-pressed="true" data-map-control disabled>2D Map</button>
-                <button id="gisTerrainView" type="button" aria-pressed="false" data-map-control disabled>3D Terrain</button>
+                <button id="gisRoadView" type="button" data-gis-view="roads" aria-pressed="true" data-map-control disabled>2D Map</button>
+                <button id="gisSatelliteView" type="button" data-gis-view="satellite" aria-pressed="false" data-map-control disabled>2D Satellite</button>
+                <button id="gisTerrainView" type="button" data-gis-view="terrain" aria-pressed="false" data-map-control disabled>3D Terrain</button>
             </div>
             <div class="map-camera" role="group" aria-label="Map camera">
                 <div id="gisTerrainCamera" hidden>
@@ -149,11 +150,12 @@ Project Team
                 <button id="gisFit" type="button" data-map-control disabled>Reset / fit</button>
             </div>
         </div>
-        <div class="map-actions" role="group" aria-label="Map click action">
+        <div class="map-actions" id="gisPlanningActions" role="group" aria-label="2D planning tools">
             <button type="button" class="map-mode active" data-map-mode="start" data-map-control disabled>Choose depot</button>
             <button type="button" class="map-mode" data-map-mode="end" data-map-control disabled>Add receiver</button>
             <button type="button" class="map-mode" data-map-mode="block" data-map-control disabled>Block / reopen road</button>
         </div>
+        <p id="gisTerrainNote" class="terrain-note" hidden>Edit sites and closures in 2D.</p>
         <a class="map-next" href="#gisRouteSummary">Route summary and run ↓</a>
         <div id="map">
             <div class="gis-view" id="gisRoads"></div>
@@ -161,7 +163,6 @@ Project Team
         </div>
         <p id="mapInstructions" class="map-caption">Loading map controls…</p>
         <p id="mapStatus" class="map-caption" role="status">Loading Ginatilan roads…</p>
-        <p id="mapRouteStatus" class="map-caption"></p>
         <div class="legend" aria-label="Map legend">
             <span><i class="boundary-key"></i>Boundary</span>
             <span><i class="route-key"></i>Python route</span>
@@ -178,8 +179,8 @@ Project Team
             <a href="../../assets/gis/ATTRIBUTION.md">Full attribution</a>.</p>
     </div>
     <div class="side-panel">
-        <details class="panel" id="gisRoutePanel" open>
-            <summary id="gisRouteSummary">Route summary</summary>
+        <section class="panel" id="gisRoutePanel" aria-labelledby="gisRouteSummary">
+            <h2 id="gisRouteSummary" tabindex="-1">Route summary</h2>
             <dl class="plan-totals">
                 <div class="depot-total"><dt>Active depot</dt><dd id="warehouseLocation">Choose in 2D</dd></div>
                 <div><dt>Receivers</dt><dd id="gisReceiverCount">0</dd></div>
@@ -188,23 +189,30 @@ Project Team
             </dl>
             <p id="selectedRoute" role="status">Loading the road network…</p>
             <p id="demandTotal" class="demand-alert" role="status"></p>
-            <p id="scenarioSummary"></p>
+            <dl id="scenarioSummary" class="plan-settings">
+                <div><dt>Scenario</dt><dd id="gisScenarioName"></dd></div>
+                <div><dt>Condition</dt><dd id="gisScenarioCondition"></dd></div>
+                <div><dt>Fleet</dt><dd id="gisScenarioFleet"></dd></div>
+                <div><dt>Strategy</dt><dd id="gisScenarioStrategy"></dd></div>
+                <div><dt>Supply</dt><dd id="gisScenarioSupply"></dd></div>
+            </dl>
             <button type="button" id="runGISPlan" disabled>Run Python and open Live 3D →</button>
             <p id="gisRunStatus" role="status"></p>
             <div class="panel-actions">
                 <button type="button" id="recalculateRoutes" data-map-control disabled>Recalculate routes</button>
-                <a href="../simulationSetup/simulation.html">Simulation Setup</a>
+                <a href="../simulationSetup/simulation.html">Back to Simulation Setup</a>
             </div>
-        </details>
+        </section>
         <details class="panel planning-section">
-            <summary id="gisDepotsSummary"><span>Warehouses</span><span id="gisDepotCount" class="section-count">0</span></summary>
-            <p>Click a road in 2D to save a candidate. Expand an alternative and choose Set active to dispatch from there.</p>
+            <summary id="gisDepotsSummary"><span>Dispatch depots</span><span id="gisDepotCount" class="section-count">0</span></summary>
+            <p>Illustrative sites. One depot dispatches per run.</p>
             <ul id="depotList" class="receiver-list"></ul>
             <button type="button" id="loadGisExample" data-map-control disabled>Use connected planning example</button>
         </details>
         <details class="panel planning-section">
             <summary id="gisReceiversSummary"><span>Receiving centers</span><span id="gisReceiverPanelCount" class="section-count">0</span></summary>
             <ul id="receiverList" class="receiver-list"></ul>
+            <p id="gisTravelAssumption"></p>
         </details>
         <details class="panel planning-section">
             <summary id="gisClosuresSummary"><span>Road closures</span><span id="gisClosurePanelCount" class="section-count">0</span></summary>
@@ -212,16 +220,16 @@ Project Team
             <select id="scenarioCondition">
                 <option>Normal</option><option>Interrupted</option><option>Under Clearing</option>
             </select>
-            <p>The condition is a scenario label. Python excludes the marked links in every condition. These closures are hypothetical.</p>
+            <p>Only marked links affect routes. Closures are hypothetical.</p>
             <ul id="closureList" class="closure-list"></ul>
-            <button type="button" id="clearClosures" data-map-control disabled>Clear closures</button>
+            <button type="button" id="clearClosures" data-map-control disabled>Clear all closures</button>
             <div class="info"><span>Road features</span><b id="gisRoadCount">—</b></div>
             <div class="info"><span>Connected road groups</span><b id="gisComponentCount">—</b></div>
             <div class="info"><span>Last road class selected</span><b id="lastRoadClass">—</b></div>
         </details>
         <details class="panel planning-section reference-sites">
-            <summary>LGU references · 2022 evacuation centers</summary>
-            <p>This inventory requires the authorized local LGU kit. The facilities’ use for 2021 Odette relief is unconfirmed.</p>
+            <summary>LGU references</summary>
+            <p>2022 evacuation centers from the authorized local LGU kit. Use during 2021 Odette relief is unconfirmed.</p>
             <button type="button" id="loadReferenceSites" data-map-control disabled>Load local reference candidates</button>
             <p id="referenceStatus" role="status"></p>
             <ul id="referenceList" class="receiver-list"></ul>
