@@ -1,5 +1,6 @@
 import {loadWorld, routeFromPython} from './web/api.js';
 import {GISScene} from './web/scene.js';
+import {loadLandscape} from './web/landscape.js';
 import {ROAD_STYLES} from './web/geo.mjs';
 import {setupPlayback} from './python-ui.js';
 import {setupReference} from './lgu-ui.js';
@@ -89,20 +90,8 @@ function pick(selection) {
 async function initialize() {
   try {
     world = await loadWorld();
-    const terrainMode = new URLSearchParams(location.search).get('view') === 'terrain';
-    let context = null;
-    if (terrainMode) {
-      try {
-        const [terrain, buildings] = await Promise.all(['terrain.json', 'buildings.geojson'].map(async name => {
-          const response = await fetch(`./assets/gis/${name}`);
-          if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
-          return response.json();
-        }));
-        context = {terrain, buildings};
-      } catch (error) {
-        message(`Terrain assets unavailable (${error.message}); using the flat map.`);
-      }
-    }
+    const terrainMode = new URLSearchParams(location.search).get('view') !== 'flat';
+    const context = terrainMode ? await loadLandscape(world, message) : null;
     scene = new GISScene($('map'), $('sceneLabels'), world, pick, context);
     const meta = world.metadata;
     $('featureCount').textContent = `${meta.road_features} road features`;
@@ -115,15 +104,17 @@ async function initialize() {
       row.append(swatch, `${name} (${meta.road_classes[name] || 0})`);
       $('roadLegend').append(row);
     }
+    const footprints = context?.buildings.features.length ?? 0;
     $('sceneStatus').textContent = context
-      ? `Offline terrain ready · vertical scale 1× · ${context.buildings.features.length} OSM building footprints`
-      : `Three.js GIS ready · flat ground${terrainMode ? ' · terrain assets unavailable; see log' : ''}`;
+      ? `Offline terrain ready · elevation 1× · ${context.texture ? 'Sentinel-2 imagery' : 'shaded terrain'} · ${footprints} OSM footprints`
+      : `Three.js GIS ready · flat ground${terrainMode ? ' · terrain assets unavailable (see log)' : ''}`;
     if (context) {
-      $('viewBuildings').hidden = false;
+      $('viewBuildings').hidden = !footprints;
       $('viewBuildings').onclick = () => scene.focusBuildings();
-      $('mapNote').textContent = 'Mapzen / USGS terrain · metres · vertical scale 1×. OSM footprints: blue = tagged height, tan = assumed height. Road widths exaggerated.';
-      $('mapMethod').textContent = 'Local east / north metre projection retained. Terrain is resampled public elevation, not a survey. Building foundations use mean footprint elevation; heights may be assumed. Terrain does not change Python distances or travel speeds.';
-      $('terrainEvidence').textContent = 'Terrain and OSM footprints are bundled public secondary data. Local DEM accuracy, vertical datum, building heights and mapping completeness remain unvalidated.';
+      $('mapNote').textContent = `Elevation 1× · ${footprints ? 'Illustrative building heights and roof colours' : 'Building layer unavailable'}${scene.trees ? ' · Illustrative trees' : ''}`;
+      $('mapMethod').textContent = 'Roads and vehicles follow the display surface. Road widths are stylized. Terrain elevations do not change the distances, closures or travel times computed in Python.';
+      $('imageryAttribution').hidden = !context.texture;
+      $('mapImageryCredit').hidden = !context.texture;
     }
     document.querySelectorAll('[data-scene-control]').forEach(button => { button.disabled = false; });
     $('runPython').disabled = false;
@@ -136,9 +127,10 @@ async function initialize() {
       geometries: scene.renderer.info.memory.geometries,
       pixelRatio: scene.renderer.getPixelRatio(),
       view: scene.view, followed: scene.followed,
+      terrain: Boolean(context), imagery: Boolean(context?.texture), footprints, trees: scene.trees ?? 0,
       roadNodeScreen: nodeIds.map(node => scene.roadNodeScreen(node)),
-      vehicles: [...scene.vehicles].map(([id, {model}]) => ({id, position: model.position.toArray(),
-        heading: model.rotation.y, ground: scene.sampleLocal(model.position.x, model.position.z)})),
+      vehicles: [...scene.vehicles].map(([id, {model, heading}]) => ({id, position: model.position.toArray(),
+        heading, pitch: model.rotation.x, roadSurface: scene.roadSurface(model.position.x, model.position.z)})),
     });
     $('calc').onclick = calculateRoute;
     $('loadDemo').onclick = async () => {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {terrainSampler, buildingHeight} from './web/terrain.mjs';
+import {terrainSampler, buildingHeight, drapePolygon} from './web/terrain.mjs';
 
 const load = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 
@@ -15,6 +15,20 @@ test('terrain interpolation matches both rendered triangles, corners and missing
   assert.equal(sample([.5, .5]), 150);
   assert.equal(sample([-1, .5]), null);
   assert.throws(() => terrainSampler({width: 2, height: 2, heights: [], bounds: {west: 0, east: 1, south: 0, north: 1}}));
+});
+
+test('a draped road triangle follows the mesh even where the terrain ridge crosses it', () => {
+  const grid = {width: 2, height: 2, x: 0, z: 0, dx: 1, dz: 1,
+    bounds: {west: 0, east: 1, south: 0, north: 1}, heights: [0, 100, 180, 70]};
+  const offset = 0.9;
+  const sample = terrainSampler(grid);
+  const surface = drapePolygon([[0, 0.2], [0, 0.4], [1, 0.6], [1, 0.4]], grid, offset);
+  assert.ok(surface.length > 6);
+  for (let i = 0; i < surface.length; i += 3) {
+    const [x, y, z] = surface.slice(i, i + 3).reduce(
+      (sum, point) => sum.map((value, axis) => value + point[axis] / 3), [0, 0, 0]);
+    assert.ok(Math.abs(y - sample([x, 1 - z]) - offset) < 1e-9);
+  }
 });
 
 test('every original road vertex has finite terrain coverage; coordinates stay unchanged', () => {

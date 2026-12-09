@@ -3,7 +3,7 @@ Updated 25 November 2026. General-calamity academic demonstration, PC 212.
 
 DECEMBER 9 LGU INTEGRATION
 See DEMO_DEC9.md for local kit setup, the timed walkthrough and test commands.
-Open http://127.0.0.1:8000/?view=terrain&scenario=odette for the Odette reference.
+Open http://127.0.0.1:8000/?scenario=odette for the Odette reference.
 2021 affected-family counts and 2022 candidate facilities have distinct source
 years. Demand, fleet operations and the closure are illustrative.
 
@@ -30,14 +30,13 @@ START (Windows PowerShell)
 
 See docs/MILESTONE_3_PLAYBACK.md for the walkthrough and verification.
 
-TERRAIN TECHNOLOGY EVALUATION (25 November 2026)
-Open http://127.0.0.1:8000/?view=terrain for the free, offline terrain POC.
-Use Inspect building cluster for OSM footprints with explicitly assumed heights.
-The original flat map remains at /. Both views use unchanged Python graph IDs,
-route distances and simulation logic. No API keys, accounts or billing needed.
-Read docs/TECHNOLOGY_EVALUATION.md for the recommendation, four-option comparison,
-December plan and observed browser screenshots. Source terms and limitations are
-in assets/gis/ATTRIBUTION.md. Google coverage for Ginatilan is NOT verified.
+OFFLINE 3D TERRAIN
+The default view at http://127.0.0.1:8000/ includes offline elevation,
+Sentinel-2 imagery and OSM buildings. Choose Flat map (/?view=flat) for the grid.
+Use Town centre for a close look at OSM footprints with illustrative heights.
+Both views use the same Python graph IDs, routing and event results. The demo
+runs with local files. Source terms and limitations are in assets/gis/ATTRIBUTION.md.
+See docs/TECHNOLOGY_EVALUATION.md for the November renderer and provider comparison.
 
 No package installation or build step is needed. Three.js r170 is stored in
 vendor/ with its MIT license. All browser assets are local; runtime works offline.
@@ -51,10 +50,10 @@ WHAT IS VERIFIED / ASSUMED?
   are available when the academic kit is present. The GIS sandbox uses sample sites.
 - Illustrative: selected facilities, example API destinations, closures,
   supplies, fleet, speeds, capacities, demand and service times.
-- Missing: independently validated elevation, official facilities, fleet/demand
-  history and access rules. The optional terrain view has public resampled DEM
-  data and 286 OSM footprints; neither is field validated. All building heights
-  include assumptions. The default map remains flat.
+- Awaiting local validation: elevation accuracy, building heights, official
+  facility use, fleet and demand history, and physical road access. The default
+  view uses a public resampled elevation grid and 286 OSM footprints. Tree
+  placement, roof colours and building heights are illustrative.
 
 CHECKS
 python -m unittest discover -v

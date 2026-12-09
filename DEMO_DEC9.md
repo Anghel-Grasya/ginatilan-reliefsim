@@ -5,7 +5,7 @@
 ## Start the demo
 
 Use Python 3.11 or newer and a current Chrome or Edge with WebGL2. Three.js,
-the roads and the terrain are bundled. Running the application requires no
+the roads, elevation grid, Sentinel-2 imagery and OSM footprints are bundled. Running the application requires no
 Python packages, npm install, API keys or online map services.
 
 From the clone directory containing `server.py`, run:
@@ -23,7 +23,9 @@ git remote get-url origin
 powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
 ```
 
-Before merge, use `feature/lgu-integration-dec9` from the private `Anghel-Grasya/ginatilan-reliefsim` repository. Open [the Odette terrain demo](http://127.0.0.1:8000/?view=terrain&scenario=odette). Stop the server with Ctrl+C.
+Use `feature/realistic-3d-terrain` from `Anghel-Grasya/ginatilan-reliefsim`. Open the [terrain dashboard](http://127.0.0.1:8000/) for the connected example or the [Odette terrain dashboard](http://127.0.0.1:8000/?scenario=odette) with the permissioned local kit. Stop the server with Ctrl+C. Restart a server started before switching branches so it loads the updated asset allowlist.
+
+Open **Town centre** to inspect the OSM footprints. **Isometric 3D**, **Top-down** and **Fit all** return to map views. For the public demo, click **Load connected GIS demo**, then **Run Python simulation**. Press **Start**, pick a vehicle, and select **Follow vehicle**. In **Block / reopen road** mode, select a road to exercise the closure and run comparison. **Flat map** opens the 1 km grid fallback at `/?view=flat`.
 
 ### Local Odette inputs
 
@@ -60,7 +62,7 @@ absent.
 
 Nearest-first chooses the shortest available depot route. Highest-unmet-need-first chooses the largest outstanding demand after subtracting packs already reserved for that site.
 
-**What is real?** The LGU-supplied DROMIC reports provide the 2021 impact counts, and the LGU facility inventory supplies the 2022 candidate locations. The roads are the bundled OSM-attributed GIS snapshot. The terrain view uses bundled public Mapzen elevation and OSM footprints. Facility use during Odette and historical dispatch details remain unverified.
+**What is real?** The LGU-supplied DROMIC reports provide the 2021 impact counts, and the LGU facility inventory supplies the 2022 candidate locations. The roads are the bundled OSM-attributed GIS snapshot. The default terrain view uses public Mapzen elevation at 1×, the ESA WorldCover 2021 Sentinel-2 crop and 286 OSM footprints. All building heights in the snapshot are illustrative. Tree models are scenery. Facility use during Odette and historical dispatch details remain unverified.
 
 **What is validated?** The loader checks record counts, DROMIC totals, coordinate fields and year consistency. Network checks cover snap thresholds, connected components and paths under closures. Tests cover reproducibility, pack conservation and vehicle event ordering. These checks validate the model's inputs and behavior. Field accuracy, road access, terrain accuracy and actual deliveries still require independent evidence.
 

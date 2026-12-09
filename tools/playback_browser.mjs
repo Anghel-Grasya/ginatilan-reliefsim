@@ -29,7 +29,8 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   assert.equal(await read('pyMakespan'), '41.28 min');
   assert.equal(await read('liveDelivered'), '0');
   const parked = (await vehicles())[0];
-  assert.equal(parked.position[1], parked.ground + 10);
+  assert.ok(parked.position[1] >= parked.roadSurface && parked.position[1] - parked.roadSurface < 3,
+    'Parked truck must sit close to the draped road');
   await click('viewFollow');
   assert.equal(await evaluate('window.ReliefSimDiagnostics().followed'), 1);
   await set('playSpeed', 2);
@@ -48,7 +49,9 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   const pausedClock = await clock();
   const moving = (await vehicles())[0];
   assert.notDeepEqual(moving.position, parked.position);
-  assert.equal(moving.position[1], moving.ground + 10);
+  assert.ok(moving.position[1] >= moving.roadSurface && moving.position[1] - moving.roadSurface < 3,
+    'Moving truck must sit close to the draped road');
+  assert.ok(Number.isFinite(moving.pitch));
   const world = await (await fetch(new URL('/api/world', baseUrl))).json();
   const routed = await (await fetch(new URL('/api/route', baseUrl), {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(world.demo),
@@ -80,7 +83,11 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
     returnedTrips: await read('liveTrips'), vehicle: await read('vehicleRows')};
   assert.deepEqual(final, {clock: '75.57 min', delivered: '100', supply: '0', demand: '0', returnedTrips: '1',
     vehicle: 'V1 · truckAvailable · 0 packs on board'});
-  assert.deepEqual((await vehicles())[0].position, parked.position);
+  const returned = (await vehicles())[0];
+  const horizontal = ({position: [x, , z]}) => [x, z];
+  assert.deepEqual(horizontal(returned), horizontal(parked), 'Return must end on the original Python node');
+  assert.ok(returned.position[1] >= returned.roadSurface && returned.position[1] - returned.roadSurface < 3,
+    'Returning truck must sit close to the draped road at its final heading');
   await click('playReset');
   await status('ready');
   assert.equal(await clock(), '0.00 min');
@@ -161,7 +168,7 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   await waitFor("document.getElementById('routeStatus').textContent.includes('unreachable')");
   await click('runPython');
   await status('ready');
-  assert.match(await read('unreachableDestinations'), /Node 2924 · 200 packs unmet/);
+  assert.match(await read('unreachableDestinations'), /node 2924 · 200 packs unmet/i);
   await click('playStart');
   await status('finished');
   assert.equal(await read('liveDelivered'), '0');
@@ -185,7 +192,7 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   await selectRoadNode('start', warehouseEdge, 3215);
   evidence.selectedByMapClick = {start: 3215, end: 2924};
 
-  await call('Page.navigate', {url: new URL('/', baseUrl).href});
+  await call('Page.navigate', {url: new URL('/?view=flat', baseUrl).href});
   await waitFor("document.getElementById('sceneStatus').textContent.includes('GIS ready · flat ground')");
   await click('loadDemo');
   await click('runPython');

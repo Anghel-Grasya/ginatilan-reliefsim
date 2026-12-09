@@ -176,8 +176,8 @@ export function setupReference({scene, playback, onScenarioChange, message}) {
     $('referenceControls').hidden = example;
     document.querySelectorAll('[data-example]').forEach(element => { element.hidden = !example; });
     const query = example ? '' : `scenario=${scenario}`;
-    $('flatMapLink').href = query ? `/?${query}` : '/';
-    $('terrainMapLink').href = `/?view=terrain${query ? '&' + query : ''}`;
+    $('flatMapLink').href = `/?view=flat${query ? '&' + query : ''}`;
+    $('terrainMapLink').href = query ? `/?${query}` : '/';
     onScenarioChange(!example);
     refresh();
   }

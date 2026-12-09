@@ -19,7 +19,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .scene-label{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding:4px 7px;border-radius:4px;background:#091b2cdd;border:1px solid #50727c;color:#e6fff3;font-size:10px}
 .scene-label[hidden]{display:none}
 .north-label{font-size:15px;font-weight:800;background:none;border:0}
-.boundary-label{color:#9ec3b6;font-size:10px}
+.town-label{color:#fff9db;border-color:#b3a67c;font-size:11px;font-weight:700}
 .facility-label{border-color:#64c6a5}
 .mapnote{font-size:10px;line-height:1.6;pointer-events:none;max-width:calc(100% - 32px)}
 .legend{right:16px;display:block;pointer-events:none;font-size:10px}
@@ -65,4 +65,4 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .reference-actions select{display:block;margin:4px 0 0}
 .reference-actions button{font-size:13px}
 @media(min-width:1051px){.layout{grid-template-columns:280px minmax(350px,1fr) 260px}}
-@media(max-width:650px){.mapwrap{height:580px}.maptools{gap:5px}.legend{left:9px;right:9px;bottom:9px}.mapnote{left:9px;top:9px}.boundary-label{font-size:8px}}
+@media(max-width:650px){.mapwrap{height:580px}.maptools{gap:5px}.legend{left:9px;right:9px;bottom:9px}.mapnote{left:9px;top:9px}.town-label{font-size:9px}}

@@ -1,7 +1,8 @@
-# Ginatilan proof-of-concept data
+# Ginatilan 3D GIS data
 
-Snapshot accessed 25 November 2026. These are public secondary data, not LGU
-records or field measurements. No service is contacted at application runtime.
+Terrain and buildings were accessed 25 November 2026. Satellite imagery was
+accessed 9 December 2026. The browser serves these public secondary datasets
+from the local project and makes no imagery-provider requests at runtime.
 
 ## Terrain
 
@@ -37,6 +38,26 @@ not been independently validated. Negative coastal heights are retained. The
 rectangular terrain patch includes offshore context and is **not a land mask**;
 its tint does not classify water, vegetation or hazards.
 
+## Satellite imagery
+
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021)
+processed by ESA WorldCover consortium. The 2021 Sentinel-2 L2A RGBNIR annual
+median true-colour view has approximately 10 m source resolution. The nearest
+roads and buildings are independent GIS layers over historical imagery. The
+single 960 × 912 PNG is a WGS84 crop via Terrascope MapProxy WMS. It is displayed
+at the same geographic bounds as the terrain. The WMS request, bounds, dimensions
+and SHA-256 are in `imagery.json`. The app applies lighting to the texture.
+
+- [ESA WorldCover imagery, citation and licensing](https://esa-worldcover.org/en/data-access)
+- [Terrascope MapProxy documentation](https://docs.terrascope.be/Developers/WebServices/OGC/MapProxy.html)
+- [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+The WorldCover source is open access. A single licensed crop is stored locally
+with attribution. The demo requires no provider account, key, billing or live
+tile requests. Tree placement uses green imagery pixels as a visual guide, with
+mapped road and building buffers. Tree positions, species, sizes and density
+are illustrative.
+
 ## Buildings
 
 © OpenStreetMap contributors, available under the
@@ -54,10 +75,11 @@ parts and completeness validation are outside this bounded POC. These ways are
 not a count of all real Ginatilan buildings; the box also includes context.
 
 None has a usable `height` tag. Three have `building:levels`, rendered with an
-assumed 3 m per level; the other 283 use an assumed 6 m. All are tan in the
-legend. Foundations use the mean corner elevation and can intersect or float
-above sloping ground. Footprints are georeferenced; roof geometry and height
-are not survey verified. No photorealistic imagery is included.
+assumed 3 m per level; the other 283 use an assumed 6 m. Building walls extend from below the lowest
+sampled corner to a stylized flat roof above the highest sampled corner to
+reduce floating on hillsides. Roof colours, roof shape and rendered height are
+illustrative. A usable future OSM height tag appears with a blue roof and
+remains an unverified tag.
 
 ## Original project datasets and software
 
