@@ -9,7 +9,6 @@ const $ = id => document.getElementById(id);
 const store = window.ReliefSimSimulationState;
 const modes = [...document.querySelectorAll("[data-map-mode]")];
 const viewButtons = [...document.querySelectorAll("[data-gis-view]")];
-const terrainPresets = [...document.querySelectorAll("[data-terrain-preset]")];
 const color = {depot: "#8fbcff", candidate: "#c1e6ff", receiver: "#ffd278", disconnected: "#ff7d92", reference: "#c5a9ff"};
 const text = (id, value) => { $(id).textContent = value; };
 const modeHelp = {
@@ -17,11 +16,9 @@ const modeHelp = {
     end: "Add receiver. Click an existing road to place a receiving center.",
     block: "Block / reopen road. Click a road link to toggle a hypothetical closure.",
 };
-const scenes = {};
-let world, selection, preview;
-let mode = "start", view = "roads", requestedView = "roads", viewRequest = 0;
-let mapAssets, assetRequest, terrainStatus;
-const activeScene = () => view === "terrain" ? scenes.terrain : scenes.roads;
+let world, scene, selection, preview;
+let mode = "start", view = "roads", viewRequest = 0;
+let mapAssets, assetRequest;
 let revision = 0, running = false, requestFailed = false, referenceSites = [];
 const coordinate = ([lon, lat]) => `${lat.toFixed(5)}° N, ${lon.toFixed(5)}° E`;
 const number = value => value.toLocaleString();
@@ -59,9 +56,7 @@ function setMode(next) {
 }
 
 function renderMapInstructions() {
-    text("mapInstructions", view === "terrain"
-        ? "Left-drag to orbit, right-drag to pan, and scroll or pinch to zoom."
-        : `${modeHelp[mode]} Drag to pan and scroll to zoom.`);
+    text("mapInstructions", `${modeHelp[mode]} Drag to pan and scroll to zoom.`);
 }
 
 function selectRow(id) {
@@ -90,11 +85,10 @@ function redrawMarkers() {
         node: site.node, point: site.point, name: `2022 · ${site.name}`, shortName: `L${index + 1}`,
         color: color.reference, onSelect: () => selectRow(`reference-${index}`),
     }] : []);
-    activeScene().showSites([...depots, ...receivers, ...references]);
+    scene.showSites([...depots, ...receivers, ...references]);
 }
 
 function renderMap() {
-    const scene = activeScene();
     scene.showRoutes(paths().map(path => path.nodes));
     scene.showBlocks(selection.blocked);
     redrawMarkers();
@@ -325,7 +319,6 @@ async function recalculate() {
 }
 
 function pick(hit) {
-    if (view === "terrain") return;
     if (!hit) {
         text("mapStatus", "No mapped road at that point. Zoom in and click an existing link.");
         return;
@@ -417,43 +410,31 @@ async function startRun() {
     }
 }
 
-function createScene(key, context = null) {
-    const host = $(key === "roads" ? "gisRoads" : "gisTerrain");
+function createScene() {
     const canvas = makeElement("canvas");
-    canvas.setAttribute("aria-label", key === "roads" ? "North-up Ginatilan road network" : "Interactive Ginatilan terrain");
+    canvas.setAttribute("aria-label", "North-up Ginatilan road network");
     const labels = makeElement("div", undefined, "gis-labels");
-    if (key === "roads") labels.id = "sceneLabels";
-    host.replaceChildren(canvas, labels);
-    return new GISScene(canvas, labels, world, key === "roads" ? pick : null, context, {terrainInspection: key === "terrain"});
+    labels.id = "sceneLabels";
+    $("gisRoads").replaceChildren(canvas, labels);
+    return new GISScene(canvas, labels, world, pick);
 }
 
 function showView(next, message) {
     view = next;
-    const terrain = next === "terrain";
-    $("gisRoads").hidden = terrain;
-    $("gisTerrain").hidden = !terrain;
-    $("gisTerrainCamera").hidden = !terrain;
-    $("gisPlanningActions").hidden = terrain;
-    $("gisTerrainNote").hidden = !terrain;
     for (const button of viewButtons) {
         button.setAttribute("aria-pressed", String(button.dataset.gisView === next));
     }
-    if (!terrain) scenes.roads.setFlatImagery(next === "satellite" ? mapAssets.context : null);
-    renderMapInstructions();
+    scene.setFlatImagery(next === "satellite" ? mapAssets : null);
     text("mapStatus", message);
-    activeScene().resize();
-    renderMap();
 }
 
 function loadMapAssets() {
     if (mapAssets) return mapAssets;
     if (!assetRequest) {
-        const notices = [];
-        assetRequest = loadLandscape(world, message => notices.push(message), {includeBuildings: false})
+        assetRequest = loadLandscape(world, () => {}, {includeBuildings: false})
             .then(context => {
-                const result = {context, notice: notices.join(" ")};
-                if (context?.texture) mapAssets = result;
-                return result;
+                if (context?.texture) mapAssets = context;
+                return mapAssets;
             })
             .finally(() => { assetRequest = null; });
     }
@@ -461,48 +442,24 @@ function loadMapAssets() {
 }
 
 async function switchView(next) {
-    requestedView = next;
     const request = ++viewRequest;
-    for (const button of viewButtons) button.removeAttribute("aria-busy");
+    const satelliteButton = $("gisSatelliteView");
     if (next === "roads") {
+        satelliteButton.removeAttribute("aria-busy");
         showView(next, "North-up road map.");
         return;
     }
-    if (next === "terrain" && scenes.terrain) {
-        showView(next, terrainStatus);
-        return;
-    }
-    const button = viewButtons.find(button => button.dataset.gisView === next);
-    button.setAttribute("aria-busy", "true");
-    text("mapStatus", next === "terrain" ? "Loading elevation and imagery…" : "Loading satellite imagery…");
+    satelliteButton.setAttribute("aria-busy", "true");
+    text("mapStatus", "Loading satellite imagery…");
     try {
-        const {context, notice} = await loadMapAssets();
+        const context = await loadMapAssets();
         if (request !== viewRequest) return;
-        if (next === "satellite") {
-            if (!context?.texture) {
-                text("mapStatus", "Satellite imagery is unavailable. The 2D road map is available.");
-                return;
-            }
-            showView(next, "North-up satellite map.");
-        } else if (context) {
-            scenes.terrain = createScene("terrain", context);
-            terrainStatus = notice || "Terrain ready for inspection.";
-            showView(next, terrainStatus);
-            setTerrainPreset("iso");
-        } else {
-            text("mapStatus", notice);
-        }
+        if (context) showView(next, "North-up satellite map.");
+        else text("mapStatus", "Satellite imagery is unavailable. The 2D road map is available.");
     } catch (error) {
-        if (request !== viewRequest) return;
-        if (next === "terrain") {
-            delete scenes.terrain;
-            $("gisTerrain").replaceChildren();
-            showView("roads", `Terrain unavailable. ${error.message}`);
-        } else {
-            text("mapStatus", `Satellite imagery unavailable. ${error.message}`);
-        }
+        if (request === viewRequest) text("mapStatus", `Satellite imagery unavailable. ${error.message}`);
     } finally {
-        if (request === viewRequest) button.removeAttribute("aria-busy");
+        if (request === viewRequest) satelliteButton.removeAttribute("aria-busy");
     }
 }
 
@@ -510,7 +467,7 @@ async function initialize() {
     try {
         world = await loadWorld();
         selection = store.getGISSelection(world);
-        const scene = scenes.roads = createScene("roads");
+        scene = createScene();
         scene.reportEmptyPicks = true;
         scene.controls.enableRotate = false;
         scene.controls.mouseButtons.LEFT = scene.controls.mouseButtons.RIGHT;
@@ -535,27 +492,12 @@ async function initialize() {
     }
 }
 
-for (const button of modes) button.onclick = () => {
-    if (view === "terrain") return;
-    setMode(button.dataset.mapMode);
-    if (requestedView === "terrain") switchView(view);
-};
+for (const button of modes) button.onclick = () => setMode(button.dataset.mapMode);
 document.querySelector(".map-next").onclick = () => $("gisRouteSummary").focus({preventScroll: true});
 for (const button of viewButtons) button.onclick = () => switchView(button.dataset.gisView);
-$("gisZoomIn").onclick = () => activeScene().zoom(1.35);
-$("gisZoomOut").onclick = () => activeScene().zoom(1 / 1.35);
-function setTerrainPreset(preset, smooth = false) {
-    scenes.terrain.setView(preset, smooth);
-    for (const button of terrainPresets) {
-        button.setAttribute("aria-pressed", String(button.dataset.terrainPreset === preset));
-    }
-}
-
-$("gisFit").onclick = () => {
-    if (view === "terrain") setTerrainPreset("iso");
-    else scenes.roads.setView("top");
-};
-for (const button of terrainPresets) button.onclick = () => setTerrainPreset(button.dataset.terrainPreset, true);
+$("gisZoomIn").onclick = () => scene.zoom(1.35);
+$("gisZoomOut").onclick = () => scene.zoom(1 / 1.35);
+$("gisFit").onclick = () => scene.setView("top");
 $("clearClosures").onclick = () => {
     selection.blocked = [];
     text("mapStatus", "Hypothetical closures cleared.");
@@ -574,17 +516,14 @@ $("scenarioCondition").onchange = event => store.updateRoadCondition(event.curre
 store.subscribe(renderScenario);
 renderScenario(store.getState());
 window.ReliefSimGISIntegration = Object.freeze({
-    roadNodeScreen: node => activeScene()?.roadNodeScreen(node),
+    roadNodeScreen: node => scene?.roadNodeScreen(node),
     routePaths: () => preview?.playback.routes ?? {},
     viewState: () => {
-        const scene = activeScene();
         if (!scene) return null;
         const {position, target, zoom} = scene.cameraPose();
-        return {view, preset: scene.view, position: position.toArray(), target: target.toArray(), zoom,
-            projection: scene.camera.type, distance: scene.controls.getDistance(),
-            elevationRange: scene.frameBounds.max.y - scene.frameBounds.min.y,
-            imagery: Boolean(scene.context?.texture || scene.flatImagery?.visible), scenery: scene.scenery.children.length,
-            vehicles: scene.vehicles.size, frames: scene.frames ?? 0,
+        return {view, position: position.toArray(), target: target.toArray(), zoom,
+            projection: scene.camera.type, elevationRange: scene.frameBounds.max.y - scene.frameBounds.min.y,
+            imagery: Boolean(scene.flatImagery?.visible),
             routeCount: scene.routeLayer.children.length, closureCount: scene.blockLayer.children.length};
     },
 });

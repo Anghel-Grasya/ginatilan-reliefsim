@@ -6,15 +6,13 @@
     align-items: start;
 }
 .map-panel { min-width: 0; padding: 14px; }
-.map-header, .map-views, .map-camera, .map-actions, #gisTerrainCamera {
+.map-header, .map-views, .map-camera, .map-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
 }
 .map-header { justify-content: space-between; }
 .map-camera { margin-left: auto; }
-.terrain-note { margin: 9px 0; color: var(--color-muted); font-size: 13px; }
-.map-actions[hidden] { display: none; }
 .map-header button, .map-actions button, .side-panel button {
     border-color: var(--color-border-strong);
     background: var(--color-panel-raised);
@@ -25,7 +23,7 @@
 }
 .map-header button, .map-actions button { margin: 0; padding: 6px 9px; }
 .map-actions { margin: 9px 0; }
-.map-views button[aria-pressed="true"], #gisTerrainCamera button[aria-pressed="true"], .map-actions button.active, #runGISPlan {
+.map-views button[aria-pressed="true"], .map-actions button.active, #runGISPlan {
     border-color: var(--color-accent);
     background: var(--color-accent);
     color: var(--color-accent-ink);
@@ -40,7 +38,7 @@
     background: var(--color-map);
 }
 .gis-view, .gis-labels { position: absolute; inset: 0; }
-.gis-view[hidden], #gisTerrainCamera[hidden], .scene-label[hidden] { display: none; }
+.scene-label[hidden] { display: none; }
 #map canvas {
     display: block;
     width: 100%;

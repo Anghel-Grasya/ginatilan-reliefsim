@@ -52,6 +52,9 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
     .filter(link => /About the Project|Settings/.test(link.textContent))
     .map(link => ({label: link.textContent.trim(), href: link.getAttribute('href')}))`);
   assert.deepEqual(systemLinks.map(({label}) => label), ['About the Project', 'Settings']);
+  assert.equal(systemLinks[0].href, '/Frontend/about.html');
+  await go(systemLinks[0].href);
+  await waitFor("document.querySelector('h1')?.textContent.includes('About')");
   await go(setup);
   await waitFor("document.readyState === 'complete' && document.getElementById('mapLegend')?.hidden === false");
   await evaluate(`(() => {
@@ -69,7 +72,9 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.equal(await read('gisScenarioName'), 'Multi-receiver Chrome check');
   assert.equal(await read('gisScenarioCondition'), 'Under Clearing');
   assert.equal(await read('gisScenarioSupply'), '300 packs in stock');
-  assert.equal(await evaluate("document.getElementById('gisTerrainCamera').hidden"), true);
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-gis-view]')].map(button => button.textContent)"),
+    ['2D Road Map', '2D Satellite']);
+  assert.equal(await evaluate("Boolean(document.querySelector('#gisTerrainView, #gisTerrainCamera, #gisIso, #gisTop, #gisSide, iframe, #playStart, #playbackEvents'))"), false);
   assert.equal(await evaluate("document.getElementById('gisPlanningActions').hidden"), false);
   assert.equal(await read('gisRoadCount'), '161');
   assert.equal(await read('gisComponentCount'), '6');
@@ -298,7 +303,6 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.ok(Math.hypot(...satellite.position.map((value, axis) => value - flatPose.position[axis])) < 0.2);
   const satellitePoint = await point(start);
   assert.ok(Math.hypot(...satellitePoint.map((value, axis) => value - originalPoint[axis])) < 0.2);
-  assert.equal(await evaluate("document.getElementById('gisTerrainCamera').hidden"), true);
   assert.equal(await evaluate("document.getElementById('gisPlanningActions').hidden"), false);
   assert.deepEqual(await stored(), planned);
   assert.deepEqual((await pathFor(end)).nodes, detour.nodes);
@@ -312,81 +316,12 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await click('#gisFit');
   await click('#gisRoadView');
   assert.deepEqual(await stored(), planned);
-  const pitch = ({position: [x, y, z], target: [tx, ty, tz]}) =>
-    Math.atan2(y - ty, Math.hypot(x - tx, z - tz)) * 180 / Math.PI;
-  assert.equal((await state()).projection, 'OrthographicCamera');
-  await viewport(1280, 720);
-  await click('#gisTerrainView');
-  await waitFor("window.ReliefSimGISIntegration.viewState()?.frames > 0 && !document.getElementById('gisTerrain').hidden");
-  const terrain = await state();
-  assert.equal(await evaluate("document.getElementById('gisTerrainCamera').hidden"), false);
-  assert.equal(await evaluate("document.getElementById('gisPlanningActions').hidden"), true);
-  assert.match(await read('gisTerrainNote'), /Edit sites and closures in 2D/);
-  assert.equal(terrain.projection, 'PerspectiveCamera');
-  assert.equal(terrain.imagery, true);
-  assert.equal(terrain.scenery, 0);
-  assert.equal(terrain.vehicles, 0);
-  assert.ok(terrain.elevationRange > 500 && terrain.routeCount > 0 && terrain.closureCount > 0);
-  assert.ok(pitch(terrain) > 30 && pitch(terrain) < 55);
-  assert.equal(await evaluate("document.querySelectorAll('#gisTerrain button.facility-label').length"), 5);
-  assert.equal(await evaluate("Boolean(document.querySelector('iframe, #playStart, #playbackEvents, #vehicleRows'))"), false);
-  assert.equal(await evaluate("performance.getEntriesByType('resource').some(({name}) => /python-ui\.js|buildings\.geojson/.test(name))"), false);
-  await checkDesktopLayout(1280, 720);
-  await shot('gis-terrain-isometric.png');
-  await click('#gisSide');
-  await pause(650);
-  const side = await state();
-  assert.equal(side.preset, 'side');
-  assert.equal(await evaluate("document.getElementById('gisSide').getAttribute('aria-pressed')"), 'true');
-  assert.ok(pitch(side) > 6 && pitch(side) < 17);
-  await shot('gis-terrain-side.png');
-  await click('#gisTop');
-  await pause(650);
-  const top = await state();
-  assert.ok(pitch(top) > 86);
-  await shot('gis-terrain-top.png');
-  await click('#gisFit');
-  await pause(450);
-
-  const drag = async (from, to, button) => {
-    await mouse('mousePressed', from, button, {clickCount: 1});
-    await mouse('mouseMoved', to, 'none', {buttons: button === 'left' ? 1 : 2});
-    await mouse('mouseReleased', to, button, {clickCount: 1});
-    await pause(650);
-  };
-  const [terrainX, terrainY] = await center();
-  await drag([terrainX, terrainY], [terrainX + 42, terrainY - 22], 'left');
-  assert.notDeepEqual((await state()).position, terrain.position);
-  assert.deepEqual((await state()).target, terrain.target);
-  await shot('gis-terrain-orbit.png');
-  const panStart = [terrainX - 135, terrainY + 38];
-  assert.equal(await evaluate(`document.elementFromPoint(${panStart.join(',')}).tagName`), 'CANVAS');
-  await drag(panStart, [panStart[0] + 52, panStart[1] + 25], 'right');
-  assert.notDeepEqual((await state()).target, terrain.target);
-  const beforeWheel = (await state()).distance;
-  await mouse('mouseWheel', panStart, 'none', {deltaX: 0, deltaY: -180});
-  await waitFor(`window.ReliefSimGISIntegration.viewState().distance < ${beforeWheel}`);
-  await pause(350);
-  await click('#gisIso');
-  await pause(650);
-  const iso = await state();
-  assert.ok(Math.abs(pitch(iso) - pitch(terrain)) < .1);
-  await click('#gisZoomIn');
-  assert.ok(Math.abs((await state()).distance * 1.35 / iso.distance - 1) < .001);
-  await click('#gisZoomOut');
-  assert.ok(Math.abs((await state()).distance / iso.distance - 1) < .001);
-  await click('#gisFit');
-  await pause(850);
-  const fitted = await state();
-  const poseDifference = (a, b) => Math.hypot(...a.map((value, i) => value - b[i]));
-  assert.ok(poseDifference(fitted.target, terrain.target) < 0.1);
-  assert.ok(poseDifference(fitted.position, terrain.position) < 0.1);
-  assert.equal(fitted.zoom, 1);
-  await pause(350);
-  assert.equal((await state()).frames, fitted.frames, 'An idle terrain map should not keep rendering');
-  await click('#gisRoadView');
   assert.equal((await state()).view, 'roads');
-  assert.deepEqual(await stored(), planned);
+  assert.equal((await state()).projection, 'OrthographicCamera');
+  await checkDesktopLayout(1280, 720);
+  assert.equal(await evaluate("document.querySelectorAll('#map canvas').length"), 1);
+  assert.equal(await evaluate("performance.getEntriesByType('resource').some(({name}) => /python-ui\.js|buildings\.geojson/.test(name))"), false);
+  await shot('gis-2d-1280.png');
   assert.deepEqual(await evaluate('window.ReliefSimSimulationState.getState()'), plannedScenario);
   assert.deepEqual((await pathFor(end)).nodes, detour.nodes);
   await click(`#depot-${backup} button[aria-label^="Remove "]`);
@@ -485,28 +420,28 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   const mobileSelection = await stored();
   await evaluate(`(() => {
     const fetchAsset = window.fetch;
-    window.fetch = (input, ...options) => String(input).endsWith('/assets/gis/terrain.json')
-      ? Promise.reject(new Error('Terrain unavailable in browser test'))
+    window.fetch = (input, ...options) => String(input).endsWith('/assets/gis/imagery.json')
+      ? Promise.reject(new Error('Satellite imagery unavailable in browser test'))
       : fetchAsset(input, ...options);
     window.restoreTestFetch = () => { window.fetch = fetchAsset; };
   })()`);
-  await click('#gisTerrainView');
-  await waitFor("document.getElementById('mapStatus').textContent.includes('Flat map active')");
+  await click('#gisSatelliteView');
+  await waitFor("document.getElementById('mapStatus').textContent.includes('Satellite imagery is unavailable')");
   assert.equal((await state()).view, 'roads');
   assert.equal(await evaluate("document.getElementById('runGISPlan').disabled"), false);
   assert.deepEqual(await stored(), mobileSelection);
   await evaluate('window.restoreTestFetch()');
-  await click('#gisTerrainView');
-  await waitFor("window.ReliefSimGISIntegration.viewState()?.imagery === true");
+  await click('#gisSatelliteView');
+  await waitFor("window.ReliefSimGISIntegration.viewState()?.view === 'satellite' && window.ReliefSimGISIntegration.viewState().imagery");
   await evaluate('window.scrollTo(0, 0)');
   await waitFor('scrollY < 1');
-  await shot('gis-mobile-terrain.png');
+  await shot('gis-mobile-satellite.png');
 
   return {camera: {fitPixels: before, zoomInPixels: plus, zoomOutPixels: minus, wheelInPixels: wheelIn,
     wheelOutPixels: wheelOut, panPixels, resetPixels: reset},
     satellite: {projection: satellite.projection, imagery: satellite.imagery, editable: true},
-    terrain: {projection: terrain.projection, elevationRange: terrain.elevationRange, sidePitch: pitch(side), idleFrames: 0},
-    terrainFallback: '2D stays usable; 3D retries successfully', desktopWidths: [1366, 1280], openKm: open.distance_m / 1000, backupKm: backupPath.distance_m / 1000,
+    imageryFallback: 'Road map stays usable; satellite retries successfully',
+    desktopWidths: [1366, 1280], openKm: open.distance_m / 1000, backupKm: backupPath.distance_m / 1000,
     detourKm: detour.distance_m / 1000,
     deliveries: result.destinations.map(({node, delivered, unmet, reachable}) => ({node, delivered, unmet, reachable})),
     isolated: {trips: isolated.trips, unmet: isolated.unmet}, invalidCoordinate: 'Rejected', mobileWidth: 390, systemLinks};

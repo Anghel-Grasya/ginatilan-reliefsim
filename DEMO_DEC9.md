@@ -43,13 +43,10 @@ enter each site's assumed packs. Give planning locations recognizable names in
 the right-hand panel.
 
 Use **Block / reopen road** to mark hypothetical closures. Python draws
-available paths in green and reports unreachable receivers. **3D Terrain**
-shows the same plan over the bundled DEM and imagery. Try **Side View** to
-see the terrain relief, **Isometric** for a tilted overview, and **Top View**
-to look down. Left-drag to orbit, right-drag to pan and scroll to zoom. Switch
-back to **2D Map** or **2D Satellite** to edit locations or closures. Review
-the Route Summary and choose **Run Python and open Live 3D** to open the
-separate playback page. Press **Start** and open
+available paths in green and reports unreachable receivers. Use **2D Road Map**
+or **2D Satellite** to edit locations or closures. Review the Route Summary and
+choose **Run Python and open Live 3D** to view terrain and vehicle playback on
+the separate page. Press **Start** and open
 **Results** for matching receiver totals and events. After a second run,
 **Scenario Comparison** shows both Python outcomes for the current tab.
 

@@ -128,23 +128,17 @@ Project Team
 
 <section class="title gis-title">
     <h1>Ginatilan Road Network</h1>
-    <p>Plan relief routes and inspect Ginatilan’s terrain. Vehicle playback opens in Live 3D.</p>
+    <p>Plan relief routes in 2D. Terrain and vehicle playback open in Live 3D.</p>
 </section>
 
 <section class="gis-layout">
     <div class="map-panel">
         <div class="map-header">
             <div class="map-views" role="group" aria-label="Map view">
-                <button id="gisRoadView" type="button" data-gis-view="roads" aria-pressed="true" data-map-control disabled>2D Map</button>
+                <button id="gisRoadView" type="button" data-gis-view="roads" aria-pressed="true" data-map-control disabled>2D Road Map</button>
                 <button id="gisSatelliteView" type="button" data-gis-view="satellite" aria-pressed="false" data-map-control disabled>2D Satellite</button>
-                <button id="gisTerrainView" type="button" data-gis-view="terrain" aria-pressed="false" data-map-control disabled>3D Terrain</button>
             </div>
             <div class="map-camera" role="group" aria-label="Map camera">
-                <div id="gisTerrainCamera" hidden>
-                    <button id="gisIso" type="button" data-terrain-preset="iso" aria-pressed="true">Isometric</button>
-                    <button id="gisSide" type="button" data-terrain-preset="side" aria-pressed="false">Side View</button>
-                    <button id="gisTop" type="button" data-terrain-preset="top" aria-pressed="false">Top View</button>
-                </div>
                 <button id="gisZoomIn" type="button" aria-label="Zoom in" data-map-control disabled>+</button>
                 <button id="gisZoomOut" type="button" aria-label="Zoom out" data-map-control disabled>−</button>
                 <button id="gisFit" type="button" data-map-control disabled>Reset / fit</button>
@@ -155,11 +149,9 @@ Project Team
             <button type="button" class="map-mode" data-map-mode="end" data-map-control disabled>Add receiver</button>
             <button type="button" class="map-mode" data-map-mode="block" data-map-control disabled>Block / reopen road</button>
         </div>
-        <p id="gisTerrainNote" class="terrain-note" hidden>Edit sites and closures in 2D.</p>
         <a class="map-next" href="#gisRouteSummary">Route summary and run ↓</a>
         <div id="map">
             <div class="gis-view" id="gisRoads"></div>
-            <div class="gis-view" id="gisTerrain" hidden></div>
         </div>
         <p id="mapInstructions" class="map-caption">Loading map controls…</p>
         <p id="mapStatus" class="map-caption" role="status">Loading Ginatilan roads…</p>
@@ -175,7 +167,7 @@ Project Team
         </div>
         <div id="roadLegend" class="legend" aria-label="Road classes"></div>
         <p class="map-source">Roads © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
-            Mapzen elevation and ESA WorldCover Sentinel-2 imagery.
+            ESA WorldCover Sentinel-2 imagery.
             <a href="../../assets/gis/ATTRIBUTION.md">Full attribution</a>.</p>
     </div>
     <div class="side-panel">
