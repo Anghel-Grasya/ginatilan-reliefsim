@@ -154,7 +154,7 @@ Project Team
             <button type="button" class="map-mode" data-map-mode="end" data-map-control disabled>Add receiver</button>
             <button type="button" class="map-mode" data-map-mode="block" data-map-control disabled>Block / reopen road</button>
         </div>
-        <a class="map-next" href="#gisRoutePanel">Route summary and run ↓</a>
+        <a class="map-next" href="#gisRouteSummary">Route summary and run ↓</a>
         <div id="map">
             <div class="gis-view" id="gisRoads"></div>
             <div class="gis-view" id="gisTerrain" hidden></div>
@@ -178,8 +178,8 @@ Project Team
             <a href="../../assets/gis/ATTRIBUTION.md">Full attribution</a>.</p>
     </div>
     <div class="side-panel">
-        <section class="panel" id="gisRoutePanel">
-            <h2>Route summary</h2>
+        <details class="panel" id="gisRoutePanel" open>
+            <summary id="gisRouteSummary">Route summary</summary>
             <dl class="plan-totals">
                 <div class="depot-total"><dt>Active depot</dt><dd id="warehouseLocation">Choose in 2D</dd></div>
                 <div><dt>Receivers</dt><dd id="gisReceiverCount">0</dd></div>
@@ -195,10 +195,10 @@ Project Team
                 <button type="button" id="recalculateRoutes" data-map-control disabled>Recalculate routes</button>
                 <a href="../simulationSetup/simulation.html">Simulation Setup</a>
             </div>
-        </section>
+        </details>
         <details class="panel planning-section">
             <summary id="gisDepotsSummary"><span>Warehouses</span><span id="gisDepotCount" class="section-count">0</span></summary>
-            <p>The active depot supplies the run. To add an alternative, choose another road point in 2D.</p>
+            <p>Click a road in 2D to save a candidate. Expand an alternative and choose Set active to dispatch from there.</p>
             <ul id="depotList" class="receiver-list"></ul>
             <button type="button" id="loadGisExample" data-map-control disabled>Use connected planning example</button>
         </details>

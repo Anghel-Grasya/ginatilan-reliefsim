@@ -169,12 +169,8 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await focus(start);
   await tap(await point(start));
   assert.equal((await stored()).start, start);
-  await click(`#depot-${start} button`);
-  assert.equal((await stored()).start, null);
-  assert.deepEqual((await stored()).depotCandidates, []);
-  await focus(start);
-  await tap(await point(start));
-  assert.equal((await stored()).start, start);
+  assert.equal(await evaluate(`document.querySelector('#depot-${start} button')`), null);
+  assert.deepEqual((await stored()).depotCandidates.map(({node}) => node), [start]);
   await click("[data-map-mode='end']");
   for (const node of [end, second, disconnected]) {
     await focus(node);
@@ -185,6 +181,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await waitFor("document.getElementById('selectedRoute').textContent.includes('2 reachable · 1 unreachable')");
   assert.equal((await pathFor(end)).distance_m, open.distance_m);
   assert.equal(await pathFor(disconnected), undefined);
+  assert.doesNotMatch(await read('receiverList'), /delivered|remaining/);
   await focus(end);
   const receiver = "#sceneLabels button[aria-label='Planning receiver 1']";
   await click(receiver + ":not([hidden])");
@@ -216,6 +213,11 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await click("[data-map-mode='start']");
   await focus(backup);
   await tap(await point(backup));
+  assert.equal((await stored()).start, start);
+  assert.equal((await pathFor(end)).distance_m, open.distance_m);
+  assert.match(await read('mapStatus'), /Alternative depot saved/);
+  assert.deepEqual((await stored()).depotCandidates.map(({node}) => node), [start, backup]);
+  await click(`#depot-${backup} button[aria-label^="Set "]`);
   assert.equal((await stored()).start, backup);
   await waitFor(`window.ReliefSimGISIntegration.routePaths()['synthetic-node-${end}']?.nodes[0] === ${backup}`);
   const backupPath = await pathFor(end);
@@ -230,7 +232,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await waitFor("document.getElementById('gisDepotsSummary').parentElement.open");
   assert.equal(await evaluate("document.querySelectorAll('#depotList details[open]').length"), 0);
   await change(`#depot-${start} input[type=text]`, 'Coastal planning depot', 'change');
-  await click(`#depot-${start} button`);
+  await click(`#depot-${start} button[aria-label^="Set "]`);
   await waitFor(`window.ReliefSimGISIntegration.routePaths()['synthetic-node-${end}']?.nodes[0] === ${start}`);
 
   const edge = 4654;
@@ -352,6 +354,10 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.deepEqual(await stored(), planned);
   assert.deepEqual(await evaluate('window.ReliefSimSimulationState.getState()'), plannedScenario);
   assert.deepEqual((await pathFor(end)).nodes, detour.nodes);
+  await click(`#depot-${backup} button[aria-label^="Remove "]`);
+  assert.deepEqual((await stored()).depotCandidates.map(({node}) => node), [start]);
+  assert.equal((await stored()).start, start);
+  assert.deepEqual((await pathFor(end)).nodes, detour.nodes);
 
   await click("a[href='../simulationSetup/simulation.html']:not(.sidebar a)");
   await waitFor("document.getElementById('mapStatus')?.textContent.includes('2 selected routes available')");
@@ -362,7 +368,10 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.equal(await read('summaryWarehouse'), 'Coastal planning depot');
   assert.equal(await read('summaryClosures'), '1');
   await shot('wizard-review-three-receivers.png');
-  await click('#runSimulation');
+  await go(gis);
+  await waitFor("document.getElementById('runGISPlan')?.disabled === false");
+  assert.equal(await read('warehouseLocation'), 'Coastal planning depot');
+  await click('#runGISPlan');
   await waitFor(`location.pathname === '${live}' && document.getElementById('playbackStatus')?.dataset.mode === 'ready'`);
   const result = await evaluate('window.ReliefSimSimulationState.getPreviewRun().result');
   assert.deepEqual(result.destinations.map(({node}) => node), [end, second, disconnected]);
@@ -370,6 +379,10 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.deepEqual(result.playback.routes[`synthetic-node-${end}`].nodes, detour.nodes);
   assert.deepEqual(result.destinations.map(({demand}) => demand), [100, 70, 45]);
   assert.equal(result.start, start);
+  assert.equal(result.vehicle, plannedScenario.vehicleType.toLowerCase());
+  assert.equal(result.fleet, plannedScenario.vehicleCount);
+  assert.equal(result.stock, plannedScenario.availablePacks);
+  assert.equal(result.strategy, 'nearest');
   assert.equal(result.delivered, 170);
   assert.match(await read('runScenario'), /Coastal planning depot/);
   assert.match(await read('sceneLabels'), /Upland planning stop/);
@@ -426,6 +439,12 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await waitFor("document.getElementById('sidebar').getBoundingClientRect().right <= 1");
   await evaluate('window.scrollTo(0, 0)');
   await shot('gis-mobile.png');
+  await click('#gisRouteSummary');
+  assert.equal(await evaluate("document.getElementById('gisRoutePanel').open"), false);
+  await click('.map-next');
+  await waitFor("location.hash === '#gisRouteSummary' && document.getElementById('gisRoutePanel').open");
+  assert.equal(await evaluate('document.activeElement.id'), 'gisRouteSummary');
+  await evaluate('window.scrollTo(0, 0)');
   const mobileSelection = await stored();
   await evaluate(`(() => {
     const fetchAsset = window.fetch;

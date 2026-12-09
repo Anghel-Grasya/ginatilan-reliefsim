@@ -86,7 +86,7 @@
 #roadLegend { border-top: 1px solid var(--color-border); padding-top: 6px; }
 .side-panel { display: grid; min-width: 0; gap: 10px; }
 .side-panel .panel { min-width: 0; padding: 12px; }
-.side-panel h2 { margin: 0 0 6px; font-size: 17px; }
+#gisRouteSummary { font-size: 17px; }
 .side-panel summary { font-weight: 650; cursor: pointer; }
 .side-panel summary:focus-visible { outline: 2px solid var(--color-accent-bright); outline-offset: 2px; }
 .planning-section > summary { font-size: 14px; }
@@ -112,7 +112,7 @@
 .panel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; margin-top: 7px; font-size: 13px; }
 .side-panel button { margin: 0; padding: 5px 8px; }
 .side-panel select { margin: 4px 0; }
-#gisRoutePanel { scroll-margin-top: 12px; }
+#gisRouteSummary { scroll-margin-top: 12px; }
 #runGISPlan { width: 100%; }
 #warehouseLocation { overflow-wrap: anywhere; }
 .info { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 12px; }

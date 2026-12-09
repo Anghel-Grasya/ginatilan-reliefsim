@@ -12,7 +12,7 @@ const terrainPresets = [...document.querySelectorAll("[data-terrain-preset]")];
 const color = {depot: "#8fbcff", candidate: "#c1e6ff", receiver: "#ffd278", disconnected: "#ff7d92", reference: "#c5a9ff"};
 const text = (id, value) => { $(id).textContent = value; };
 const modeHelp = {
-    start: "Choose depot. Click an existing road to set the dispatch location.",
+    start: "Choose depot. Click an existing road to save a candidate.",
     end: "Add receiver. Click an existing road to place a receiving center.",
     block: "Block / reopen road. Click a road link to toggle a hypothetical closure.",
 };
@@ -142,42 +142,43 @@ function activeDepot(node) {
     recalculate();
 }
 
-function renderSites() {
-    const expanded = new Set([...document.querySelectorAll(".location-editor[open]")].map(editor => editor.parentElement.id));
-    text("gisDepotCount", number(selection.depotCandidates.length));
-    text("gisReceiverPanelCount", number(selection.destinations.length));
+function expandedEditors(list) {
+    return new Set([...list.querySelectorAll(".location-editor[open]")].map(editor => editor.parentElement.id));
+}
+
+function renderDepots() {
     const depotList = $("depotList");
+    const expanded = expandedEditors(depotList);
+    text("gisDepotCount", number(selection.depotCandidates.length));
     depotList.replaceChildren();
     if (!selection.depotCandidates.length) depotList.append(makeElement("li", "Use Choose depot on the map."));
     for (const [index, site] of selection.depotCandidates.entries()) {
         const active = site.node === selection.start;
         const {item, fields} = locationRow(`depot-${site.node}`, site, candidateName(index), active ? "Active" : "Alternative", expanded);
         item.classList.toggle("active-depot", active);
-        const controls = makeElement("div", undefined, "panel-actions");
         if (!active) {
+            const controls = makeElement("div", undefined, "panel-actions");
             controls.append(action("Set active", `Set ${candidateName(index, site)} active`, () => {
                 activeDepot(site.node);
                 $(`depot-${site.node}`).querySelector("summary").focus();
-            }));
-        }
-        controls.append(action("Remove", `Remove ${candidateName(index, site)}`, () => {
-            selection.depotCandidates.splice(index, 1);
-            if (active) {
-                selection.start = null;
-                text("mapStatus", "Active depot removed. Choose a depot to calculate new routes.");
-                recalculate();
-            } else {
+            }), action("Remove", `Remove ${candidateName(index, site)}`, () => {
+                selection.depotCandidates.splice(index, 1);
                 saveSelection();
-                renderSites();
-                renderRouteResults();
+                renderDepots();
                 redrawMarkers();
-            }
-            $("gisDepotsSummary").focus();
-        }));
-        fields.append(controls);
+                $("gisDepotsSummary").focus();
+            }));
+            fields.append(controls);
+        }
         depotList.append(item);
     }
+}
+
+function renderSites() {
+    renderDepots();
+    text("gisReceiverPanelCount", number(selection.destinations.length));
     const list = $("receiverList");
+    const expanded = expandedEditors(list);
     list.replaceChildren();
     if (!selection.destinations.length) list.append(makeElement("li", "Choose Add receiver, then click a road."));
     for (const [index, site] of selection.destinations.entries()) {
@@ -328,8 +329,19 @@ function pick(hit) {
             text("mapStatus", "This point is already a receiver. Choose another road point for the depot.");
             return;
         }
-        if (!selection.depotCandidates.some(site => site.node === node)) selection.depotCandidates.push({node, name: ""});
-        activeDepot(node);
+        if (selection.depotCandidates.some(site => site.node === node)) {
+            selectRow(`depot-${node}`);
+            return;
+        }
+        selection.depotCandidates.push({node, name: ""});
+        if (selection.start === null) {
+            activeDepot(node);
+        } else {
+            saveSelection();
+            renderDepots();
+            redrawMarkers();
+            text("mapStatus", "Alternative depot saved. Use Set active in Warehouses to route from it.");
+        }
         return;
     } else {
         if (selection.depotCandidates.some(site => site.node === node) || selection.destinations.some(site => site.node === node)) {
@@ -489,6 +501,10 @@ async function initialize() {
 for (const button of modes) button.onclick = () => {
     setMode(button.dataset.mapMode);
     if (intendedView !== "roads") switchView("roads");
+};
+document.querySelector(".map-next").onclick = () => {
+    $("gisRoutePanel").open = true;
+    $("gisRouteSummary").focus({preventScroll: true});
 };
 $("gisRoadView").onclick = () => switchView("roads");
 $("gisTerrainView").onclick = () => switchView("terrain");
