@@ -33,25 +33,38 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
     'Parked truck must sit close to the draped road');
   await click('viewFollow');
   assert.equal(await evaluate('window.ReliefSimDiagnostics().followed'), 1);
+  await waitFor(`document.querySelector('.vehicle-label.is-followed .vehicle-phase')`);
   await set('playSpeed', 2);
   const initialLoad = await evaluate(`(() => {
     document.getElementById('playStart').click();
     return document.getElementById('liveLoading').textContent;
   })()`);
   assert.equal(initialLoad, '100');
-  // Pause in the same browser task that observes an in-transit truck.
-  await waitFor(`(() => {
-    if (!document.getElementById('vehicleRows').textContent.includes('Outbound') ||
-        parseFloat(document.getElementById('simClock').textContent) <= 4.5) return false;
-    document.getElementById('playPause').click();
-    return document.getElementById('playbackStatus').dataset.mode === 'paused';
-  })()`);
+  assert.match(await read('mapEvent'), /Loading started/);
+  assert.match(await evaluate("document.querySelector('.vehicle-phase').textContent"), /Loading · 100 packs/);
+  assert.equal(await evaluate('window.ReliefSimDiagnostics().sites'), 2);
+  const loadingScreenshot = await call('Page.captureScreenshot', {format: 'png'});
+  const loadingScreenshotPath = join(profile, 'loading.png');
+  writeFileSync(loadingScreenshotPath, Buffer.from(loadingScreenshot.data, 'base64'));
+
+  await waitFor(`document.getElementById('vehicleRows').textContent.includes('Outbound')
+    && parseFloat(document.getElementById('simClock').textContent) > 4.5`);
+  const sampleFrames = () => evaluate('({frames: window.ReliefSimDiagnostics().frames, time: performance.now()})');
+  const before = await sampleFrames();
+  await pause(750);
+  const after = await sampleFrames();
+  const playbackFps = Math.round((after.frames - before.frames) * 1000 / (after.time - before.time));
+  assert.ok(after.frames > before.frames, 'The browser must keep drawing during playback');
+  await click('playPause');
+  await status('paused');
   const pausedClock = await clock();
   const moving = (await vehicles())[0];
   assert.notDeepEqual(moving.position, parked.position);
   assert.ok(moving.position[1] >= moving.roadSurface && moving.position[1] - moving.roadSurface < 3,
     'Moving truck must sit close to the draped road');
   assert.ok(Number.isFinite(moving.pitch));
+  assert.equal(moving.status, 'Outbound');
+  assert.notEqual(moving.wheelRoll, parked.wheelRoll);
   const world = await (await fetch(new URL('/api/world', baseUrl))).json();
   const routed = await (await fetch(new URL('/api/route', baseUrl), {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(world.demo),
@@ -75,6 +88,15 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   writeFileSync(screenshotPath, Buffer.from(screenshot.data, 'base64'));
   await set('playSpeed', 10);
   await click('playPause');
+  await waitFor(`(() => {
+    if (window.ReliefSimDiagnostics().vehicles[0].status !== 'Unloading') return false;
+    document.getElementById('playPause').click();
+    return document.getElementById('playbackStatus').dataset.mode === 'paused';
+  })()`);
+  assert.match(await read('mapEvent'), /Arrived and began unloading/);
+  assert.equal(await read('liveDelivered'), '0');
+  assert.match(await evaluate("document.querySelector('.vehicle-phase').textContent"), /Unloading · 100 packs/);
+  await click('playPause');
   await status('finished');
   assert.match(await read('playbackEvents'),
     /75\.57 min · V1 · Available.*41\.28 min · V1 · Unloading and delivery complete.*38\.28 min · V1 · Arrived and began unloading/);
@@ -93,7 +115,8 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   assert.equal(await clock(), '0.00 min');
   assert.equal(await read('liveDelivered'), '0');
   assert.equal(await read('liveSupply'), '100');
-  const evidence = {singleTruck: final, pausedClock, terrainSample: moving, screenshotPath};
+  assert.equal(await read('mapEvent'), '');
+  const evidence = {singleTruck: final, pausedClock, terrainSample: moving, playbackFps, screenshotPath, loadingScreenshotPath};
   if (singleOnly) return evidence;
 
   await set('fleet', 2);
@@ -133,7 +156,7 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   };
   const focusEdge = async (a, b) => {
     await click('viewTop');
-    await pause(150);
+    await waitFor('!window.ReliefSimDiagnostics().cameraMoving');
     const center = await evaluate(`(() => {
       const rect = document.getElementById('map').getBoundingClientRect();
       return {x:rect.left+rect.width/2,y:rect.top+rect.height/2};
@@ -159,7 +182,12 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   assert.equal(await read('pyMakespan'), '43.46 min');
   assert.match(await read('comparisonScenario'), /Warehouse 3215 · receiver 2924/);
   assert.match(await read('comparisonRows'), /4654.*Open/);
-  evidence.detour = {distance: await read('distance'), finalDelivery: await read('pyMakespan')};
+  assert.equal(await evaluate('window.ReliefSimDiagnostics().closures'), 1);
+  assert.equal(await evaluate('window.ReliefSimDiagnostics().highlightedRoute'), true);
+  const closureScreenshot = await call('Page.captureScreenshot', {format: 'png'});
+  const closureScreenshotPath = join(profile, 'closure-detour.png');
+  writeFileSync(closureScreenshotPath, Buffer.from(closureScreenshot.data, 'base64'));
+  evidence.detour = {distance: await read('distance'), finalDelivery: await read('pyMakespan'), closureScreenshotPath};
 
   await focusEdge(2923, 2925);
   await mapClick(2923, 2924, 0.45);
@@ -175,6 +203,8 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   assert.equal(await read('liveSupply'), '200');
   assert.equal(await read('liveDemand'), '200');
   assert.equal(await read('liveTrips'), '0');
+  assert.equal(await evaluate('window.ReliefSimDiagnostics().highlightedRoute'), false);
+  assert.match(await evaluate("[...document.querySelectorAll('.facility-label')].at(-1)?.textContent"), /unreachable/i);
   evidence.unreachable = {receiver: await read('unreachableDestinations'), returnedTrips: await read('liveTrips')};
 
   await click('reset');
@@ -199,6 +229,16 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   await status('ready');
   assert.equal(await read('pyDeliveries'), '500 packs / 5 trips');
   evidence.flat = await read('sceneStatus');
+
+  await call('Page.navigate', {url: baseUrl.href});
+  await waitFor('!!window.ReliefSimState');
+  await click('runMapDemo');
+  await status('running');
+  assert.equal(await evaluate('window.ReliefSimDiagnostics().followed'), 1);
+  assert.match(await read('mapEvent'), /Loading started/);
+  await click('playReset');
+  await status('ready');
+  evidence.oneClickDemo = true;
 
   await call('Network.setBlockedURLs', {urls: ['https://*', '*assets/gis/terrain.json']});
   await call('Page.navigate', {url: new URL('/?view=terrain', baseUrl).href});

@@ -36,6 +36,7 @@ export async function reviewReference({call, evaluate, waitFor, pause, profile, 
   assert.match(await contents('distance'), /km/);
   const parked = await evaluate('window.ReliefSimDiagnostics().vehicles');
   assert.equal(parked.length, 2);
+  assert.equal(await evaluate('window.ReliefSimDiagnostics().sites'), 5);
   await change('playSpeed', 10);
   await change('followVehicle', 2);
   await click('viewFollow');
@@ -49,6 +50,7 @@ export async function reviewReference({call, evaluate, waitFor, pause, profile, 
   assert.equal(active.view, 'follow');
   assert.equal(active.followed, 2);
   assert.ok(active.calls > 0 && active.triangles > 0);
+  assert.equal(active.sites, 5);
   assert.match(await contents('playbackEvents'), /Departed/);
   await click('playPause');
 
@@ -74,6 +76,7 @@ export async function reviewReference({call, evaluate, waitFor, pause, profile, 
   const closure = await contents('connectionSummary');
   const blocked = await contents('blocks');
   assert.equal(blocked, '1');
+  assert.equal(await evaluate('window.ReliefSimDiagnostics().closures'), 1);
   await compare();
   assert.equal(await evaluate(`${element('pairedRows')}.rows.length`), 2);
 

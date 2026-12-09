@@ -9,40 +9,75 @@ const ROAD_LIFT = 0.9;
 const ROAD_CASING = '#46413a';
 const WHEEL_X = 5.2, AXLE_Z = 8;
 
-function roadMaterial(color, depthOrder, opacity = 1) {
-  return new THREE.MeshBasicMaterial({color, side: THREE.DoubleSide, transparent: opacity < 1,
-    opacity, polygonOffset: true, polygonOffsetFactor: -depthOrder, polygonOffsetUnits: -depthOrder});
+function roadMaterial(color, depthOrder) {
+  return new THREE.MeshBasicMaterial({color, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -depthOrder, polygonOffsetUnits: -depthOrder});
 }
 const VEHICLE_COLORS = ['#ffb64d', '#40d5ff', '#f378a4', '#a2ed71', '#b5a1ff',
   '#fff278', '#77d7c0', '#fa9475', '#c7e2ff', '#df9df0'];
 
+function paintedMesh(parts) {
+  const positions = [], colors = [];
+  for (const [shape, shade] of parts) {
+    const triangles = shape.index ? shape.toNonIndexed() : shape;
+    const vertices = triangles.getAttribute('position');
+    const color = new THREE.Color(shade);
+    for (let i = 0; i < vertices.count; i++) {
+      positions.push(vertices.getX(i), vertices.getY(i), vertices.getZ(i));
+      colors.push(color.r, color.g, color.b);
+    }
+    if (triangles !== shape) triangles.dispose();
+    shape.dispose();
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({vertexColors: true}));
+}
+
+const box = (color, width, height, length, x, y, z) =>
+  [new THREE.BoxGeometry(width, height, length).translate(x, y, z), color];
+
 function makeVehicle(type, color) {
   const model = new THREE.Group();
-  const paint = new THREE.MeshLambertMaterial({color});
-  const trim = new THREE.MeshLambertMaterial({color: '#172332'});
-  const glass = new THREE.MeshLambertMaterial({color: '#a4e4f6'});
-  const box = (material, width, height, length, y, z) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, length), material);
-    mesh.position.set(0, y, z);
-    model.add(mesh);
-  };
-  box(trim, 10, 2, 26, 3, 0);
+  const trim = '#233443', glass = '#3a5d71';
+  const body = [box(trim, 9.7, 1.8, 26, 0, 3, 0)];
   if (type === 'truck') {
-    box(paint, 11, 9, 15, 8, -5);
-    box(paint, 10, 7, 8, 7, 8);
-    box(glass, 8, 2.2, 0.4, 8.4, 12.05);
+    body.push(
+      box('#e4e8e7', 11, 8.8, 15, 0, 8, -4.9),
+      box(color, 11.15, 1.6, 15.1, 0, 7.6, -4.9),
+      box(color, 10.1, 7.2, 8.4, 0, 7.25, 7.65),
+      box(glass, 8.4, 2.3, 0.16, 0, 9, 11.9),
+      box(glass, 10.22, 1.8, 4.9, 0, 8.8, 8.6),
+      box(trim, 10.6, 1.1, 0.7, 0, 4.65, 12.08),
+      box('#8895a0', 4.6, 0.8, 0.18, 0, 6.4, 11.92),
+      box('#b9c9cc', 0.18, 7.1, 0.16, 0, 8.5, -12.49),
+    );
+    for (const side of [-1, 1]) {
+      body.push(box('#fff1bc', 1.6, 0.72, 0.2, side * 3.8, 6.3, 12),
+        box('#dc463c', 1.45, 0.67, 0.18, side * 4, 4.6, -12.97));
+    }
   } else {
-    box(paint, 11, 4, 25, 5, 0);
-    box(glass, 8, 3, 11, 8, 1);
+    body.push(box(color, 11, 4, 25, 0, 5, 0), box(glass, 8, 3, 11, 0, 8, 1));
     if (type === 'motorcycle') model.scale.set(0.35, 0.72, 0.52);
     else model.scale.set(0.8, 0.75, 0.85);
   }
+  model.add(paintedMesh(body));
+  const wheels = [];
   for (const z of [-AXLE_Z, AXLE_Z]) for (const x of [-WHEEL_X, WHEEL_X]) {
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.55, 1.9, 10), trim);
+    const hub = Math.sign(x);
+    const tire = new THREE.CylinderGeometry(2.55, 2.55, 1.9, 12).rotateZ(Math.PI / 2);
+    const rim = new THREE.CylinderGeometry(1.39, 1.39, 0.19, 10).rotateZ(Math.PI / 2)
+      .translate(hub * 0.95, 0, 0);
+    const wheel = paintedMesh([[tire, '#171c23'], [rim, '#74838e'],
+      box('#ccd7d7', 0.12, 1.85, 0.3, hub * 1.07, 0, 0),
+      box('#ccd7d7', 0.12, 0.3, 1.85, hub * 1.07, 0, 0)]);
     wheel.position.set(x, 2.6, z);
-    wheel.rotation.z = Math.PI / 2;
+    wheels.push(wheel);
     model.add(wheel);
   }
+  model.userData.wheels = wheels;
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 12),
     new THREE.MeshBasicMaterial({color: '#111820', opacity: 0.24, transparent: true, depthWrite: false}));
   shadow.rotation.x = -Math.PI / 2;
@@ -114,26 +149,33 @@ export class GISScene {
     this.sun.position.set(-5500, 5200, 3500);
     this.scene.add(this.sun, this.sun.target);
     this.labels = [];
+    this.reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    this.roadLayer = new THREE.Group();
+    this.boundaryLayer = new THREE.Group();
+    this.scenery = new THREE.Group();
     this.routeLayer = new THREE.Group();
     this.blockLayer = new THREE.Group();
     this.facilities = new THREE.Group();
     this.vehicleLayer = new THREE.Group();
     this.vehicles = new Map();
-    this.scene.add(this.routeLayer, this.blockLayer, this.facilities, this.vehicleLayer);
+    this.scene.add(this.roadLayer, this.boundaryLayer, this.scenery, this.routeLayer, this.blockLayer,
+      this.facilities, this.vehicleLayer);
     this.buildGround();
     this.buildRoads();
     if (context?.buildings.features.length) this.buildBuildings(context.buildings);
     if (context?.texture) {
       const vegetation = buildVegetation(this.grid, context.texture.image, this.points, world.edges,
-        this.buildingFootprints ?? [], this.sampleLocal);
-      this.scene.add(...vegetation.meshes);
+        this.buildingFootprints ?? [], this.sampleLocal, this.town);
+      this.scenery.add(...vegetation.meshes);
       this.trees = vegetation.count;
     }
+    this.setMapMode('simulation');
     this.setView('iso');
     this.observe = new ResizeObserver(() => this.resize());
     this.observe.observe(canvas.parentElement);
     this.resize();
     canvas.addEventListener('pointerdown', event => {
+      this.cameraMotion = null;
       if (event.button === 0) this.down = [event.clientX, event.clientY];
     });
     canvas.addEventListener('pointerup', event => {
@@ -155,8 +197,9 @@ export class GISScene {
 
   requestRender() {
     if (this.pendingRender) return;
-    this.pendingRender = requestAnimationFrame(() => {
+    this.pendingRender = requestAnimationFrame(now => {
       this.pendingRender = null;
+      if (this.cameraMotion) this.animateCamera(now);
       if (this.controls.enabled) this.controls.update();
       this.camera.updateMatrixWorld();
       this.updateLabels();
@@ -211,7 +254,7 @@ export class GISScene {
           });
           points.push(vector(this.project.toLocal(ring.at(-1), this.elevation(ring.at(-1)) + 3)));
           const geometry = new THREE.BufferGeometry().setFromPoints(points);
-          this.scene.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({
+          this.boundaryLayer.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({
             color: '#83ccc3', transparent: true, opacity: 0.72,
           })));
         }
@@ -253,6 +296,8 @@ export class GISScene {
     const map = this.context.texture;
     if (map) map.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
     this.terrainMesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({map, vertexColors: !map}));
+    this.terrainMaterial = this.terrainMesh.material;
+    this.analysisMaterial = new THREE.MeshLambertMaterial({color: '#253d47'});
     this.terrainMesh.receiveShadow = true;
     this.terrainMesh.name = 'Mapzen terrain at 1× in metres';
     this.frameBounds.expandByPoint(new THREE.Vector3(xMin, low, zMin));
@@ -303,7 +348,7 @@ export class GISScene {
     const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({vertexColors: true}));
     mesh.name = 'OSM buildings with illustrative roofs';
     mesh.castShadow = true;
-    this.scene.add(mesh);
+    this.scenery.add(mesh);
 
     const cluster = [...cells.values()].reduce((largest, cell) => cell.length > largest.length ? cell : largest, []);
     this.town = vector(cluster.reduce((sum, p) => sum.map((v, i) => v + p[i] / cluster.length), [0, 0, 0]));
@@ -325,12 +370,33 @@ export class GISScene {
 
   focusBuildings() {
     if (!this.town) return;
+    const from = this.cameraPose();
     this.setView('iso');
+    this.view = 'town';
     this.camera.position.add(this.town.clone().sub(this.controls.target));
     this.controls.target.copy(this.town);
     this.camera.zoom = Math.min(18, this.fittedHalfHeight / 505);
     this.camera.updateProjectionMatrix();
     this.controls.update();
+    this.startCameraMotion(from);
+    this.requestRender();
+  }
+
+  setMapMode(mode) {
+    if (mode === 'satellite' && !this.context?.texture) return;
+    const simulation = mode === 'simulation';
+    const roads = mode !== 'satellite';
+    this.mapMode = mode;
+    this.roadLayer.visible = this.boundaryLayer.visible = this.routeLayer.visible =
+      this.blockLayer.visible = this.facilities.visible = roads;
+    this.scenery.visible = this.vehicleLayer.visible = simulation;
+    if (this.terrainMesh) {
+      this.terrainMesh.material = mode === 'roads' ? this.analysisMaterial : this.terrainMaterial;
+      this.terrainMesh.receiveShadow = simulation;
+    }
+    // If the first render was in another mode, bake the shadow map when scenery becomes visible.
+    this.sun.castShadow = simulation && Boolean(this.town);
+    if (this.sun.castShadow && !this.sun.shadow.map) this.renderer.shadowMap.needsUpdate = true;
     this.requestRender();
   }
 
@@ -343,7 +409,7 @@ export class GISScene {
       outline.dispose();
       const mesh = new THREE.Mesh(ribbonGeometry(segments, style.width, this.grid), roadMaterial(style.color, 2));
       mesh.name = `GIS roads: ${type}`;
-      this.scene.add(mesh);
+      this.roadLayer.add(mesh);
     }
     const vertices = new Float32Array(casing.reduce((total, positions) => total + positions.length, 0));
     let offset = 0;
@@ -353,13 +419,13 @@ export class GISScene {
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
-    this.scene.add(new THREE.Mesh(geometry, roadMaterial(ROAD_CASING, 1)));
+    this.roadLayer.add(new THREE.Mesh(geometry, roadMaterial(ROAD_CASING, 1)));
   }
 
-  overlay(group, segments, color, width, depthOrder, opacity) {
+  overlay(group, segments, color, width, depthOrder) {
     removeContents(group);
     if (segments.length) {
-      const mesh = new THREE.Mesh(ribbonGeometry(segments, width, this.grid), roadMaterial(color, depthOrder, opacity));
+      const mesh = new THREE.Mesh(ribbonGeometry(segments, width, this.grid), roadMaterial(color, depthOrder));
       mesh.renderOrder = depthOrder;
       group.add(mesh);
     }
@@ -368,50 +434,60 @@ export class GISScene {
 
   showRoute(nodes) {
     this.overlay(this.routeLayer, nodes.slice(1).map((n, i) => [this.points[nodes[i]], this.points[n]]),
-      '#15f1ad', 15, 3, 0.83);
+      '#35dc9c', 15, 3);
   }
 
   showBlocks(blocks) {
-    this.overlay(this.blockLayer, [...blocks].map(id => {
+    const segments = [...blocks].map(id => {
       const [a, b] = this.world.edges[id];
       return [this.points[a], this.points[b]];
-    }), '#ff536e', 35, 4, 1);
+    });
+    this.overlay(this.blockLayer, segments, '#ff536e', 35, 4);
+    // Every closed link remains red. Drawing the first 64 signs bounds geometry for large selections.
+    const signs = [];
+    for (const [[aX, , aZ], [bX, , bZ]] of segments.slice(0, 64)) {
+      const x = (aX + bX) / 2, z = (aZ + bZ) / 2;
+      const base = this.roadSurface(x, z);
+      const angle = Math.atan2(bX - aX, bZ - aZ);
+      const parts = [box('#e83e54', 25, 5, 2, 0, 7.5, 0)];
+      for (const side of [-1, 1]) {
+        parts.push(box('#fcdfbe', 3.5, 5.2, 2.1, side * 7, 7.5, 0),
+          box('#303744', 1.7, 7, 2.5, side * 10, 3.5, 0));
+      }
+      for (const part of parts) {
+        part[0].rotateY(angle).translate(x, base, z);
+        signs.push(part);
+      }
+    }
+    if (signs.length) this.blockLayer.add(paintedMesh(signs));
+    this.closureCount = segments.length;
   }
 
-  showFacilities(start, end) {
+  showFacilities(start, end, unreachable = false) {
     this.showSites([
-      {node: start, name: 'Warehouse · illustrative', color: '#64f4bd', depot: true},
-      {node: end, name: 'Receiving point · illustrative', color: '#ffd278'},
+      {node: start, name: 'Warehouse · illustrative', color: '#8fbcff'},
+      {node: end, name: unreachable ? 'Receiving point · unreachable' : 'Receiving point · illustrative',
+        color: unreachable ? '#ff7d92' : '#ffd278'},
     ]);
   }
 
-  showSites(sites, keepVisible = false) {
-    this.keepFacilities = keepVisible;
-    this.facilities.visible = keepVisible || this.vehicles.size === 0;
+  showSites(sites) {
     removeContents(this.facilities);
     for (const label of this.labels.filter(item => item.facility)) label.element.remove();
     this.labels = this.labels.filter(item => !item.facility);
-    for (const {node, point, name, color, depot} of sites) {
+    for (const {node, point, name, color} of sites) {
       if (node === null && !point) continue;
       const [x, , z] = node === null ? this.project.toLocal(point) : this.points[node];
       const elevation = this.sampleLocal(x, z);
-      if (keepVisible) {
-        // Leave the graph node clear so a truck can occupy the marked site.
-        const ring = new THREE.Mesh(new THREE.RingGeometry(43, 53, 24), new THREE.MeshBasicMaterial({color}));
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.set(x, elevation + 13, z);
-        this.facilities.add(ring);
-      } else {
-        const material = new THREE.MeshLambertMaterial({color});
-        const base = new THREE.Mesh(depot
-          ? new THREE.BoxGeometry(95, 75, 75) : new THREE.CylinderGeometry(45, 45, 75, 16), material);
-        base.position.set(x, elevation + 45, z);
-        this.facilities.add(base);
-        const pin = new THREE.Mesh(new THREE.ConeGeometry(38, 50, 4), material.clone());
-        pin.position.set(x, elevation + 108, z);
-        this.facilities.add(pin);
-      }
-      this.addLabel(name, new THREE.Vector3(x, elevation + (keepVisible ? 75 : 165), z), 'facility-label', true);
+      const perimeter = Array.from({length: 24}, (_, i) => {
+        const angle = i / 24 * Math.PI * 2;
+        return [x + 34 * Math.cos(angle), 0, z + 34 * Math.sin(angle)];
+      });
+      const segments = perimeter.map((at, i) => [at, perimeter[(i + 1) % perimeter.length]]);
+      // Keep the marker open so a parked truck can occupy the actual connected node.
+      this.facilities.add(new THREE.Mesh(ribbonGeometry(segments, 7, this.grid), roadMaterial(color, 5)));
+      const label = this.addLabel(name, new THREE.Vector3(x, elevation + 72, z), 'facility-label', true);
+      label.element.style.setProperty('--facility-color', color);
     }
     this.requestRender();
   }
@@ -423,25 +499,41 @@ export class GISScene {
     const vehicleLabels = new Set([...this.vehicles.values()].map(({label}) => label));
     this.labels = this.labels.filter(label => !vehicleLabels.has(label));
     this.vehicles.clear();
-    this.facilities.visible = this.keepFacilities || fleet.length === 0;
     for (const vehicle of fleet) {
       const color = VEHICLE_COLORS[(vehicle.id - 1) % VEHICLE_COLORS.length];
       const model = makeVehicle(vehicle.type, color);
       const label = this.addLabel(`V${vehicle.id}`, new THREE.Vector3(), 'vehicle-label');
       label.element.style.borderColor = color;
       label.element.style.color = color;
-      // Keep badges legible when trucks share a node, without moving the trucks.
-      label.element.style.translate = `${(vehicle.id - (fleet.length + 1) / 2) * 22}px 9px`;
-      this.vehicles.set(vehicle.id, {model, label});
+      label.vehicleId = vehicle.id;
+      const phase = document.createElement('span');
+      phase.className = 'vehicle-phase';
+      label.element.append(phase);
+      // Fan out the badges for vehicles sharing the same graph node.
+      label.element.style.setProperty('--vehicle-offset', `${(vehicle.id - (fleet.length + 1) / 2) * 25}px`);
+      this.vehicles.set(vehicle.id, {model, label, phase});
       this.vehicleLayer.add(model);
     }
     this.requestRender();
   }
 
   updateVehicles(poses) {
-    for (const [id, {x, z, heading}] of poses) {
+    for (const [id, {x, z, heading, status, loading, cargo}] of poses) {
       const vehicle = this.vehicles.get(id);
-      const {model, label} = vehicle;
+      const {model, label, phase} = vehicle;
+      if (status === 'Outbound' || status === 'Returning') {
+        const distance = Math.hypot(x - model.position.x, z - model.position.z);
+        for (const wheel of model.userData.wheels) {
+          wheel.rotation.x = (wheel.rotation.x + distance / (2.55 * model.scale.z)) % (Math.PI * 2);
+        }
+      }
+      vehicle.status = status;
+      const amount = status === 'Loading' ? loading : cargo;
+      const badge = amount ? `${status} · ${amount} packs` : status;
+      if (phase.textContent !== badge) {
+        phase.textContent = badge;
+        label.element.dataset.phase = status.toLowerCase();
+      }
       const forwardX = Math.sin(heading), forwardZ = Math.cos(heading);
       const axle = AXLE_Z * model.scale.z, halfTrack = WHEEL_X * model.scale.x;
       const wheelHeight = (side, end) => this.sampleLocal(x + forwardZ * side + forwardX * end,
@@ -459,7 +551,7 @@ export class GISScene {
       model.rotation.set(-Math.atan(along), heading, Math.atan(across), 'YXZ');
       vehicle.heading = heading;
       label.position.copy(model.position);
-      label.position.y += 19 + 4 * (id - 1);
+      label.position.y += 20;
     }
     if (this.view === 'follow') this.updateChaseCamera();
     this.requestRender();
@@ -467,10 +559,11 @@ export class GISScene {
 
   followVehicle(id) {
     if (!this.vehicles.has(id)) return;
+    this.cameraMotion = null;
     this.followed = id;
     this.view = 'follow';
     this.controls.enabled = false;
-    this.camera.zoom = Math.min(85, this.fittedHalfHeight / 122);
+    this.camera.zoom = Math.min(85, this.fittedHalfHeight / 148);
     this.camera.updateProjectionMatrix();
     this.chaseHeading = this.vehicles.get(id).heading;
     this.updateChaseCamera();
@@ -482,14 +575,17 @@ export class GISScene {
     const delta = heading - this.chaseHeading;
     this.chaseHeading += 0.16 * Math.atan2(Math.sin(delta), Math.cos(delta));
     const forward = new THREE.Vector3(Math.sin(this.chaseHeading), 0, Math.cos(this.chaseHeading));
-    const target = this.controls.target.copy(model.position).addScaledVector(forward, 28);
-    this.camera.position.copy(model.position).addScaledVector(forward, -140);
-    this.camera.position.y = Math.max(model.position.y + 110,
+    const target = this.controls.target.copy(model.position).addScaledVector(forward, 40);
+    this.camera.position.copy(model.position).addScaledVector(forward, -157);
+    this.camera.position.x += Math.cos(this.chaseHeading) * 36;
+    this.camera.position.z -= Math.sin(this.chaseHeading) * 36;
+    this.camera.position.y = Math.max(model.position.y + 87,
       this.sampleLocal(this.camera.position.x, this.camera.position.z) + 55);
     this.camera.lookAt(target);
   }
 
   freeOrbit() {
+    this.cameraMotion = null;
     this.view = 'orbit';
     this.followed = null;
     this.controls.enabled = true;
@@ -512,13 +608,46 @@ export class GISScene {
     for (const label of this.labels) {
       const p = label.position.clone().project(this.camera);
       label.element.hidden = p.z < -1 || p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1
-        || label.element.classList.contains('town-label') && this.camera.zoom > 4;
+        || label.facility && !this.facilities.visible
+        || label.vehicleId && !this.vehicleLayer.visible
+        || label.element.classList.contains('town-label') && (this.camera.zoom > 4 || !this.boundaryLayer.visible);
+      if (label.element.hidden) continue;
+      if (label.vehicleId) {
+        label.element.classList.toggle('is-followed', label.vehicleId === this.followed);
+        label.element.classList.toggle('show-phase',
+          label.vehicleId === (this.followed ?? this.vehicles.keys().next().value));
+      }
       label.element.style.left = `${(p.x + 1) / 2 * width}px`;
       label.element.style.top = `${(1 - p.y) / 2 * height}px`;
     }
   }
 
-  setView(mode) {
+  cameraPose() {
+    return {position: this.camera.position.clone(), target: this.controls.target.clone(), zoom: this.camera.zoom};
+  }
+
+  startCameraMotion(from) {
+    if (this.reduceMotion.matches) return;
+    this.cameraMotion = {from, to: this.cameraPose(), start: performance.now()};
+    this.animateCamera(this.cameraMotion.start);
+  }
+
+  animateCamera(now) {
+    const {from, to, start} = this.cameraMotion;
+    const t = THREE.MathUtils.clamp((now - start) / 250, 0, 1);
+    const ease = t * t * (3 - 2 * t);
+    this.camera.position.lerpVectors(from.position, to.position, ease);
+    this.controls.target.lerpVectors(from.target, to.target, ease);
+    this.camera.zoom = THREE.MathUtils.lerp(from.zoom, to.zoom, ease);
+    this.camera.lookAt(this.controls.target);
+    this.camera.updateProjectionMatrix();
+    if (t === 1) this.cameraMotion = null;
+    else this.requestRender();
+  }
+
+  setView(mode, smooth = false) {
+    const from = smooth ? this.cameraPose() : null;
+    this.cameraMotion = null;
     this.controls.enabled = true;
     this.followed = null;
     this.controls.reset();
@@ -541,10 +670,12 @@ export class GISScene {
     this.resize();
     this.controls.saveState();
     this.view = mode;
+    if (from) this.startCameraMotion(from);
     this.requestRender();
   }
 
   zoom(factor) {
+    this.cameraMotion = null;
     this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * factor, 0.5, 100);
     this.camera.updateProjectionMatrix();
     this.requestRender();
@@ -581,6 +712,7 @@ export class GISScene {
   }
 
   pick(clientX, clientY) {
+    if (!this.roadLayer.visible || this.cameraMotion) return null;
     const rect = this.canvas.getBoundingClientRect();
     const x = clientX - rect.left, y = clientY - rect.top;
     const projected = this.points.map(point => this.projectRoadPoint(point, rect));

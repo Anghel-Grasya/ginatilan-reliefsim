@@ -43,7 +43,12 @@ try {
       pending.delete(value.id);
       if (value.error) p.reject(new Error(JSON.stringify(value.error)));
       else p.resolve(value.result);
-    } else if (value.method === 'Runtime.exceptionThrown' && errors.length < 10) errors.push(value.params.exceptionDetails);
+    } else if (errors.length < 10) {
+      if (value.method === 'Runtime.exceptionThrown') errors.push(value.params.exceptionDetails);
+      if (value.method === 'Runtime.consoleAPICalled' && value.params.type === 'error') {
+        errors.push(value.params.args.map(arg => arg.value ?? arg.description));
+      }
+    }
   };
   const call = (method, params = {}) => new Promise((resolve, reject) => {
     const request = ++id; pending.set(request, {resolve, reject});
@@ -97,8 +102,36 @@ try {
     const screenshot = await call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
     writeFileSync(new URL(`${mode}.png`, out), Buffer.from(screenshot.data, 'base64'));
     if (mode === 'terrain') {
+      const readMap = () => evaluate(`window.ReliefSimDiagnostics([${view.state.start}, ${view.state.end}])`);
+      const beforeSwitch = await readMap();
+      await evaluate('document.getElementById("mapSatellite").click()');
+      await waitFor(`window.ReliefSimDiagnostics().mapMode === "satellite"`);
+      await pause(150);
+      const satellite = await readMap();
+      if (satellite.roadsVisible || satellite.sceneryVisible || satellite.vehiclesVisible
+          || JSON.stringify(satellite.roadNodeScreen) !== JSON.stringify(beforeSwitch.roadNodeScreen)) {
+        throw new Error('Satellite view changed layer alignment or left simulation overlays visible');
+      }
+      const satelliteImage = await call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
+      writeFileSync(new URL('satellite.png', out), Buffer.from(satelliteImage.data, 'base64'));
+      await evaluate('document.getElementById("mapRoads").click()');
+      await waitFor(`window.ReliefSimDiagnostics().mapMode === "roads" && !window.ReliefSimDiagnostics().cameraMoving`);
+      const roads = await readMap();
+      if (roads.view !== 'top' || !roads.roadsVisible || roads.sceneryVisible || roads.vehiclesVisible
+          || !roads.highlightedRoute) throw new Error('Road network view did not preserve the Python route');
+      const roadImage = await call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
+      writeFileSync(new URL('road-network.png', out), Buffer.from(roadImage.data, 'base64'));
+      await evaluate('document.getElementById("mapSimulation").click()');
+      await waitFor(`window.ReliefSimDiagnostics().mapMode === "simulation" && !window.ReliefSimDiagnostics().cameraMoving`);
+      const simulation = await readMap();
+      if (!simulation.sceneryVisible || !simulation.vehiclesVisible || simulation.sites !== 2
+          || simulation.vehicles.length !== beforeSwitch.vehicles.length) {
+        throw new Error('Switching layers lost the simulation objects');
+      }
+      view.mapModes = {satelliteCalls: satellite.calls, roadNetworkCalls: roads.calls,
+        alignedRoadNodes: beforeSwitch.roadNodeScreen.length, sitesInSimulation: simulation.sites};
       await evaluate('document.getElementById("viewBuildings").click()');
-      await pause(300);
+      await waitFor(`window.ReliefSimDiagnostics().view === "town" && !window.ReliefSimDiagnostics().cameraMoving`);
       const closeup = await call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
       writeFileSync(new URL('buildings.png', out), Buffer.from(closeup.data, 'base64'));
     }
@@ -106,8 +139,7 @@ try {
     await evaluate('document.getElementById("viewTop").click()');
     await waitFor('window.ReliefSimDiagnostics().view === "top"');
     await evaluate('document.getElementById("viewIso").click()');
-    await waitFor('window.ReliefSimDiagnostics().view === "iso"');
-    await pause(250);
+    await waitFor('window.ReliefSimDiagnostics().view === "iso" && !window.ReliefSimDiagnostics().cameraMoving');
     // Use actual projected graph nodes in both views for the pointer smoke test.
     await evaluate('document.querySelector("[data-mode=block]").click()');
     const nodes = [view.state.start, view.state.end];

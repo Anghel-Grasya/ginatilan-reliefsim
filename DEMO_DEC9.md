@@ -25,7 +25,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
 
 Use `feature/realistic-3d-terrain` from `Anghel-Grasya/ginatilan-reliefsim`. Open the [terrain dashboard](http://127.0.0.1:8000/) for the connected example or the [Odette terrain dashboard](http://127.0.0.1:8000/?scenario=odette) with the permissioned local kit. Stop the server with Ctrl+C. Restart a server started before switching branches so it loads the updated asset allowlist.
 
-Open **Town centre** to inspect the OSM footprints. **Isometric 3D**, **Top-down** and **Fit all** return to map views. For the public demo, click **Load connected GIS demo**, then **Run Python simulation**. Press **Start**, pick a vehicle, and select **Follow vehicle**. In **Block / reopen road** mode, select a road to exercise the closure and run comparison. **Flat map** opens the 1 km grid fallback at `/?view=flat`.
+For the public demo, click **Run connected demo** above the map. It asks Python for the route and event timeline, starts playback and follows the lead truck. To stage the run manually, click **Load connected GIS demo**, **Run Python simulation**, and **Start**. The latest Python event appears above the map and in the event log. The lead or followed vehicle displays its phase and pack count in the scene.
+
+**3D Simulation**, **Satellite Terrain** and **Road Network** change layers without resetting the run. **Town centre** shows OSM footprints. **Reset view** returns to the default camera for the active map mode. **Flat fallback** opens the 1 km grid at `/?view=flat`.
+
+In **Block / reopen road** mode, select a road. Red barricades mark hypothetical closures. Python calculates the green detour or reports the receiver unreachable. After a closure change, click **Run Python simulation** and **Start** to use the new timeline.
 
 ### Local Odette inputs
 
@@ -44,7 +48,7 @@ its full folder path before starting. In PowerShell, use
 checklist are reference material. Keep the kit and exported results local.
 
 A clean clone can run the packaged [illustrative GIS sandbox](http://127.0.0.1:8000/).
-Open it and choose **Load connected GIS demo**, then **Run Python simulation**.
+Open it and choose **Run connected demo**.
 The Odette and closure modes show setup instructions while the local kit is
 absent.
 

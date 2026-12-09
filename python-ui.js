@@ -10,7 +10,7 @@ const phases = {
   RETURN_DEPART: 'Began return', RETURN_ARRIVE: 'Returned', AVAILABLE: 'Available',
 };
 
-export function setupPlayback({scene, world, getState, message}) {
+export function setupPlayback({scene, world, getState, message, selectSimulationView}) {
   let player = null;
   let previousFrame = null;
   let pendingFrame = null;
@@ -59,7 +59,8 @@ export function setupPlayback({scene, world, getState, message}) {
     let cargo = 0;
     let loading = 0;
     for (const vehicle of player.vehicles.values()) {
-      poses.push([vehicle.id, player.pose(vehicle)]);
+      poses.push([vehicle.id, {...player.pose(vehicle), status: vehicle.status,
+        loading: vehicle.loading, cargo: vehicle.cargo}]);
       cargo += vehicle.cargo;
       loading += vehicle.loading;
       const row = vehicleRows.get(vehicle.id);
@@ -84,6 +85,7 @@ export function setupPlayback({scene, world, getState, message}) {
       const vehicle = event.vehicle === null ? '' : ` · V${event.vehicle}`;
       row.textContent = `${event.minute.toFixed(2)} min${vehicle} · ${phases[event.type]} · ${event.destination} · ${event.quantity} packs`;
       $('playbackEvents').prepend(row);
+      text('mapEvent', row.textContent);
     }
     while ($('playbackEvents').children.length > 12) $('playbackEvents').lastElementChild.remove();
   }
@@ -123,6 +125,7 @@ export function setupPlayback({scene, world, getState, message}) {
     firstTrips.clear();
     vehicleRows.clear();
     for (const id of ['vehicleRows', 'followVehicle', 'playbackEvents']) $(id).replaceChildren();
+    text('mapEvent', '');
     for (const id of ['simClock', 'liveCargo', 'liveLoading', 'liveDelivered', 'liveSupply', 'liveDemand',
       'liveTrips', 'unreachableDestinations']) text(id, '—');
     updateControls();
@@ -200,6 +203,7 @@ export function setupPlayback({scene, world, getState, message}) {
     stopFrames();
     player.reset();
     $('playbackEvents').replaceChildren();
+    text('mapEvent', '');
     render();
   };
   $('playSpeed').onchange = () => {
@@ -207,7 +211,10 @@ export function setupPlayback({scene, world, getState, message}) {
     player.setSpeed(Number($('playSpeed').value));
     render();
   };
-  $('viewFollow').onclick = () => scene.followVehicle(Number($('followVehicle').value));
+  $('viewFollow').onclick = () => {
+    selectSimulationView();
+    scene.followVehicle(Number($('followVehicle').value));
+  };
   $('followVehicle').onchange = () => {
     if (scene.view === 'follow') scene.followVehicle(Number($('followVehicle').value));
     renderVehicleRoute();

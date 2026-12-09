@@ -60,16 +60,16 @@ export async function loadLandscape(world, message) {
   return {terrain, sample, texture, buildings: buildingsResult.value ?? {features: []}};
 }
 
-export function buildVegetation(grid, image, points, edges, footprints, sample) {
+export function buildVegetation(grid, image, points, edges, footprints, sample, town) {
   const raster = document.createElement('canvas');
-  raster.width = raster.height = 256;
+  raster.width = raster.height = 384;
   const context = raster.getContext('2d', {willReadFrequently: true});
   context.drawImage(image, 0, 0, raster.width, raster.height);
   const {data} = context.getImageData(0, 0, raster.width, raster.height);
   const width = grid.dx * (grid.width - 1), depth = grid.dz * (grid.height - 1);
 
   // Screen out the mapped roads and footprint envelopes with a small buffer.
-  const spacing = 24, stride = Math.ceil(width / spacing) + 2;
+  const spacing = 20, stride = Math.ceil(width / spacing) + 2;
   const blocked = new Set();
   const reserve = (minX, minZ, maxX, maxZ, margin) => {
     const column = x => Math.floor((x - grid.x) / spacing);
@@ -94,17 +94,37 @@ export function buildVegetation(grid, image, points, edges, footprints, sample) 
   let seed = 2713;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const sites = [];
+  const planted = new Set();
   // Sentinel colour guides scenery only. It cannot locate individual trees.
-  for (let row = 0; row < 49; row++) for (let column = 0; column < 52; column++) {
-    const u = (column + random()) / 52, v = (row + random()) / 49;
+  const addTree = (u, v, heightScale) => {
+    if (u < 0 || u >= 1 || v < 0 || v >= 1) return;
     const i = 4 * (Math.floor(v * raster.height) * raster.width + Math.floor(u * raster.width));
     const [red, green, blue] = data.subarray(i, i + 3);
-    if (green < red + 6 || green < blue + 12 || red < blue || green < 31) continue;
+    if (green < red + 6 || green < blue + 12 || red < blue || green < 31) return;
     const x = u * width, z = v * depth;
-    if (blocked.has(Math.floor(z / spacing) * stride + Math.floor(x / spacing))) continue;
+    const cell = Math.floor(z / spacing) * stride + Math.floor(x / spacing);
+    if (blocked.has(cell) || planted.has(cell)) return;
     const y = sample(grid.x + x, grid.z + z);
-    if (y < 4) continue;
-    sites.push([grid.x + x, y, grid.z + z, 7 + random() * 9, random()]);
+    if (y < 4) return;
+    planted.add(cell);
+    sites.push([grid.x + x, y, grid.z + z, (7 + random() * 9) * heightScale, random()]);
+  };
+  for (let row = 0; row < 49; row++) for (let column = 0; column < 52; column++) {
+    addTree((column + random()) / 52, (row + random()) / 49, 1);
+  }
+  // Add closer scenery along green verges without occupying a mapped road or building.
+  for (const [a, b] of edges) {
+    if (sites.length >= 2100) break;
+    const [x, , z] = points[a], [endX, , endZ] = points[b];
+    const inTown = town && Math.hypot(x - town.x, z - town.z) < 800;
+    if (random() > (inTown ? 0.42 : 0.14)) continue;
+    const dx = endX - x, dz = endZ - z;
+    const length = Math.hypot(dx, dz);
+    if (!length) continue;
+    const side = random() < 0.5 ? -1 : 1;
+    const offset = side * (32 + 28 * random()) / length;
+    addTree((x + dx / 2 - dz * offset - grid.x) / width,
+      (z + dz / 2 + dx * offset - grid.z) / depth, 0.8);
   }
 
   const canopy = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0),
