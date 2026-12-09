@@ -16,10 +16,10 @@
 <body>
 <div class="app">
     <aside class="sidebar" id="sidebar">
-        <div class="logo">
+        <a class="logo" href="../Dashboard/dashboard.html" aria-label="Ginatilan ReliefSim 3D dashboard">
             <i data-lucide="map" aria-hidden="true"></i>
-            <div><h2>Ginatilan</h2><span>ReliefSim 3D</span></div>
-        </div>
+            <span><strong>Ginatilan</strong><small>ReliefSim 3D</small></span>
+        </a>
         <p class="menu-title">MAIN</p>
         <nav aria-label="Main navigation">
             <a href="../Dashboard/dashboard.html"><i data-lucide="house" aria-hidden="true"></i>Dashboard</a>
@@ -29,13 +29,17 @@
             <a href="../results.html"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>Results</a>
             <a href="../comparison.html"><i data-lucide="layers" aria-hidden="true"></i>Scenario Comparison</a>
         </nav>
+        <p class="menu-title system">SYSTEM</p>
+        <nav aria-label="System navigation">
+            <a href="../about.html"><i data-lucide="info" aria-hidden="true"></i>About the Project</a>
+            <a href="../settings.html"><i data-lucide="settings" aria-hidden="true"></i>Settings</a>
+        </nav>
     </aside>
 
     <main class="content">
         <header>
             <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
             <span class="page-name">Live 3D Simulation</span>
-            <div class="profile"><div class="avatar"></div><span>Project Team</span></div>
         </header>
 
         <div class="title">

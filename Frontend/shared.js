@@ -1,4 +1,15 @@
+const reliefSimPreferences = (() => {
+    try {
+        return JSON.parse(localStorage.getItem("reliefsim.preferences") || "{}");
+    } catch {
+        return {};
+    }
+})();
+document.documentElement.dataset.theme = reliefSimPreferences.theme === "light" ? "light" : "dark";
+document.documentElement.dataset.motion = reliefSimPreferences.reducedMotion ? "reduced" : "normal";
+
 document.addEventListener("DOMContentLoaded", () => {
+
     if (window.lucide) {
         window.lucide.createIcons();
     }
