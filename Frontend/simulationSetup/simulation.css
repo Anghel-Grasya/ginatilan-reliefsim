@@ -14,14 +14,6 @@
     gap: 10px;
 }
 
-.profile .avatar {
-    display: grid;
-    place-items: center;
-    color: var(--color-accent-ink);
-    font-size: 11px;
-    font-weight: 700;
-}
-
 .title { margin: 14px 0 15px; }
 .title h1 { font-size: clamp(24px, 2.2vw, 34px); }
 .title p { margin-top: 4px; color: #bfd0d8; }
@@ -306,3 +298,36 @@
     .wizard-step h2, .wizard-step input { scroll-margin-top: 82px; }
     .setup-grid input:not([type="radio"]), .setup-grid textarea { font-size: 16px; }
 }
+
+html[data-theme="light"] .title p,
+html[data-theme="light"] .setup-grid label,
+html[data-theme="light"] .field legend,
+html[data-theme="light"] .hint,
+html[data-theme="light"] .fleet-counter { color: #526b75; }
+html[data-theme="light"] .setup-grid .panel {
+    border-color: #d6e1e4;
+    background: linear-gradient(155deg, #ffffff, #f1f7f8 78%);
+}
+html[data-theme="light"] .step { color: #405962; background: #fff; border-color: #cbdadd; }
+html[data-theme="light"] .step-number { background: #e1edef; color: #294750; }
+html[data-theme="light"] .step[aria-current="step"] { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+html[data-theme="light"] .step[aria-current="step"] .step-number { background: #075f55; color: #fff; }
+html[data-theme="light"] .step[data-status="completed"] .step-number { background: #d7eee8; color: #075f55; }
+html[data-theme="light"] .step[data-status="completed"] .step-status { color: #087f70; }
+html[data-theme="light"] .step[data-status="upcoming"] { color: #526b75; }
+html[data-theme="light"] .choice > span { border-color: #cbdadd; background: #f7fafb; }
+html[data-theme="light"] .choice input:checked + span { border-color: #0a927f; background: #e2f4ef; }
+html[data-theme="light"] .conditions input:checked + span { background: var(--color-accent); color: #fff; }
+html[data-theme="light"] .choice-grid small,
+html[data-theme="light"] .counter output,
+html[data-theme="light"] .summary-list dt,
+html[data-theme="light"] .node-detail { color: #526b75; }
+html[data-theme="light"] .vehicle svg { color: #58747d; }
+html[data-theme="light"] .counter button,
+html[data-theme="light"] .map-zoom button { border-color: #c2d3d8; background: #fff; color: #294750; }
+html[data-theme="light"] .strategy > span::after { border-color: #91a9b0; }
+html[data-theme="light"] .map-shell { border-color: #cbdadd; background: #eaf1f2; }
+html[data-theme="light"] .actions .secondary { border-color: #a7cbc4; }
+html[data-theme="light"] .closure-help { color: #82520a; }
+html[data-theme="light"] .map-name,
+html[data-theme="light"] .map-credit { border: 1px solid #cbdadd; background: rgb(255 255 255 / 94%); color: #405962; }
