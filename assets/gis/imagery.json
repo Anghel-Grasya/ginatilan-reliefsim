@@ -1,0 +1,18 @@
+{
+  "file": "sentinel-2-2021.png",
+  "title": "ESA WorldCover 2021 Sentinel-2 RGBNIR annual median true-colour composite",
+  "crs": "EPSG:4326",
+  "bounds": {
+    "west": 123.30451031200009,
+    "south": 9.537777862000027,
+    "east": 123.3892736420001,
+    "north": 9.617333498000065
+  },
+  "width": 960,
+  "height": 912,
+  "source": "https://mapproxy.terrascope.be/mapproxy/service?service=WMS&version=1.1.1&request=GetMap&layers=esa-worldcover-s2rgbnir-10m-2021-v2_tcc&styles=&srs=EPSG:4326&bbox=123.30451031200009,9.537777862000027,123.3892736420001,9.617333498000065&width=960&height=912&format=image%2Fpng",
+  "access_date": "2026-12-09",
+  "sha256": "21006ac6e55d31168878b19385161ebeae08216e0ed7f6d39fde3eb700a33e29",
+  "license": "CC BY 4.0",
+  "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium"
+}

@@ -112,10 +112,10 @@ export function setupReference({scene, playback, onScenarioChange, message}) {
     }));
     scene.showSites([depot, ...receiving].map(site => ({
       node: site.node, point: site.point, depot: site === depot,
-      color: site === depot && site.node != null ? '#64f4bd' : site.reachable ? '#ffd278' : '#ff7d92',
+      color: site === depot && site.node != null ? '#8fbcff' : site.reachable ? '#ffd278' : '#ff7d92',
       name: site === depot ? `Provisional depot${site.node === null ? ' · unavailable' : ''}` :
         `${site.barangay}${site.reachable ? '' : ' · unreachable'}`,
-    })), true);
+    })));
     scene.showBlocks(blocked);
     $('blocks').textContent = blocked.length;
     $('referenceResults').hidden = false;
@@ -176,8 +176,8 @@ export function setupReference({scene, playback, onScenarioChange, message}) {
     $('referenceControls').hidden = example;
     document.querySelectorAll('[data-example]').forEach(element => { element.hidden = !example; });
     const query = example ? '' : `scenario=${scenario}`;
-    $('flatMapLink').href = query ? `/?${query}` : '/';
-    $('terrainMapLink').href = `/?view=terrain${query ? '&' + query : ''}`;
+    $('flatMapLink').href = `/?view=flat${query ? '&' + query : ''}`;
+    $('terrainMapLink').href = query ? `/?${query}` : '/';
     onScenarioChange(!example);
     refresh();
   }

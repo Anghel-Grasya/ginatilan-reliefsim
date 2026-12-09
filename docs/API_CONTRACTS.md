@@ -14,7 +14,7 @@ This describes the same-origin JSON API used by the dashboard and by fixed-scena
 | `demo` | `{ "start": 3215, "end": 2924 }` for this snapshot. Both nodes are illustrative sites. |
 | `metadata` | Counts `road_features`, `graph_vertices`, `graph_links`, source `road_classes`, `component_sizes`, `bounds` (`west`, `east`, `south`, `north`), `origin` (`[lon,lat]`), `coordinate_interpretation`, `elevation`, `provenance`, and original file `sha256` map. |
 
-IDs are scoped to the original graph snapshot and ordering. Per-user state stores `start`, `end`, `blocks`, and a local `revision` in the browser. The server holds a shared read-only graph and never persists closures or user selections. The terrain POC reads separate display assets from `assets/gis/`. It must preserve the coordinate arrays and their indexes. The current world `metadata.elevation` describes the graph/baseline and still reports flat fallback even when local terrain assets are displayed.
+IDs are scoped to the original graph snapshot and ordering. Per-user state stores `start`, `end`, `blocks`, and a local `revision` in the browser. The server holds a shared read-only graph and never persists closures or user selections. The browser reads display elevation from `assets/gis/` and retains a flat fallback. The world `metadata.elevation` describes this display capability. Graph nodes still contain just longitude and latitude in the original order.
 
 ## Routes and closures
 

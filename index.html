@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Ginatilan ReliefSim | 3D GIS demonstration</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:,">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
@@ -75,16 +76,22 @@
     </nav>
   </aside>
   <main>
-    <div class="mapheader"><div><div class="eyebrow">3D GEOGRAPHIC SCENE</div><h1>Ginatilan road network</h1><p>Drag to orbit · right-drag to pan · scroll or pinch to zoom</p></div></div>
-    <div class="maptools" aria-label="Camera controls">
-      <a id="flatMapLink" class="view-link" href="/">Flat map</a><a id="terrainMapLink" class="view-link" href="/?view=terrain">Terrain map</a>
-      <button id="viewBuildings" hidden>Inspect building cluster</button>
+    <div class="mapheader"><div><h1>Ginatilan relief simulation</h1><p>Drag to orbit · right-drag to pan · scroll to zoom</p></div></div>
+    <div class="maptools map-modes" role="group" aria-label="Map layers">
+      <button id="mapSimulation" data-map-style="simulation" aria-pressed="true" disabled>3D Simulation</button>
+      <button id="mapSatellite" data-map-style="satellite" aria-pressed="false" disabled>Satellite Terrain</button>
+      <button id="mapRoads" data-map-style="roads" aria-pressed="false" disabled>Road Network</button>
+      <a id="terrainMapLink" class="view-link" href="/" hidden>Restore terrain</a>
+    </div>
+    <div class="maptools" role="group" aria-label="Camera controls">
+      <button id="viewBuildings" hidden>Town centre</button>
       <button id="viewIso" data-scene-control disabled>Isometric 3D</button><button id="viewTop" data-scene-control disabled>Top-down</button>
       <button id="viewOrbit" data-scene-control disabled>Free orbit</button>
-      <button id="zoomIn" aria-label="Zoom in" data-scene-control disabled>+</button><button id="zoomOut" aria-label="Zoom out" data-scene-control disabled>−</button><button id="fit" data-scene-control disabled>Fit all</button>
+      <button id="zoomIn" aria-label="Zoom in" data-scene-control disabled>+</button><button id="zoomOut" aria-label="Zoom out" data-scene-control disabled>−</button><button id="fit" data-scene-control disabled>Reset view</button>
     </div>
     <section class="playback-bar" aria-label="Vehicle playback">
       <div class="playback-buttons">
+        <button id="runMapDemo" class="primary" data-scene-control data-example disabled>Run connected demo</button>
         <button id="playStart" class="primary" disabled>Start</button>
         <button id="playPause" disabled>Pause</button>
         <button id="playReset" disabled>Reset playback</button>
@@ -93,18 +100,31 @@
         <button id="viewFollow" disabled>Follow vehicle</button>
       </div>
       <div class="playback-readout"><output id="simClock" aria-label="Simulation time">—</output><span id="playbackStatus" role="status">Run a simulation to load a timeline.</span></div>
-      <p class="playback-rate">At 1×, one real second plays one simulated minute. Vehicle models are enlarged for visibility.</p>
+      <p class="playback-rate">At 1×, one second plays one simulated minute. Models are enlarged for visibility.</p>
+      <p id="mapEvent" class="map-event"></p>
     </section>
     <p id="sceneStatus" class="scene-status" role="status">Loading 3D GIS… If this stays visible, run python server.py and open http://127.0.0.1:8000.</p>
     <div class="mapwrap">
       <canvas id="map" aria-label="Interactive Three.js 3D GIS scene of Ginatilan roads"></canvas>
       <div id="sceneLabels" aria-hidden="true"></div>
-      <div class="mapnote" id="mapNote">FLAT GROUND · Terrain is inactive or unavailable<br>Grid: 1 km · Road widths and facility symbols exaggerated for visibility</div>
-      <div class="legend"><div id="roadLegend"></div><div class="overlay-legend"><span><i style="background:#15f1ad"></i>Python route</span><span><i style="background:#ff536e"></i>Illustrative closure</span><span><i style="background:#70a49c"></i>Municipal boundary</span></div></div>
+      <div class="mapnote"><div id="mapNote">Flat ground · 1 km grid · Road widths and facility symbols are stylized</div>
+        <div id="mapImageryCredit" hidden>© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium</div>
+      </div>
+      <div class="legend" id="mapLegend">
+        <div id="roadLegend" hidden></div>
+        <div class="overlay-legend">
+          <span><i style="background:#35dc9c"></i>Python route</span>
+          <span><i style="background:#ff536e"></i>Hypothetical closure</span>
+          <span><i style="background:#8fbcff"></i>Warehouse</span>
+          <span><i style="background:#ffd278"></i>Receiver</span>
+          <span><i style="background:#83ccc3"></i>Municipal boundary</span>
+        </div>
+      </div>
     </div>
+    <a id="flatMapLink" href="/?view=flat" class="view-link flat-fallback">Flat fallback (1 km grid)</a>
     <p id="mapMethod" class="muted">Geographic proportions use local metre coordinates (east / north). Display heights are symbolic. A connected route does not establish physical road safety or passability.</p>
     <p class="gis-attribution">Roads and buildings © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Boundary: geoBoundaries, per supplied documentation. Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen terrain</a>; SRTM / GMTED2010 courtesy USGS, ETOPO1 NOAA. <a href="assets/gis/ATTRIBUTION.md">Sources and limitations</a>.</p>
-    <p id="terrainEvidence" class="muted">Compare the flat map with the terrain proof of concept using the links above. Both use identical Python graph IDs.</p>
+    <p id="imageryAttribution" class="gis-attribution" hidden>© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. <a href="https://esa-worldcover.org/en/data-access">Source</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
     <section id="referenceResults" class="run-comparison" hidden>
       <h2>Data Provenance</h2>
       <p id="historicalTotals"></p>

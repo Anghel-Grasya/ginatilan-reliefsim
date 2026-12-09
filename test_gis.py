@@ -29,12 +29,13 @@ class GISTests(unittest.TestCase):
         self.assertEqual(len(self.world['nodes']), 5602)
         self.assertEqual(len(self.world['edges']), 5636)
 
-    def test_geographic_extent_and_no_elevation(self):
+    def test_geographic_extent_and_2d_road_coordinates(self):
         bounds = self.world['metadata']['bounds']
         self.assertTrue(123.30 < bounds['west'] < bounds['east'] < 123.39)
         self.assertTrue(9.54 < bounds['south'] < bounds['north'] < 9.62)
         self.assertTrue(all(len(p) == 2 for p in self.graph.nodes))
-        self.assertIn('flat ground', self.world['metadata']['elevation'])
+        self.assertIn('Mapzen elevation', self.world['metadata']['elevation'])
+        self.assertIn('flat ground fallback', self.world['metadata']['elevation'])
         self.assertEqual(sum(self.world['metadata']['road_classes'].values()), 161)
         self.assertEqual(set(self.world['metadata']['road_classes']),
                          {'trunk', 'secondary', 'tertiary', 'residential', 'service', 'unclassified', 'track'})

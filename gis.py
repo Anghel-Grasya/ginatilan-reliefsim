@@ -68,13 +68,13 @@ def world_data(graph):
             'origin': [(bounds['west'] + bounds['east']) / 2,
                        (bounds['south'] + bounds['north']) / 2],
             'coordinate_interpretation': 'GeoJSON WGS84 longitude/latitude; no explicit CRS member supplied',
-            'elevation': 'Missing data awaiting validation: flat ground fallback, no DEM supplied',
+            'elevation': 'Display uses the bundled public Mapzen elevation grid with a flat ground fallback',
             'provenance': {
                 'verified_gis_data': 'Bundled feature counts, coordinate ranges, graph IDs and checksums inspected; not field-validated',
                 'public_secondary_source_data': 'OpenStreetMap contributors / geoBoundaries, per supplied project documentation',
                 'lgu_confirmed_data': 'None supplied',
                 'illustrative_assumptions': 'Facility locations, closures, speeds, supplies, fleet and demand',
-                'missing_data_awaiting_validation': 'Elevation, official facilities, local restrictions, historical demand and fleet records',
+                'missing_data_awaiting_validation': 'Local elevation accuracy, official facilities, local restrictions, historical demand and fleet records',
             },
             'sha256': {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
                        for path in (roads_path, boundary_path)},

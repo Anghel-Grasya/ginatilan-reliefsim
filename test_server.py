@@ -164,9 +164,17 @@ class APITests(unittest.TestCase):
         status, _, _ = self.request('/api/simulate', {'start': payload['start'], 'scenario_id': 'no-destinations'})
         self.assertEqual(status, 400)
 
+    def test_satellite_imagery_is_served_locally(self):
+        status, _, manifest = self.request('/assets/gis/imagery.json')
+        self.assertEqual(status, 200)
+        filename = json.loads(manifest)['file']
+        status, content_type, image = self.request('/assets/gis/' + filename)
+        self.assertEqual((status, content_type), (200, 'image/png'))
+        self.assertEqual(image[:8], b'\x89PNG\r\n\x1a\n')
+
     def test_local_scene_modules_are_served(self):
         for path in ('/app.js', '/web/scene.js', '/web/geo.mjs', '/web/api.js',
-                     '/web/playback.mjs', '/vendor/three.module.js', '/vendor/OrbitControls.js'):
+                     '/web/playback.mjs', '/web/landscape.js', '/vendor/three.module.js', '/vendor/OrbitControls.js'):
             with self.subTest(path=path):
                 status, content_type, data = self.request(path)
                 self.assertEqual(status, 200)

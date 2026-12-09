@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live 3D Simulation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../shared.css">
+    <link rel="stylesheet" href="live-simulation.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body>
+
+<div class="app">
+
+    <aside class="sidebar" id="sidebar">
+
+        <div class="logo">
+            <i data-lucide="map"></i>
+            <div>
+                <h2>Ginatilan</h2>
+                <span>ReliefSim 3D</span>
+            </div>
+        </div>
+
+        <p class="menu-title">MAIN</p>
+        <nav>
+            <a href="../Dashboard/dashboard.html">
+                <i data-lucide="home"></i>
+                Dashboard
+            </a>
+            <a href="../simulationSetup/simulation.html">
+                <i data-lucide="sliders-horizontal"></i>
+                Simulation Setup
+            </a>
+            <a href="../GIS/gis.html">
+                <i data-lucide="map"></i>
+                GIS Road Network
+            </a>
+            <a href="live-simulation.html" class="active" aria-current="page">
+                <i data-lucide="play-circle"></i>
+                Live 3D Simulation
+            </a>
+            <a>
+                <i data-lucide="bar-chart"></i>
+                Results
+            </a>
+            <a>
+                <i data-lucide="layers"></i>
+                Scenario Comparison
+            </a>
+        </nav>
+        <p class="menu-title system">SYSTEM</p>
+        <nav>
+            <a>
+                <i data-lucide="info"></i>
+                About the Project
+            </a>
+            <a>
+                <i data-lucide="settings"></i>
+                Settings
+            </a>
+        </nav>
+
+    </aside>
+
+    <main class="content">
+        <header>
+            <button class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+                <i data-lucide="menu"></i>
+            </button>
+            <div class="page-name">Live 3D Simulation</div>
+            <div class="profile">
+                <i data-lucide="bell"></i>
+                <div class="avatar"></div>
+                <span>Project Team</span>
+                <i data-lucide="chevron-down"></i>
+            </div>
+        </header>
+
+        <section class="title page-title">
+            <div class="page-title-copy">
+                <h1>Live 3D Simulation</h1>
+                <p>Observe the illustrative relief run. Simulated views and routes are not verified GIS or disaster records.</p>
+            </div>
+            <div class="location">
+                <i data-lucide="map-pin" aria-hidden="true"></i>
+                Ginatilan, Cebu
+            </div>
+        </section>
+
+        <section class="simulation-section">
+            <div class="simulation-container">
+                <div class="simulation-overlay">
+                    <div>Scenario: <span data-simulation-field="scenarioName">Hypothetical Interruption</span></div>
+                    <div>
+                        Strategy: <span data-simulation-field="strategy">Closest-first</span>
+                        · <span data-simulation-field="vehicleSummary">2 Trucks</span>
+                    </div>
+                </div>
+
+                <div class="simulation-area">
+                    <div class="speed-indicator">
+                        <strong>36</strong>
+                        <span>km/h</span>
+                    </div>
+                </div>
+
+                <div class="simulation-controls">
+                    <button type="button" aria-label="Pause simulation">
+                        <i data-lucide="pause" aria-hidden="true"></i>
+                        Pause
+                    </button>
+                    <button type="button" aria-label="Stop simulation">
+                        <i data-lucide="square" aria-hidden="true"></i>
+                        Stop
+                    </button>
+                    <button type="button" aria-label="Reset simulation">
+                        <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+                        Reset
+                    </button>
+                    <button type="button" aria-label="Simulation speed">
+                        <i data-lucide="gauge" aria-hidden="true"></i>
+                        1.0x
+                    </button>
+                    <div class="simulation-time">
+                        Simulation Time <b>00:12:30</b> / 01:00:00
+                    </div>
+                </div>
+            </div>
+
+            <aside class="right-column">
+                <div class="card">
+                    <h3>Vehicle Status</h3>
+                    <div class="vehicle-box">
+                        <div class="vehicle-placeholder"><i data-lucide="truck" aria-hidden="true"></i></div>
+                        <div>
+                            <b>Relief Truck 01</b>
+                            <span>In Transit</span>
+                        </div>
+                    </div>
+                    <div class="detail">
+                        Load <b>80% <span class="load-indicator" aria-hidden="true"></span></b>
+                    </div>
+                    <div class="detail">
+                        Destination <b>Receiving Center B</b>
+                    </div>
+                    <div class="detail">
+                        Distance <b>4.2 km</b>
+                    </div>
+                    <div class="detail">
+                        ETA <b>00:07:18</b>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Route Overview (GIS)</h3>
+                    <div class="map-area">
+                        <i data-lucide="map" aria-hidden="true"></i>
+                        <span id="routeSummary" role="status">No GIS route selected yet. Open GIS Road Network to choose a route.</span>
+                    </div>
+                    <a class="route-link" href="../GIS/gis.html">Open GIS Road Network <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+                </div>
+            </aside>
+        </section>
+
+        <section class="bottom-section">
+            <div class="card">
+                <h3>Simulation Progress</h3>
+                <div class="progress-circle" role="img" aria-label="Simulation progress: 20%">20%</div>
+            </div>
+
+            <div class="card">
+                <h3>Event Log</h3>
+                <p>Simulation started.</p>
+                <p>Departed from Warehouse.</p>
+                <p>Test interruption detected.</p>
+            </div>
+
+            <div class="card">
+                <h3>Controls &amp; Options</h3>
+                <label class="option-toggle">Show Route <input type="checkbox"></label>
+                <label class="option-toggle">Show Buildings <input type="checkbox"></label>
+                <label class="option-toggle">Show Traffic <input type="checkbox"></label>
+            </div>
+        </section>
+
+        <a class="results-button" href="../GIS/gis.html">
+            <i data-lucide="arrow-left" aria-hidden="true"></i>
+            Back to GIS Road Network
+        </a>
+    </main>
+</div>
+
+<script src="../simulation-state.js"></script>
+<script src="../shared.js"></script>
+<script src="live-simulation.js"></script>
+
+</body>
+</html>

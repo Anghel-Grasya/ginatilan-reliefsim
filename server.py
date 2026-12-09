@@ -15,11 +15,12 @@ WORLD=world_data(GRAPH)
 PUBLIC_FILES = {
     '/', '/index.html', '/style.css', '/app.js', '/python-ui.js', '/lgu-ui.js',
     '/ginatilan_boundary.geojson', '/ginatilan_roads_clipped.geojson',
-    '/web/api.js', '/web/scene.js', '/web/geo.mjs', '/web/playback.mjs', '/web/terrain.mjs',
+    '/web/api.js', '/web/scene.js', '/web/geo.mjs', '/web/playback.mjs', '/web/terrain.mjs', '/web/landscape.js',
     '/vendor/three.module.js', '/vendor/OrbitControls.js', '/vendor/THREE-LICENSE.txt',
     '/assets/gis/terrain.json', '/assets/gis/buildings.geojson', '/assets/gis/ATTRIBUTION.md',
     '/Frontend/results.html', '/Frontend/comparison.html',
     '/Frontend/mock-data.js', '/Frontend/reliefsim-pages.css',
+    '/assets/gis/imagery.json', '/assets/gis/sentinel-2-2021.png',
 }
 
 
