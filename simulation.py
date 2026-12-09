@@ -2,8 +2,11 @@
 Real road geometry; illustrative demand, vehicles, sites and travel speeds.
 Requires Python standard library only.
 """
+import hashlib
 import json, math, heapq, pathlib
 from collections import defaultdict
+
+from gis import validate_selection
 
 ROOT=pathlib.Path(__file__).resolve().parent
 SPEED={"truck":25.0,"car":35.0,"motorcycle":30.0}
@@ -22,7 +25,9 @@ def lines(g):
 
 class RoadGraph:
     def __init__(self,path=None):
-        geo=json.loads((pathlib.Path(path) if path else ROOT/'ginatilan_roads_clipped.geojson').read_text(encoding='utf-8'))
+        source = (pathlib.Path(path) if path else ROOT / 'ginatilan_roads_clipped.geojson').read_bytes()
+        geo = json.loads(source.decode('utf-8'))
+        self.source_sha256 = hashlib.sha256(source).hexdigest()
         self.features=len(geo['features']);self.nodes=[];self.edges=[];self.adj=defaultdict(list)
         lookup={}
         def node(c):
@@ -72,49 +77,236 @@ class RoadGraph:
             if n not in chosen:chosen.append(n)
         return chosen[:count]
 
-def simulate(graph,req):
-    start=int(req['start']);end=req.get('end');end=int(end) if end is not None else None
-    blocked={int(x) for x in req.get('blocked',[])}
-    if any(x<0 or x>=len(graph.edges) for x in blocked):raise ValueError('Unknown blocked edge')
-    stock=int(req.get('stock',500));demand=int(req.get('demand',800))
-    fleet_count=int(req.get('fleet',2));vehicle=req.get('vehicle','truck');strategy=req.get('strategy','nearest')
-    if not(0<=stock<=100000 and 0<=demand<=100000 and 1<=fleet_count<=10):raise ValueError('Stock, demand or fleet size out of range')
-    if vehicle not in SPEED or strategy not in ('nearest','priority'):raise ValueError('Unknown vehicle/strategy')
-    sites=graph.synthetic_sites(start,end,blocked)
-    if not sites:raise ValueError('No reachable example destinations. Choose a connected origin.')
-    # Deterministic illustrative demand distribution: not observed affected households.
-    weights=[2,5,3,4][:len(sites)];total=sum(weights)
-    needs=[demand*w//total for w in weights]
-    needs[-1]+=demand-sum(needs)
-    paths=[graph.shortest(start,n,blocked) for n in sites]
-    destinations=[{'name':f'Example receiving point {i+1} (synthetic)','node':n,'demand':needs[i],'delivered':0,'distance_m':paths[i]['distance_m']} for i,n in enumerate(sites)]
-    capacity=CAPACITY[vehicle];speed=SPEED[vehicle]
+def _integer(value, field, minimum, maximum):
+    if type(value) is not int or not minimum <= value <= maximum:
+        raise ValueError(f'{field} must be an integer from {minimum} to {maximum}')
+    return value
+
+
+def _label(value, field):
+    if not isinstance(value, str) or not 1 <= len(value) <= 100 or value.strip() != value:
+        raise ValueError(f'{field} must be a nonempty string up to 100 characters without surrounding whitespace')
+    return value
+
+
+def _fixed_destinations(graph, request):
+    if request.get('end') is not None:
+        raise ValueError('Use destinations or end, not both')
+    if request.get('facility_source', 'synthetic') != 'synthetic':
+        raise ValueError('Only synthetic facilities are supported without an LGU-verified dataset')
+    if request.get('graph_sha256', graph.source_sha256) != graph.source_sha256:
+        raise ValueError('graph_sha256 does not match the road graph snapshot')
+    receivers = request.get('destinations')
+    if not isinstance(receivers, list) or not receivers:
+        raise ValueError('destinations must be a nonempty array')
+    destinations = []
+    seen = set()
+    for i, receiver in enumerate(receivers):
+        if not isinstance(receiver, dict):
+            raise ValueError(f'destinations[{i}] must be an object')
+        field = f'destinations[{i}]'
+        node = _integer(receiver.get('node'), f'{field}.node', 0, len(graph.nodes) - 1)
+        demand = _integer(receiver.get('demand'), f'{field}.demand', 0, 100000)
+        # The bundled examples carry no verified facility records.
+        if receiver.get('facility_source', 'synthetic') != 'synthetic':
+            raise ValueError(f'{field}.facility_source must be synthetic')
+        identity = _label(receiver.get('id', f'synthetic-node-{node}'), f'{field}.id')
+        name = _label(receiver.get('name', f'Synthetic receiving point at node {node}'), f'{field}.name')
+        if identity in seen:
+            raise ValueError(f'Duplicate destination ID: {identity}')
+        seen.add(identity)
+        destinations.append({'id': identity, 'name': name, 'node': node, 'demand': demand})
+    demand = _integer(sum(site['demand'] for site in destinations), 'total destination demand', 0, 100000)
+    if 'demand' in request and _integer(request['demand'], 'demand', 0, 100000) != demand:
+        raise ValueError('demand must equal the sum of destination demand')
+    return destinations, demand
+
+
+def _example_destinations(graph, start, end, demand):
+    # Select baseline sites once on the open graph. Closures only change routes.
+    sites = graph.synthetic_sites(start, end, frozenset())
+    if end is not None and end != start and end not in sites:
+        sites = [end, *sites[:3]]
+    if not sites:
+        raise ValueError('No example destinations. Choose a connected origin or pass fixed destinations.')
+    weights = [2, 5, 3, 4][:len(sites)]
+    total_weight = sum(weights)
+    needs = [demand * weight // total_weight for weight in weights]
+    needs[-1] += demand - sum(needs)
+    return [
+        {'id': f'synthetic-node-{node}', 'name': f'Example receiving point {i + 1} (synthetic)',
+         'node': node, 'demand': need}
+        for i, (node, need) in enumerate(zip(sites, needs))
+    ]
+
+
+def simulate(graph, req):
+    """Run the same dispatch engine with explicit or open-network example demand."""
+    include_playback = req.get('include_playback', False)
+    if type(include_playback) is not bool:
+        raise ValueError('include_playback must be a boolean')
+    fixed = 'destinations' in req or 'scenario_id' in req
+    scenario = {}
+    if fixed:
+        validate_selection(graph, req)
+        start = req['start']
+        blocked = set(req.get('blocked', []))
+        stock = _integer(req.get('stock', 500), 'stock', 0, 100000)
+        fleet_count = _integer(req.get('fleet', 2), 'fleet', 1, 10)
+        scenario = {
+            'scenario_id': _label(req.get('scenario_id'), 'scenario_id'),
+            'seed': _integer(req.get('seed', 0), 'seed', 0, 2**32 - 1),
+        }
+        destinations, demand = _fixed_destinations(graph, req)
+    else:
+        start = int(req['start'])
+        end = int(req['end']) if req.get('end') is not None else None
+        blocked = {int(edge) for edge in req.get('blocked', [])}
+        if any(edge < 0 or edge >= len(graph.edges) for edge in blocked):
+            raise ValueError('Unknown blocked edge')
+        stock = _integer(int(req.get('stock', 500)), 'stock', 0, 100000)
+        demand = _integer(int(req.get('demand', 800)), 'demand', 0, 100000)
+        fleet_count = _integer(int(req.get('fleet', 2)), 'fleet', 1, 10)
+        destinations = _example_destinations(graph, start, end, demand)
+
+    vehicle = req.get('vehicle', 'truck')
+    strategy = req.get('strategy', 'nearest')
+    if not isinstance(vehicle, str) or vehicle not in SPEED or strategy not in ('nearest', 'priority'):
+        raise ValueError('Unknown vehicle/strategy')
+
+    return run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand,
+                        vehicle, strategy, include_playback, scenario,
+                        capacity=CAPACITY[vehicle], speed=SPEED[vehicle])
+
+
+def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand,
+                 vehicle, strategy, include_playback, scenario, *, capacity, speed,
+                 pack_service=None, facility_source='synthetic'):
+    """Dispatch validated inputs. A site without a graph node remains unmet."""
+    destinations = [site.copy() for site in destinations]
+    routes = {}
+    for destination in destinations:
+        node = destination['node']
+        route = graph.shortest(start, node, blocked) if start is not None and node is not None else None
+        destination.update(delivered=0, reachable=route is not None,
+                           distance_m=route['distance_m'] if route is not None else None)
+        if include_playback and route is not None:
+            # Closures are static and the graph is undirected. The outbound
+            # path is also the modeled return path, in reverse traversal order.
+            routes[destination['id']] = {**route, 'return_nodes': route['nodes'][::-1]}
+
     # Events are ordered by simulation time; a vehicle can be dispatched again after returning.
-    eventq=[];events=[];remaining_stock=stock
-    for i in range(fleet_count):heapq.heappush(eventq,(0.0,i,'ready',-1,0))
-    deliveries=0;latest=0.0;trip_count=0
+    eventq = []
+    events = []
+    reserved = [0] * len(destinations)
+    remaining_stock = stock
+    for vehicle_id in range(fleet_count):
+        heapq.heappush(eventq, (0.0, vehicle_id, 'ready', -1, 0, 0))
+    deliveries = 0
+    trip_count = 0
+    last_arrival = 0.0
+    last_delivery = 0.0
+
+    def record(minute, vehicle_id, phase, destination, quantity, trip_id):
+        events.append({
+            'minute': minute, 'vehicle': vehicle_id + 1, 'type': phase, 'trip_id': trip_id,
+            'destination': destination['name'], 'destination_id': destination['id'], 'quantity': quantity,
+        })
+
+    def outstanding(index):
+        site = destinations[index]
+        return site['demand'] - site['delivered'] - reserved[index]
+
+    if pack_service is not None:
+        for site in destinations:
+            if site['demand']:
+                events.append({'minute': 0.0, 'vehicle': None, 'type': 'REQUEST', 'trip_id': None,
+                               'destination': site['name'], 'destination_id': site['id'],
+                               'quantity': site['demand']})
+
+    distance_driven = 0.0
     while eventq:
-        tm,vehicle_id,kind,di,load=heapq.heappop(eventq)
-        latest=max(latest,tm)
-        if kind=='ready':
-            possible=[i for i,s in enumerate(destinations) if s['delivered']<s['demand']]
-            if not possible or remaining_stock<=0:continue
-            if strategy=='nearest':choice=min(possible,key=lambda i:(destinations[i]['distance_m'],i))
-            else:choice=max(possible,key=lambda i:(destinations[i]['demand']-destinations[i]['delivered'],-i))
-            dest=destinations[choice];load=min(capacity,remaining_stock,dest['demand']-dest['delivered'])
-            # Reserve demand on dispatch to avoid two trucks fulfilling the same request.
-            dest['delivered']+=load;remaining_stock-=load;trip_count+=1
-            travel=dest['distance_m']/1000/speed*60
-            loading=4.0;unloading=3.0
-            departure=tm+loading
-            events.append({'minute':round(tm,2),'vehicle':vehicle_id+1,'type':'LOAD','destination':dest['name'],'quantity':load})
-            events.append({'minute':round(departure,2),'vehicle':vehicle_id+1,'type':'DEPART','destination':dest['name'],'quantity':load})
-            heapq.heappush(eventq,(departure+travel,vehicle_id,'arrival',choice,load))
-        elif kind=='arrival':
-            dest=destinations[di];travel=dest['distance_m']/1000/speed*60
-            deliveries+=load
-            events.append({'minute':round(tm,2),'vehicle':vehicle_id+1,'type':'ARRIVE_AND_DELIVER','destination':dest['name'],'quantity':load})
-            heapq.heappush(eventq,(tm+3.0+travel,vehicle_id,'ready',-1,0))
-        if trip_count>2000:raise ValueError('Scenario too large; reduce demand')
-    events.sort(key=lambda e:(e['minute'],e['vehicle'],e['type']))
-    return {'road_features':graph.features,'graph_vertices':len(graph.nodes),'graph_links':len(graph.edges),'blocked_links':len(blocked),'strategy':strategy,'vehicle':vehicle,'fleet':fleet_count,'stock':stock,'demand':demand,'delivered':deliveries,'unmet':demand-deliveries,'unused_stock':remaining_stock,'trips':trip_count,'makespan_min':round(max([e['minute'] for e in events if e['type']=='ARRIVE_AND_DELIVER'],default=0.0),2),'destinations':destinations,'events':events[:500],'assumptions':'All receiving points, their demand shares, loading/unloading times, fleet size, travel speeds and supplies are illustrative; not verified LGU records.'}
+        tm, vehicle_id, kind, destination_index, load, trip_id = heapq.heappop(eventq)
+        if kind == 'ready':
+            if trip_id:
+                dest = destinations[destination_index]
+                record(tm, vehicle_id, 'RETURN_ARRIVE', dest, load, trip_id)
+                record(tm, vehicle_id, 'AVAILABLE', dest, load, trip_id)
+            possible = [i for i, site in enumerate(destinations)
+                        if site['reachable'] and outstanding(i) > 0]
+            if not possible or remaining_stock <= 0:
+                continue
+            if strategy == 'nearest':
+                choice = min(possible, key=lambda i: (destinations[i]['distance_m'], i))
+            else:
+                choice = max(possible, key=lambda i: (outstanding(i), -i))
+            dest = destinations[choice]
+            load = min(capacity, remaining_stock, outstanding(choice))
+            reserved[choice] += load
+            remaining_stock -= load
+            trip_count += 1
+            travel = dest['distance_m'] / 1000 / speed * 60
+            distance_driven += 2 * dest['distance_m']
+            departure = tm + (load * pack_service[0] if pack_service is not None else 4.0)
+            record(tm, vehicle_id, 'LOAD', dest, load, trip_count)
+            record(departure, vehicle_id, 'LOAD_COMPLETE', dest, load, trip_count)
+            record(departure, vehicle_id, 'DEPART', dest, load, trip_count)
+            heapq.heappush(eventq, (departure + travel, vehicle_id, 'arrival', choice, load, trip_count))
+        elif kind == 'arrival':
+            dest = destinations[destination_index]
+            last_arrival = tm
+            record(tm, vehicle_id, 'ARRIVE', dest, load, trip_id)
+            unload_minutes = load * pack_service[1] if pack_service is not None else 3.0
+            heapq.heappush(eventq, (tm + unload_minutes, vehicle_id, 'unloaded', destination_index, load, trip_id))
+        elif kind == 'unloaded':
+            dest = destinations[destination_index]
+            travel = dest['distance_m'] / 1000 / speed * 60
+            reserved[destination_index] -= load
+            dest['delivered'] += load
+            deliveries += load
+            last_delivery = tm
+            record(tm, vehicle_id, 'DELIVER', dest, load, trip_id)
+            record(tm, vehicle_id, 'RETURN_DEPART', dest, load, trip_id)
+            heapq.heappush(eventq, (tm + travel, vehicle_id, 'ready', destination_index, load, trip_id))
+        if trip_count > 2000:
+            raise ValueError('Scenario too large; reduce demand')
+    # Stable sort preserves phase order for exact ties on the same vehicle.
+    events.sort(key=lambda event: (event['minute'], event['vehicle'] or 0))
+    legacy_types = {'LOAD': 'LOAD', 'DEPART': 'DEPART', 'ARRIVE': 'ARRIVE_AND_DELIVER'}
+    legacy_events = []
+    for event in events:
+        if event['type'] in legacy_types:
+            legacy = {key: value for key, value in event.items() if key != 'trip_id'}
+            legacy.update(minute=round(event['minute'], 2), type=legacy_types[event['type']])
+            legacy_events.append(legacy)
+    for destination in destinations:
+        destination['unmet'] = destination['demand'] - destination['delivered']
+
+    result = {
+        **scenario,
+        'scenario_mode': 'fixed' if scenario else 'example',
+        'facility_source': facility_source, 'graph_sha256': graph.source_sha256,
+        'start': start, 'blocked': sorted(blocked),
+        'road_features': graph.features, 'graph_vertices': len(graph.nodes), 'graph_links': len(graph.edges),
+        'blocked_links': len(blocked), 'strategy': strategy, 'vehicle': vehicle, 'fleet': fleet_count,
+        'stock': stock, 'demand': demand, 'delivered': deliveries, 'unmet': demand - deliveries,
+        'unreachable_demand': sum(site['demand'] for site in destinations if not site['reachable']),
+        'unused_stock': remaining_stock, 'trips': trip_count, 'makespan_min': round(last_arrival, 2),
+        'delivery_completed_min': round(last_delivery, 2),
+        'destinations': destinations, 'events': legacy_events[:500], 'event_count': len(legacy_events),
+        'assumptions': ('Warehouse, receiving points, demand, loading/unloading times, fleet size, '
+                        'travel speeds and supplies are illustrative. No LGU records were used.'),
+    }
+    if pack_service is not None:
+        result.update(distance_driven_m=round(distance_driven, 2),
+                      assumptions='2022 candidate locations, 2021 affected-family counts and illustrative logistics.')
+    if include_playback:
+        result['playback'] = {
+            'version': 1,
+            'duration_min': events[-1]['minute'] if events else 0.0,
+            'vehicles': [{'id': i + 1, 'type': vehicle, 'start_node': start}
+                         for i in range(fleet_count) if start is not None],
+            'routes': routes,
+            'events': events,
+        }
+    return result

@@ -1,0 +1,18 @@
+{
+  "scenario_id": "ginatilan-synthetic-v1",
+  "seed": 0,
+  "facility_source": "synthetic",
+  "graph_sha256": "ae71f5748117259b82831e4b79474d4f2fb61ce25682623da0b870653df51ac8",
+  "start": 3215,
+  "destinations": [
+    {"id": "synthetic-receiver-2924", "node": 2924, "demand": 114},
+    {"id": "synthetic-receiver-199", "node": 199, "demand": 285},
+    {"id": "synthetic-receiver-4033", "node": 4033, "demand": 171},
+    {"id": "synthetic-receiver-2015", "node": 2015, "demand": 230}
+  ],
+  "vehicle": "truck",
+  "fleet": 2,
+  "stock": 500,
+  "strategy": "nearest",
+  "blocked": []
+}

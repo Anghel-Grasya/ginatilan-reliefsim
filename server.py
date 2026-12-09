@@ -1,28 +1,67 @@
 """Start with: python server.py — then open http://127.0.0.1:8000"""
+import csv
 import json
+import os
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
+from urllib.parse import urlsplit
 from simulation import RoadGraph,simulate
 from gis import world_data, validate_selection
+from lgu_scenario import reference_scenario
 
 ROOT=Path(__file__).resolve().parent
 GRAPH=RoadGraph()
 WORLD=world_data(GRAPH)
+PUBLIC_FILES = {
+    '/', '/index.html', '/style.css', '/app.js', '/python-ui.js', '/lgu-ui.js',
+    '/ginatilan_boundary.geojson', '/ginatilan_roads_clipped.geojson',
+    '/web/api.js', '/web/scene.js', '/web/geo.mjs', '/web/playback.mjs', '/web/terrain.mjs',
+    '/vendor/three.module.js', '/vendor/OrbitControls.js', '/vendor/THREE-LICENSE.txt',
+    '/assets/gis/terrain.json', '/assets/gis/buildings.geojson', '/assets/gis/ATTRIBUTION.md',
+}
+
+
+def lgu_folder():
+    configured = os.environ.get('RELIEFSIM_LGU_DIR')
+    if configured:
+        return Path(configured).expanduser()
+    private = ROOT / 'data' / 'lgu_private'
+    return private if private.is_dir() else ROOT / 'Ginatilan_LGU_Integration_Kit'
+
+
 class Handler(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       '.js': 'text/javascript', '.mjs': 'text/javascript',
                       '.geojson': 'application/geo+json'}
     def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(ROOT),**kwargs)
+
+    def send_head(self):
+        # SimpleHTTPRequestHandler also handles HEAD here. Keep local source files
+        # and directory listings outside the static web surface.
+        if urlsplit(self.path).path not in PUBLIC_FILES:
+            self.send_error(404)
+            return None
+        return super().send_head()
+
     def do_GET(self):
         if self.path == '/api/world':
             return self.respond(200, WORLD)
         super().do_GET()
     def do_POST(self):
-        if self.path not in ('/api/simulate', '/api/route'):return self.respond(404,{'error':'Not found'})
+        if self.path not in ('/api/simulate', '/api/route', '/api/lgu'):return self.respond(404,{'error':'Not found'})
+        local_lgu = self.path == '/api/lgu'
+        if local_lgu:
+            port = self.server.server_address[1]
+            hosts = {f'127.0.0.1:{port}', f'localhost:{port}'}
+            origin = self.headers.get('Origin')
+            if self.headers.get('Host') not in hosts or (origin and origin not in {f'http://{host}' for host in hosts}):
+                return self.respond(403, {'error': 'Use the localhost dashboard for LGU data'})
         try:
             length=int(self.headers.get('Content-Length','0'))
             if not 0<length<100000:return self.respond(400,{'error':'Request too large or empty'})
             request=json.loads(self.rfile.read(length))
+            if local_lgu:
+                return self.respond(200, reference_scenario(GRAPH, WORLD['boundary'], lgu_folder(), request))
             validate_selection(GRAPH, request, require_end=self.path == '/api/route')
             if self.path == '/api/route':
                 route = GRAPH.shortest(request['start'], request['end'], set(request.get('blocked', [])))
@@ -31,10 +70,20 @@ class Handler(SimpleHTTPRequestHandler):
             else:
                 response=simulate(GRAPH,request)
             self.respond(200,response)
-        except (ValueError,KeyError,TypeError,json.JSONDecodeError) as e:self.respond(400,{'error':str(e)})
+        except OSError as error:
+            if not local_lgu:
+                raise
+            name = Path(error.filename).name if error.filename else 'source files'
+            return self.respond(503, {
+                'error': f'Local LGU kit unavailable ({name}). Put the kit in data/lgu_private/ '
+                         'or set RELIEFSIM_LGU_DIR. See DEMO_DEC9.md for the required files.',
+            })
+        except (ValueError,KeyError,TypeError,AttributeError,csv.Error) as error:
+            self.respond(400, {'error': str(error)})
+
     def respond(self,status,data):
         body=json.dumps(data).encode('utf-8')
-        self.send_response(status);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
+        self.send_response(status);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(body)
 
 if __name__=='__main__':
     print(f'Loaded {GRAPH.features} road features, {len(GRAPH.nodes)} nodes, {len(GRAPH.edges)} edges')
