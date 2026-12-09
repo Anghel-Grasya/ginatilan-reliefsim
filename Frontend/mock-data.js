@@ -36,11 +36,11 @@ function stepChart(series, maxX, maxY){
   const y = v => H-B - (v/maxY)*(H-B-T);
   let out = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
   for(let g=0; g<=maxY; g+=100){
-    out += `<line x1="${L}" x2="${W-R}" y1="${y(g)}" y2="${y(g)}" stroke="#173246"/>`;
-    out += `<text x="${L-6}" y="${y(g)+3}" fill="#8aa4b3" font-size="9" text-anchor="end">${g}</text>`;
+    out += `<line x1="${L}" x2="${W-R}" y1="${y(g)}" y2="${y(g)}" stroke="var(--chart-grid)"/>`;
+    out += `<text x="${L-6}" y="${y(g)+3}" fill="var(--chart-label)" font-size="9" text-anchor="end">${g}</text>`;
   }
   for(let t=0; t<=maxX; t+=10){
-    out += `<text x="${x(t)}" y="${H-8}" fill="#8aa4b3" font-size="9" text-anchor="middle">${t}</text>`;
+    out += `<text x="${x(t)}" y="${H-8}" fill="var(--chart-label)" font-size="9" text-anchor="middle">${t}</text>`;
   }
   series.forEach(s=>{
     let d = `M ${x(s.points[0][0])} ${y(s.points[0][1])}`;
@@ -65,5 +65,5 @@ function renderSidebar(active){
      <div class="nav">` + items.map(([n,h]) =>
        `<a href="${h}" class="${n===active?'active':''}">${n}</a>`).join("") + `</div>
      <div class="nav-label">SYSTEM</div>
-     <div class="nav"><a href="/Frontend/about.html">About the Project</a><a href="#">Settings</a></div>`;
+     <div class="nav"><a href="/Frontend/about.html">About the Project</a><a href="settings.html">Settings</a></div>`;
 }

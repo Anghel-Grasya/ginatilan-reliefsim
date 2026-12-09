@@ -172,3 +172,5 @@
     .gis-labels [data-short-name] { font-size: 0; min-height: 22px; padding: 2px 5px; }
     .gis-labels [data-short-name]::after { content: attr(data-short-name); font-size: 11px; }
 }
+
+html[data-theme="light"] .scene-label { border-color: #a9bec3; background: rgb(255 255 255 / 94%); color: #17313b; box-shadow: 0 2px 8px #15313b24; }

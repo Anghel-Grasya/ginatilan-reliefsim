@@ -6,9 +6,6 @@
     <title>Ginatilan ReliefSim 3D - Dashboard</title>
     <link rel="icon" href="data:,">
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/Frontend/shared.css">
     <link rel="stylesheet" href="/Frontend/Dashboard/dashboard.css">
 
@@ -21,13 +18,10 @@
 
     <aside class="sidebar" id="sidebar">
 
-        <div class="logo">
-            <i data-lucide="map"></i>
-            <div>
-                <h2>Ginatilan</h2>
-                <span>ReliefSim 3D</span>
-            </div>
-        </div>
+        <a class="logo" href="dashboard.html" aria-label="Ginatilan ReliefSim 3D dashboard">
+            <i data-lucide="map" aria-hidden="true"></i>
+            <span><strong>Ginatilan</strong><small>ReliefSim 3D</small></span>
+        </a>
 
 
         <p class="menu-title">MAIN</p>
@@ -82,7 +76,7 @@
                 About the Project
             </a>
 
-            <a>
+            <a href="../settings.html">
                 <i data-lucide="settings"></i>
                 Settings
             </a>
@@ -107,20 +101,6 @@
                 Dashboard
             </div>
 
-
-            <div class="profile">
-
-                <i data-lucide="bell"></i>
-
-                <div class="avatar"></div>
-
-                <span>
-                    Project Team
-                </span>
-
-                <i data-lucide="chevron-down"></i>
-
-            </div>
 
         </header>
 
@@ -157,13 +137,8 @@
                 </p>
 
 
-                <button>
-                    + New Simulation
-                </button>
-
-                <button class="secondary">
-                    Load Scenario
-                </button>
+                <a class="hero-button" href="../simulationSetup/simulation.html">+ New Simulation</a>
+                <a class="hero-button secondary" href="../results.html">View Results</a>
 
 
             </div>

@@ -41,14 +41,15 @@
 
   function renderSidebar() {
     const items = [
-      ["Dashboard", "Dashboard/dashboard.html"], ["Simulation Setup", "simulationSetup/simulation.html"],
-      ["GIS Road Network", "GIS/gis.html"], ["Live 3D Simulation", "Live%20Simulation/live-simulation.html"],
-      ["Results", "results.html"], ["Scenario Comparison", "comparison.html"],
+      ["Dashboard", "Dashboard/dashboard.html", "house"], ["Simulation Setup", "simulationSetup/simulation.html", "sliders-horizontal"],
+      ["GIS Road Network", "GIS/gis.html", "map"], ["Live 3D Simulation", "Live%20Simulation/live-simulation.html", "circle-play"],
+      ["Results", "results.html", "chart-no-axes-column-increasing"], ["Scenario Comparison", "comparison.html", "layers"],
     ];
-    $("sidebar").innerHTML = `<div class="brand">Ginatilan<br><span>ReliefSim</span> 3D</div>
-      <div class="nav-label">MAIN</div><div class="nav">${items.map(([name, href]) =>
-        `<a href="${href}" class="${name === "Results" ? "active" : ""}">${name}</a>`).join("")}</div>
-      <div class="nav-label">SYSTEM</div><div class="nav"><a href="/Frontend/about.html">About the Project</a><a href="#">Settings</a></div>`;
+    $("sidebar").innerHTML = `<a class="logo" href="Dashboard/dashboard.html"><i data-lucide="map" aria-hidden="true"></i><span><strong>Ginatilan</strong><small>ReliefSim 3D</small></span></a>
+      <p class="menu-title">MAIN</p><nav aria-label="Main navigation">${items.map(([name, href, icon]) =>
+        `<a href="${href}" class="${name === "Results" ? "active" : ""}" ${name === "Results" ? 'aria-current="page"' : ""}><i data-lucide="${icon}" aria-hidden="true"></i>${name}</a>`).join("")}</nav>
+      <p class="menu-title system">SYSTEM</p><nav aria-label="System navigation"><a href="about.html"><i data-lucide="info" aria-hidden="true"></i>About the Project</a><a href="settings.html"><i data-lucide="settings" aria-hidden="true"></i>Settings</a></nav>`;
+    if (window.lucide) window.lucide.createIcons();
   }
 
   function readResult(run) {
@@ -95,13 +96,13 @@
     let svg = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Cumulative packs delivered over simulated minutes">`;
     for (let i = 0; i <= steps; i++) {
       const value = maxY * i / steps, yy = y(value), xv = maxX * i / steps;
-      svg += `<line x1="${left}" x2="${width - right}" y1="${yy}" y2="${yy}" stroke="#173246"/>`;
-      svg += `<text x="${left - 6}" y="${yy + 3}" fill="#8aa4b3" font-size="9" text-anchor="end">${Math.round(value)}</text>`;
-      svg += `<text x="${x(xv)}" y="${height - 8}" fill="#8aa4b3" font-size="9" text-anchor="middle">${xv.toFixed(maxX < 10 ? 1 : 0)}</text>`;
+      svg += `<line x1="${left}" x2="${width - right}" y1="${yy}" y2="${yy}" stroke="var(--chart-grid)"/>`;
+      svg += `<text x="${left - 6}" y="${yy + 3}" fill="var(--chart-label)" font-size="9" text-anchor="end">${Math.round(value)}</text>`;
+      svg += `<text x="${x(xv)}" y="${height - 8}" fill="var(--chart-label)" font-size="9" text-anchor="middle">${xv.toFixed(maxX < 10 ? 1 : 0)}</text>`;
     }
     let path = `M ${x(points[0][0])} ${y(points[0][1])}`;
     for (let i = 1; i < points.length; i++) path += ` L ${x(points[i][0])} ${y(points[i - 1][1])} L ${x(points[i][0])} ${y(points[i][1])}`;
-    svg += `<path d="${path}" fill="none" stroke="#19d9b5" stroke-width="2"/></svg>`;
+    svg += `<path d="${path}" fill="none" stroke="var(--chart-series-a)" stroke-width="2"/></svg>`;
     $("chart").innerHTML = svg;
     $("chartHint").textContent = `${number(delivered)} packs delivered · x axis uses simulated minutes`;
     if (cumulative !== delivered) throw new Error("Chart delivery total does not match the Python summary.");
