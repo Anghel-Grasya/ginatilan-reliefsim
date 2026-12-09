@@ -9,19 +9,37 @@
 </head>
 <body>
 <header>
-  <div class="brand"><div class="glyph">✳</div><div><b>GINATILAN <em>RELIEFSIM</em></b><small>General calamity relief logistics · PC 212 · Milestone 2</small></div></div>
+  <div class="brand"><div class="glyph">✳</div><div><b>GINATILAN <em>RELIEFSIM</em></b><small>GIS disaster relief simulation · PC 212</small></div></div>
   <span class="status">PYTHON ENGINE · THREE.JS GIS</span>
 </header>
 <div class="layout">
   <aside class="sidebar">
+    <section class="section">
+      <label for="scenarioSelect"><strong>Scenario</strong></label>
+      <select id="scenarioSelect" disabled>
+        <option value="example">Illustrative GIS sandbox</option>
+        <option value="odette">2021 Odette reference (historical affected families + assumed logistics)</option>
+        <option value="closure">Hypothetical road closure</option>
+      </select>
+      <div id="referenceControls" hidden>
+        <label for="maxSnap">Maximum road-node snap distance (m)</label>
+        <input id="maxSnap" type="number" min="1" max="1000" step="any" value="100" required>
+        <label class="check-label" for="assumeDemand">
+          <input type="checkbox" id="assumeDemand">
+          <span id="assumeLabel">Enable assumed pack demand per affected family</span>
+        </label>
+        <button id="runReference" class="primary wide" disabled>Compare strategies in Python</button>
+        <p id="lguStatus" class="muted" role="status"></p>
+      </div>
+    </section>
     <div class="section">
       <div class="eyebrow">01 / DATASET</div><h2>Road network</h2>
       <div class="filecard"><span id="datasetStatus">Loading Python GIS graph…</span><strong id="featureCount">Checking dataset</strong><small>OpenStreetMap / geoBoundaries*</small></div>
       <p id="gisDetails" class="muted"></p>
       <p class="muted">*Public secondary sources attributed in the supplied project documentation. Original GIS files are preserved. Replacement datasets require a matching backend graph.</p>
-      <button id="loadDemo" class="primary wide" data-scene-control disabled>Load connected GIS demo</button>
+      <button id="loadDemo" class="primary wide" data-scene-control data-example disabled>Load connected GIS demo</button>
     </div>
-    <div class="section">
+    <div class="section" data-example>
       <div class="eyebrow">02 / PYTHON ROUTING</div><h2>Illustrative facilities</h2>
       <p class="muted">Choose an action, then click near a road. Selections snap to existing Python graph vertices.</p>
       <div class="toggles" aria-label="Road click action">
@@ -35,15 +53,15 @@
       <button id="reset" class="ghost" data-scene-control disabled>Clear road closures</button>
       <p id="routeStatus" class="muted" role="status">Select points or load the connected demo.</p>
     </div>
-    <div class="section">
+    <div class="section" data-example>
       <div class="eyebrow">03 / EXISTING PYTHON DES</div><h2>Fleet simulation</h2>
       <label for="vehicle">Vehicle · assumed speed / capacity</label>
       <select id="vehicle"><option value="truck">Truck · 25 km/h / 100 packs</option><option value="car">Car · 35 km/h / 30 packs</option><option value="motorcycle">Motorcycle · 30 km/h / 10 packs</option></select>
       <label for="strategy">Dispatch strategy</label>
       <select id="strategy"><option value="nearest">Closest first</option><option value="priority">Highest remaining need first</option></select>
-      <label for="fleet">Number of vehicles · illustrative</label><input type="number" id="fleet" min="1" max="10" value="2">
-      <div class="two"><label for="stock">Food packs<input type="number" id="stock" min="0" max="100000" value="500"></label><label for="demand">Total demand<input type="number" id="demand" min="0" max="100000" value="800"></label></div>
-      <p class="muted">All resources and demand shares are scenario assumptions. The existing engine adds synthetic reachable destinations; this run does not deliver only to your selected point.</p>
+      <label for="fleet">Number of vehicles · illustrative</label><input type="number" id="fleet" min="1" max="10" value="2" required>
+      <div class="two"><label for="stock">Starting packs<input type="number" id="stock" min="0" max="100000" value="500" required></label><label for="demand">Receiver demand<input type="number" id="demand" min="0" max="100000" value="800" required></label></div>
+      <p class="muted">Your selected receiving point gets the full demand. Both facilities and all quantities are illustrative. Keep these inputs fixed to compare road closures.</p>
       <button id="runPython" class="primary wide" disabled>Run Python simulation</button>
       <p id="pythonStatus" class="muted" role="status">Ready when the GIS graph has loaded.</p>
     </div>
@@ -51,34 +69,106 @@
   <main>
     <div class="mapheader"><div><div class="eyebrow">3D GEOGRAPHIC SCENE</div><h1>Ginatilan road network</h1><p>Drag to orbit · right-drag to pan · scroll or pinch to zoom</p></div></div>
     <div class="maptools" aria-label="Camera controls">
+      <a id="flatMapLink" class="view-link" href="/">Flat map</a><a id="terrainMapLink" class="view-link" href="/?view=terrain">Terrain map</a>
+      <button id="viewBuildings" hidden>Inspect building cluster</button>
       <button id="viewIso" data-scene-control disabled>Isometric 3D</button><button id="viewTop" data-scene-control disabled>Top-down</button>
+      <button id="viewOrbit" data-scene-control disabled>Free orbit</button>
       <button id="zoomIn" aria-label="Zoom in" data-scene-control disabled>+</button><button id="zoomOut" aria-label="Zoom out" data-scene-control disabled>−</button><button id="fit" data-scene-control disabled>Fit all</button>
     </div>
+    <section class="playback-bar" aria-label="Vehicle playback">
+      <div class="playback-buttons">
+        <button id="playStart" class="primary" disabled>Start</button>
+        <button id="playPause" disabled>Pause</button>
+        <button id="playReset" disabled>Reset playback</button>
+        <label for="playSpeed">Speed</label><select id="playSpeed" disabled><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
+        <label for="followVehicle">Vehicle</label><select id="followVehicle" disabled></select>
+        <button id="viewFollow" disabled>Follow vehicle</button>
+      </div>
+      <div class="playback-readout"><output id="simClock" aria-label="Simulation time">—</output><span id="playbackStatus" role="status">Run a simulation to load a timeline.</span></div>
+      <p class="playback-rate">At 1×, one real second plays one simulated minute. Vehicle models are enlarged for visibility.</p>
+    </section>
     <p id="sceneStatus" class="scene-status" role="status">Loading 3D GIS… If this stays visible, run python server.py and open http://127.0.0.1:8000.</p>
     <div class="mapwrap">
       <canvas id="map" aria-label="Interactive Three.js 3D GIS scene of Ginatilan roads"></canvas>
       <div id="sceneLabels" aria-hidden="true"></div>
-      <div class="mapnote">FLAT GROUND FALLBACK · No elevation / DEM supplied<br>Grid: 1 km · Road widths and facility symbols exaggerated for visibility</div>
+      <div class="mapnote" id="mapNote">FLAT GROUND · Terrain is inactive or unavailable<br>Grid: 1 km · Road widths and facility symbols exaggerated for visibility</div>
       <div class="legend"><div id="roadLegend"></div><div class="overlay-legend"><span><i style="background:#15f1ad"></i>Python route</span><span><i style="background:#ff536e"></i>Illustrative closure</span><span><i style="background:#70a49c"></i>Municipal boundary</span></div></div>
     </div>
-    <p class="muted">Geographic proportions use local metre coordinates (east / north). Display heights are symbolic. A connected route does not establish physical road safety or passability.</p>
+    <p id="mapMethod" class="muted">Geographic proportions use local metre coordinates (east / north). Display heights are symbolic. A connected route does not establish physical road safety or passability.</p>
+    <p class="gis-attribution">Roads and buildings © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Boundary: geoBoundaries, per supplied documentation. Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen terrain</a>; SRTM / GMTED2010 courtesy USGS, ETOPO1 NOAA. <a href="assets/gis/ATTRIBUTION.md">Sources and limitations</a>.</p>
+    <p id="terrainEvidence" class="muted">Compare the flat map with the terrain proof of concept using the links above. Both use identical Python graph IDs.</p>
+    <section id="referenceResults" class="run-comparison" hidden>
+      <h2>Data Provenance</h2>
+      <p id="historicalTotals"></p>
+      <p id="sourceYears"></p>
+      <p id="assumptionsSummary"></p>
+      <details>
+        <summary>Facility source quality</summary>
+        <ul id="facilityQuality"></ul>
+      </details>
+      <h2>Road connections</h2>
+      <p id="connectionSummary"></p>
+      <div class="comparison-scroll"><table>
+        <thead><tr><th>2022 candidate site</th><th>Snap distance</th><th>Node / component</th><th>Route from depot</th></tr></thead>
+        <tbody id="connectionRows"></tbody>
+      </table></div>
+      <div id="pairedResults" hidden>
+        <h2>Strategy comparison</h2>
+        <div class="reference-actions">
+          <label for="referencePolicy">Playback and barangay results
+            <select id="referencePolicy">
+              <option value="nearest">Nearest-first</option>
+              <option value="priority">Highest-unmet-need-first</option>
+            </select>
+          </label>
+          <button id="downloadResults">Results CSV</button>
+          <button id="downloadEvents">Event log CSV</button>
+        </div>
+        <div class="comparison-scroll"><table>
+          <thead><tr><th>Policy</th><th>Delivered</th><th>Unmet</th><th>Unreachable demand</th><th>Trips</th><th>Round-trip km</th><th>Final delivery (min)</th></tr></thead>
+          <tbody id="pairedRows"></tbody>
+        </table></div>
+      </div>
+      <h2>Barangay demand and delivery</h2>
+      <p id="barangayNote">Pack figures apply to the four selected candidate barangays when assumed demand is enabled.</p>
+      <div class="comparison-scroll"><table>
+        <thead><tr><th>Barangay</th><th>2021 affected families</th><th>Assumed demand</th><th>Simulated delivered</th><th>Simulated unmet</th></tr></thead>
+        <tbody id="barangayRows"></tbody>
+      </table></div>
+    </section>
+    <section id="comparison" class="run-comparison" hidden>
+      <h2>Compare Python runs</h2>
+      <p id="comparisonScenario"></p>
+      <div class="comparison-scroll"><table>
+        <thead><tr><th>Policy</th><th>Closed links</th><th>Delivered</th><th>Unmet</th><th>Unreachable demand</th><th>Trips</th><th>Last delivery (min)</th></tr></thead>
+        <tbody id="comparisonRows"></tbody>
+      </table></div>
+    </section>
   </main>
   <aside class="results">
-    <div class="eyebrow">ROUTE &amp; ENGINE OUTPUT</div><h2>Scenario results</h2>
+    <h2>Playback logistics</h2>
+    <dl class="live-stats">
+      <div><dt>Packs loading</dt><dd id="liveLoading">—</dd></div>
+      <div><dt>Packs on vehicles</dt><dd id="liveCargo">—</dd></div>
+      <div><dt>Packs delivered</dt><dd id="liveDelivered">—</dd></div>
+      <div><dt>Supply available</dt><dd id="liveSupply">—</dd></div>
+      <div><dt>Demand remaining</dt><dd id="liveDemand">—</dd></div>
+      <div><dt>Trips returned</dt><dd id="liveTrips">—</dd></div>
+    </dl>
+    <p class="unreachable"><strong>Unreachable receivers</strong><span id="unreachableDestinations">—</span></p>
+    <ul id="vehicleRows" class="vehicle-rows" aria-label="Vehicle status"></ul>
+    <h2>Python run summary</h2>
     <div class="metric"><small>Python route distance</small><b id="distance">—</b></div>
     <div class="metric"><small>Driving estimate · assumed constant speed</small><b id="eta">—</b></div>
     <div class="metric"><small>Illustratively blocked links</small><b id="blocks">0</b></div>
-    <div class="metric"><small>Input supply · packs</small><b id="delivered">500</b></div>
-    <div class="metric"><small>Demand minus supply · arithmetic preview</small><b id="unmet">300</b></div>
+    <div class="metric"><small>Final unmet demand · packs</small><b id="pyUnmet">—</b></div>
     <div class="metric"><small>Python DES · delivered packs / trips</small><b id="pyDeliveries">—</b></div>
-    <div class="metric"><small>Python DES · final delivery, excludes last return</small><b id="pyMakespan">—</b></div>
-    <div class="section resultsection"><div class="eyebrow">EVENT LOG</div><div id="log" class="log" aria-live="polite"></div></div>
-    <div class="warning"><b>Research data status</b><p><strong>Verified GIS data:</strong> file counts, coordinate bounds and IDs checked; no field validation.</p><p><strong>Public secondary source data:</strong> supplied OSM roads and geoBoundaries boundary attribution.</p><p><strong>LGU-confirmed data:</strong> none supplied.</p><p><strong>Illustrative assumptions:</strong> facilities, closures, demand, supply, fleet, speeds and service times.</p><p><strong>Missing data awaiting validation:</strong> elevation, official facilities, road restrictions and historical LGU records.</p></div>
-    <p class="muted">Milestone 2: real Three.js scene + existing Python engine. Vehicle playback, loading-bay constraints, fixed-destination closure experiments and CSV comparisons remain later milestones.</p>
+    <div class="metric"><small>Final unloading completion</small><b id="pyMakespan">—</b></div>
+    <div class="section resultsection"><h2>Playback events</h2><ol id="playbackEvents" class="log playback-events"></ol><h2>Map and simulation log</h2><div id="log" class="log" aria-live="polite"></div></div>
+    <div class="warning"><b>Research data status</b><p>GIS file counts, coordinates and graph IDs were checked. Physical road access and terrain accuracy remain unverified.</p><p>The local Odette reference uses LGU-supplied historical impact totals and a 2022 facility list. Truck movements, packs and times are modeled.</p></div>
   </aside>
 </div>
 <noscript>This application requires JavaScript and a WebGL2-capable browser.</noscript>
 <script type="module" src="app.js"></script>
-<script type="module" src="python-ui.js"></script>
 </body>
 </html>

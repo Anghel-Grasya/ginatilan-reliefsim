@@ -1,0 +1,152 @@
+// Derived from the local projection of Python's ordered graph-node sequence.
+export function buildPath(points, nodes) {
+  const positions = nodes.map(node => points[node]);
+  const lengths = [0];
+  for (let i = 1; i < positions.length; i++) {
+    const [x, , z] = positions[i];
+    const [previousX, , previousZ] = positions[i - 1];
+    lengths.push(lengths[i - 1] + Math.hypot(x - previousX, z - previousZ));
+  }
+  return {positions, lengths};
+}
+
+export function samplePath(path, fraction) {
+  const {positions, lengths} = path;
+  const total = lengths.at(-1);
+  if (!total) return {x: positions[0][0], z: positions[0][2], heading: 0};
+  const distance = Math.min(1, Math.max(0, fraction)) * total;
+  let left = 1, right = lengths.length - 1;
+  while (left < right) {
+    const mid = Math.floor((left + right) / 2);
+    if (lengths[mid] < distance) left = mid + 1;
+    else right = mid;
+  }
+  while (left < lengths.length - 1 && lengths[left] === lengths[left - 1]) left++;
+  const [x, , z] = positions[left - 1];
+  const [nextX, , nextZ] = positions[left];
+  const length = lengths[left] - lengths[left - 1];
+  const t = length ? (distance - lengths[left - 1]) / length : 0;
+  return {x: x + (nextX - x) * t, z: z + (nextZ - z) * t,
+    heading: Math.atan2(nextX - x, nextZ - z)};
+}
+
+export class Playback {
+  constructor(result, points) {
+    if (result.playback?.version !== 1) throw new Error('Python did not return a compatible vehicle timeline');
+    this.result = result;
+    this.timeline = result.playback;
+    this.points = points;
+    this.speed = 1;
+    this.paths = new Map(Object.entries(this.timeline.routes).map(([id, route]) => [id, {
+      outbound: buildPath(points, route.nodes), returning: buildPath(points, route.return_nodes),
+    }]));
+    this.arrivals = new Map();
+    this.returns = new Map();
+    for (const event of this.timeline.events) {
+      if (event.type === 'ARRIVE') this.arrivals.set(event.trip_id, event.minute);
+      if (event.type === 'RETURN_ARRIVE') this.returns.set(event.trip_id, event.minute);
+    }
+    this.reset();
+  }
+
+  reset() {
+    this.mode = 'ready';
+    this.minute = 0;
+    this.cursor = 0;
+    this.supply = this.result.stock;
+    this.demand = this.result.demand;
+    this.delivered = 0;
+    this.completedTrips = 0;
+    this.vehicles = new Map(this.timeline.vehicles.map(vehicle => {
+      const [x, , z] = this.points[vehicle.start_node];
+      return [vehicle.id, {...vehicle, status: 'Available', cargo: 0, loading: 0,
+        destination: null, destinationId: null, leg: null, stationary: {x, z, heading: 0}}];
+    }));
+  }
+
+  setSpeed(speed) {
+    if (![1, 2, 5, 10].includes(speed)) throw new Error('Unsupported playback speed');
+    this.speed = speed;
+  }
+
+  start() {
+    if (this.mode !== 'ready') return [];
+    this.mode = 'running';
+    return this.advance(0);
+  }
+
+  pause() {
+    if (this.mode === 'running') this.mode = 'paused';
+  }
+
+  resume() {
+    if (this.mode === 'paused') this.mode = 'running';
+  }
+
+  advance(realSeconds) {
+    if (this.mode !== 'running') return [];
+    // Playback baseline is one simulated minute per wall-clock second.
+    this.minute = Math.min(this.timeline.duration_min, this.minute + realSeconds * this.speed);
+    const current = this.cursor;
+    while (this.cursor < this.timeline.events.length && this.timeline.events[this.cursor].minute <= this.minute) {
+      this.applyEvent(this.timeline.events[this.cursor++]);
+    }
+    if (this.minute === this.timeline.duration_min) this.mode = 'finished';
+    return this.timeline.events.slice(current, this.cursor);
+  }
+
+  applyEvent(event) {
+    if (event.type === 'REQUEST') return;
+    const vehicle = this.vehicles.get(event.vehicle);
+    const paths = this.paths.get(event.destination_id);
+    switch (event.type) {
+      case 'LOAD':
+        this.supply -= event.quantity;
+        vehicle.loading = event.quantity;
+        vehicle.destination = event.destination;
+        vehicle.destinationId = event.destination_id;
+        vehicle.status = 'Loading';
+        vehicle.stationary = samplePath(paths.outbound, 0);
+        break;
+      case 'LOAD_COMPLETE':
+        vehicle.loading = 0;
+        vehicle.cargo = event.quantity;
+        vehicle.status = 'Loaded';
+        break;
+      case 'DEPART':
+        vehicle.status = 'Outbound';
+        vehicle.leg = {path: paths.outbound, start: event.minute, end: this.arrivals.get(event.trip_id)};
+        break;
+      case 'ARRIVE':
+        vehicle.status = 'Unloading';
+        vehicle.stationary = samplePath(paths.outbound, 1);
+        vehicle.leg = null;
+        break;
+      case 'DELIVER':
+        this.delivered += event.quantity;
+        this.demand -= event.quantity;
+        vehicle.cargo = 0;
+        vehicle.status = 'Delivered';
+        break;
+      case 'RETURN_DEPART':
+        vehicle.status = 'Returning';
+        vehicle.leg = {path: paths.returning, start: event.minute, end: this.returns.get(event.trip_id)};
+        break;
+      case 'RETURN_ARRIVE':
+        this.completedTrips++;
+        vehicle.stationary = samplePath(paths.returning, 1);
+        vehicle.leg = null;
+        break;
+      case 'AVAILABLE':
+        vehicle.status = 'Available';
+        vehicle.destination = null;
+        break;
+    }
+  }
+
+  pose(vehicle) {
+    if (!vehicle.leg) return vehicle.stationary;
+    const {path, start, end} = vehicle.leg;
+    return samplePath(path, end === start ? 1 : (this.minute - start) / (end - start));
+  }
+}
