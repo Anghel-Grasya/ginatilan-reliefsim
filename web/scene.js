@@ -382,20 +382,24 @@ export class GISScene {
     this.requestRender();
   }
 
-  setMapMode(mode) {
+  setMapMode(mode, options = {}) {
     if (mode === 'satellite' && !this.context?.texture) return;
     const simulation = mode === 'simulation';
-    const roads = mode !== 'satellite';
+    const scenery = simulation || options.showScenery === true;
+    const vehicles = simulation || options.showVehicles === true;
+    const roads = mode !== 'satellite' || options.showRoads === true;
     this.mapMode = mode;
     this.roadLayer.visible = this.boundaryLayer.visible = this.routeLayer.visible =
       this.blockLayer.visible = this.facilities.visible = roads;
-    this.scenery.visible = this.vehicleLayer.visible = simulation;
+    this.scenery.visible = scenery;
+    this.vehicleLayer.visible = vehicles;
     if (this.terrainMesh) {
-      this.terrainMesh.material = mode === 'roads' ? this.analysisMaterial : this.terrainMaterial;
-      this.terrainMesh.receiveShadow = simulation;
+      this.terrainMesh.material = mode === 'roads' || mode === 'streetmap'
+        ? this.analysisMaterial : this.terrainMaterial;
+      this.terrainMesh.receiveShadow = simulation || scenery;
     }
     // If the first render was in another mode, bake the shadow map when scenery becomes visible.
-    this.sun.castShadow = simulation && Boolean(this.town);
+    this.sun.castShadow = (simulation || scenery) && Boolean(this.town);
     if (this.sun.castShadow && !this.sun.shadow.map) this.renderer.shadowMap.needsUpdate = true;
     this.requestRender();
   }
