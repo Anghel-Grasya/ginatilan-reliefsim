@@ -1,185 +1,407 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded",()=>{
 
-    // ==========================
-    // NEW SIMULATION BUTTON
-    // ==========================
+lucide.createIcons();
 
-    const buttons = document.querySelectorAll(".hero button");
 
 
-    const newSimulationButton = buttons[0];
+const getState=()=>{
 
+return window.simulationState ||
+window.SimulationState ||
+window.simulationData ||
+null;
 
-    if(newSimulationButton){
+};
 
-        newSimulationButton.addEventListener("click", () => {
 
-            window.location.href =
-            "../simulationSetup/simulation.html";
 
-        });
 
-    }
+// NEW SIMULATION
 
+const newBtn=
+document.getElementById("newSimulationBtn");
 
 
+if(newBtn){
 
+newBtn.onclick=()=>{
 
-    // ==========================
-    // LOAD SCENARIO BUTTON
-    // ==========================
+window.location.href=
+"../simulationSetup/simulation.html";
 
+};
 
-    const loadButton = buttons[1];
+}
 
 
-    if(loadButton){
 
 
-        loadButton.addEventListener("click", () => {
+// OPEN GIS
 
+const gisBtn=
+document.getElementById("openGIS");
 
-            createScenarioModal();
 
+if(gisBtn){
 
-        });
+gisBtn.onclick=()=>{
 
+window.location.href=
+"../GIS/gis.html";
 
-    }
+};
 
+}
 
 
 
 
+// QUICK ACTIONS
 
-    function createScenarioModal(){
+document
+.querySelectorAll("[data-link]")
+.forEach(btn=>{
 
+btn.addEventListener("click",()=>{
 
-        const modal = document.createElement("div");
+window.location.href=
+btn.dataset.link;
 
+});
 
-        modal.className = "scenario-modal";
+});
 
 
 
-        modal.innerHTML = `
 
-        <div class="modal-box">
 
-            <h2>
-            Load Scenario
-            </h2>
 
+// LOAD SCENARIO
 
-            <p>
-            Select an existing simulation scenario.
-            </p>
+const loadScenario=
+document.getElementById("loadScenarioBtn");
 
 
-            <button class="scenario-option">
-            Baseline Scenario
-            </button>
+if(loadScenario){
 
+loadScenario.onclick=()=>{
 
-            <button class="scenario-option">
-            Road Interruption Scenario
-            </button>
 
+const state=getState();
 
-            <button class="scenario-option">
-            Emergency Scenario
-            </button>
 
+const scenarios=
+state?.scenarios || [];
 
-            <button class="close-modal">
-            Cancel
-            </button>
 
 
-        </div>
+if(!scenarios.length){
 
-        `;
+alert(
+"No saved scenarios available."
+);
 
+return;
 
+}
 
-        document.body.appendChild(modal);
 
 
+window.location.href=
+"../simulationSetup/simulation.html";
 
 
-        const close =
-        modal.querySelector(".close-modal");
+};
 
+}
 
 
-        close.addEventListener("click",()=>{
 
-            modal.remove();
 
-        });
 
 
 
-        const options =
-        modal.querySelectorAll(".scenario-option");
+// SUMMARY CARDS
 
 
+function updateCards(){
 
-        options.forEach(option=>{
 
+const state=getState();
 
-            option.addEventListener("click",()=>{
 
 
-                alert(
-                    option.textContent +
-                    " loaded"
-                );
+const simulations =
+state?.simulations ||
+state?.runs ||
+[];
 
 
-                modal.remove();
+const vehicles =
+state?.vehicles ||
+[];
 
 
-            });
+const resources =
+state?.resources ||
+[];
 
 
-        });
+const centers =
+state?.receivingCenters ||
+[];
 
 
 
-    }
 
+const simulationRuns =
+document.getElementById("simulationRuns");
 
 
+const vehicleCount =
+document.getElementById("vehicleCount");
 
 
+const resourceCount =
+document.getElementById("resourceCount");
 
 
-    // ==========================
-    // CARD INTERACTION
-    // ==========================
+const centerCount =
+document.getElementById("centerCount");
 
 
-    const cards =
-    document.querySelectorAll(".card");
 
+if(simulationRuns){
 
+simulationRuns.textContent =
+simulations.length || "--";
 
-    cards.forEach(card=>{
+}
 
 
-        card.addEventListener("click",()=>{
 
+if(vehicleCount){
 
-            card.classList.toggle("selected");
+vehicleCount.textContent =
+vehicles.length || "--";
 
+}
 
-        });
 
 
-    });
+if(resourceCount){
 
+resourceCount.textContent =
+resources.length || "--";
 
+}
+
+
+
+if(centerCount){
+
+centerCount.textContent =
+centers.length || "--";
+
+}
+
+
+
+}
+
+
+
+updateCards();
+
+
+
+
+
+
+
+// RECENT SIMULATIONS
+
+
+function loadRecent(){
+
+
+const table=
+document.getElementById("recentSimulationBody");
+
+
+if(!table)return;
+
+
+
+const state=getState();
+
+
+
+const simulations =
+state?.simulations ||
+state?.runs ||
+[];
+
+
+
+
+if(simulations.length===0){
+
+
+table.innerHTML=`
+
+<tr>
+
+<td colspan="4">
+
+No simulations yet.
+
+</td>
+
+</tr>
+
+`;
+
+return;
+
+}
+
+
+
+
+
+table.innerHTML="";
+
+
+
+simulations.forEach(sim=>{
+
+
+const row=
+document.createElement("tr");
+
+
+
+row.innerHTML=`
+
+<td>
+${sim.name || sim.scenario || "Unnamed"}
+</td>
+
+<td>
+${sim.strategy || "N/A"}
+</td>
+
+<td>
+${sim.status || "Completed"}
+</td>
+
+<td>
+${sim.date || "-"}
+</td>
+
+`;
+
+
+
+table.appendChild(row);
+
+
+});
+
+
+
+}
+
+
+
+loadRecent();
+
+
+
+
+
+
+
+// ODETTE SCENARIO
+
+
+const odette=
+document.getElementById("odetteScenario");
+
+
+
+if(odette){
+
+
+odette.onclick=()=>{
+
+
+const state=getState();
+
+
+const scenarios=
+state?.scenarios || [];
+
+
+
+const odetteScenario=
+scenarios.find(item=>{
+
+return (
+item.name &&
+item.name
+.toLowerCase()
+.includes("odette")
+);
+
+});
+
+
+
+if(!odetteScenario){
+
+alert(
+"Odette reference scenario unavailable."
+);
+
+return;
+
+}
+
+
+
+window.location.href=
+"../simulationSetup/simulation.html";
+
+
+};
+
+
+}
+
+
+
+
+
+
+// CUSTOM SCENARIO
+
+
+const custom=
+document.getElementById("customScenario");
+
+
+if(custom){
+
+custom.onclick=()=>{
+
+window.location.href=
+"../simulationSetup/simulation.html";
+
+};
+
+}
 
 
 
