@@ -233,14 +233,20 @@ form.addEventListener("submit", async event => {
         description: state.scenarioDescription,
         condition: conditions[state.roadCondition],
     };
+    const graphHash = world.metadata.sha256["ginatilan_roads_clipped.geojson"];
     const request = {
-        start, end, blocked,
+        scenario_id: `setup-${graphHash.slice(0, 12)}-${start}-${end}-${state.availablePacks}-${state.vehicleCount}-${state.vehicleType.toLowerCase()}`,
+        seed: 0,
+        start,
+        blocked,
+        graph_sha256: graphHash,
         stock: state.availablePacks,
         demand: previewDemand,
         vehicle: state.vehicleType.toLowerCase(),
         fleet: state.vehicleCount,
         strategy: strategies[state.strategy].policy,
         include_playback: true,
+        destinations: [{id: "receiver", name: "Selected receiving point", node: end, demand: previewDemand}],
     };
     setBusy(true);
     setStatus("Running the simulation in Python…");
@@ -248,14 +254,17 @@ form.addEventListener("submit", async event => {
     try {
         const result = await simulateFromPython(request);
         const timeline = result?.playback;
-        if (result?.graph_sha256 !== world.metadata.sha256["ginatilan_roads_clipped.geojson"] ||
+        if (result?.graph_sha256 !== graphHash || result.scenario_id !== request.scenario_id ||
             ["start", "stock", "demand", "vehicle", "fleet", "strategy"].some(key => result[key] !== request[key]) ||
             !Array.isArray(result.blocked) || result.blocked.length !== blocked.length ||
             blocked.some(edge => !result.blocked.includes(edge)) ||
-            !Array.isArray(result.destinations) || !result.destinations.some(site => site.node === end) ||
+            !Array.isArray(result.destinations) || result.destinations.length !== 1 ||
+            result.destinations[0].id !== "receiver" || result.destinations[0].node !== end ||
+            result.destinations[0].demand !== previewDemand ||
             timeline?.version !== 1 || !Number.isFinite(timeline.duration_min) ||
             !Array.isArray(timeline.vehicles) || timeline.vehicles.length !== request.fleet ||
-            !Array.isArray(timeline.events) || !timeline.routes) {
+            !Array.isArray(timeline.events) || !timeline.routes ||
+            result.destinations[0].reachable && !timeline.routes.receiver) {
             throw new Error("Python returned an incomplete timeline or different scenario inputs.");
         }
         stateStore.savePreviewRun({scenario, result});

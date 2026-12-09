@@ -24,6 +24,26 @@ async function initializePlayback() {
         const terrain = await loadLandscape(world, message => { status.textContent = message; });
         liveRun.hidden = false;
         const scene = new GISScene(byId("map"), byId("sceneLabels"), world, () => {}, terrain);
+        const mapStyleButtons = [...document.querySelectorAll("[data-scene-map-mode]")];
+        const liveMapLayers = {showRoads: true, showScenery: true, showVehicles: true};
+        let mapMode = "streetmap";
+        const setMapMode = mode => {
+            scene.setMapMode(mode, liveMapLayers);
+            if (scene.mapMode !== mode) return;
+            mapMode = mode;
+            mapStyleButtons.forEach(button => {
+                button.setAttribute("aria-pressed", String(button.dataset.sceneMapMode === mode));
+            });
+        };
+        const satelliteButton = mapStyleButtons.find(button => button.dataset.sceneMapMode === "satellite");
+        if (satelliteButton && !terrain?.texture) {
+            satelliteButton.disabled = true;
+            satelliteButton.title = "Satellite imagery is unavailable.";
+        }
+        mapStyleButtons.forEach(button => {
+            button.addEventListener("click", () => setMapMode(button.dataset.sceneMapMode));
+        });
+        setMapMode(mapMode);
         scene.showBlocks(result.blocked);
         scene.showSites([
             {node: result.start, name: "Warehouse · illustrative", color: "#8fbcff"},
@@ -33,7 +53,7 @@ async function initializePlayback() {
                 color: site.reachable ? "#ffd278" : "#ff7d92",
             })),
         ]);
-        const playback = setupPlayback({scene, world, selectSimulationView: () => scene.setMapMode("simulation")});
+        const playback = setupPlayback({scene, world, selectSimulationView: () => setMapMode(mapMode)});
         playback.showRun(result, speeds[result.vehicle]);
         const strategy = result.strategy === "nearest" ? "Closest-first" : "Highest-need-first";
         byId("runScenario").textContent = `${scenario.name} · ${scenario.condition} · ${strategy} · ${result.fleet} × ${result.vehicle}`;
