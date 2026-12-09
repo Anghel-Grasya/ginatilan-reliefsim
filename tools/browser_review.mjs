@@ -8,10 +8,12 @@ import {join, resolve, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {reviewPlayback} from './playback_browser.mjs';
 import {reviewReference} from './lgu_browser.mjs';
+import {reviewSetup} from './setup_browser.mjs';
 
 const out = process.env.RELIEFSIM_REVIEW_OUT
   ? pathToFileURL(resolve(process.env.RELIEFSIM_REVIEW_OUT) + sep)
   : new URL('../docs/evidence/', import.meta.url);
+const setupMode = process.argv.includes('--setup');
 const playbackMode = process.argv.find(arg => ['--playback', '--playback-single'].includes(arg));
 const referenceMode = process.argv.includes('--lgu');
 const baseUrl = new URL(process.env.RELIEFSIM_REVIEW_URL || 'http://127.0.0.1:8000');
@@ -44,6 +46,8 @@ try {
       if (value.error) p.reject(new Error(JSON.stringify(value.error)));
       else p.resolve(value.result);
     } else if (errors.length < 10) {
+      if (setupMode && value.method === 'Network.responseReceived' && value.params.response.status >= 400)
+        errors.push([value.params.response.status, value.params.response.url]);
       if (value.method === 'Runtime.exceptionThrown') errors.push(value.params.exceptionDetails);
       if (value.method === 'Runtime.consoleAPICalled' && value.params.type === 'error') {
         errors.push(value.params.args.map(arg => arg.value ?? arg.description));
@@ -72,7 +76,11 @@ try {
   await call('Network.setCacheDisabled', {cacheDisabled: true});
   await call('Network.setBlockedURLs', {urls: ['https://*']});
   await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
-  if (referenceMode) {
+  if (setupMode) {
+    const result = await reviewSetup({call, evaluate, waitFor, baseUrl, out});
+    console.log(JSON.stringify(result, null, 2));
+    if (errors.length) throw new Error(JSON.stringify(errors));
+  } else if (referenceMode) {
     const result = await reviewReference({call, evaluate, waitFor, pause, profile, baseUrl});
     console.log(JSON.stringify(result, null, 2));
     if (errors.length) throw new Error(JSON.stringify(errors));

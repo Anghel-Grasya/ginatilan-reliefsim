@@ -185,6 +185,20 @@ class APITests(unittest.TestCase):
         self.assertIn(b'"three":"./vendor/three.module.js"', page)
         self.assertNotIn(b'<script src="data.js"', page)
 
+    def test_setup_workflow_pages_and_assets_are_served(self):
+        for path in (
+            '/Frontend/simulationSetup/simulation.html',
+            '/Frontend/simulationSetup/route-preview.js',
+            '/Frontend/simulation-state.js',
+            '/Frontend/GIS/gis.html',
+            '/Frontend/GIS/gis-integration.js',
+            '/Frontend/Live%20Simulation/live-simulation.html',
+            '/Frontend/Live%20Simulation/live-simulation.js',
+            '/vendor/lucide.min.js',
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.request(path)[0], 200)
+
     def test_results_and_comparison_pages_are_served(self):
         pages = (
             ('/Frontend/results.html', b'Simulation Results'),

@@ -223,7 +223,8 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     if (document.hidden && player?.mode === 'running') $('playPause').click();
   });
 
-  $('runPython').onclick = async () => {
+  const runButton = $('runPython');
+  if (runButton) runButton.onclick = async () => {
     const origin = getState();
     if (origin.start === null || origin.end === null) {
       text('pythonStatus', 'Select a warehouse and a fixed receiving point, or load the connected demo.');
@@ -268,12 +269,11 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     text('pyMakespan', output.trips ? `${output.delivery_completed_min.toFixed(2)} min` : 'No deliveries');
   }
 
-  return {
-    clear: clearPlayback,
-    showReference(output, speed_kph) {
-      clearPlayback();
-      loadPlayback({...output, speed_kph}, true);
-      showSummary(output);
-    },
-  };
+  function showRun(output, speed_kph) {
+    clearPlayback();
+    loadPlayback({...output, speed_kph}, true);
+    showSummary(output);
+  }
+
+  return {clear: clearPlayback, showRun, showReference: showRun};
 }
