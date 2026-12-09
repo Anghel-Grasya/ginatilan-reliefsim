@@ -41,6 +41,16 @@ class TerrainTests(unittest.TestCase):
             pixels = decode_png(data)
             self.assertEqual((len(pixels), len(pixels[0])), (256, 256))
 
+    def test_imagery_matches_geographic_terrain_bounds(self):
+        imagery = json.loads((ROOT / 'imagery.json').read_text(encoding='utf-8'))
+        terrain = json.loads((ROOT / 'terrain.json').read_text(encoding='utf-8'))
+        image = (ROOT / imagery['file']).read_bytes()
+        self.assertEqual(imagery['crs'], 'EPSG:4326')
+        self.assertEqual(imagery['bounds'], terrain['bounds'])
+        self.assertEqual(hashlib.sha256(image).hexdigest(), imagery['sha256'])
+        self.assertEqual(image[:8], b'\x89PNG\r\n\x1a\n')
+        self.assertEqual(struct.unpack('>II', image[16:24]), (imagery['width'], imagery['height']))
+
     def test_buildings_have_original_way_ids_and_closed_geographic_rings(self):
         raw = json.loads((ROOT / 'osm-buildings-source.json').read_text(encoding='utf-8'))
         buildings = json.loads((ROOT / 'buildings.geojson').read_text(encoding='utf-8'))

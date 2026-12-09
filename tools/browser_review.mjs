@@ -4,11 +4,14 @@
 import {spawn} from 'node:child_process';
 import {mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join, resolve, sep} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {reviewPlayback} from './playback_browser.mjs';
 import {reviewReference} from './lgu_browser.mjs';
 
-const out = new URL('../docs/evidence/', import.meta.url);
+const out = process.env.RELIEFSIM_REVIEW_OUT
+  ? pathToFileURL(resolve(process.env.RELIEFSIM_REVIEW_OUT) + sep)
+  : new URL('../docs/evidence/', import.meta.url);
 const playbackMode = process.argv.find(arg => ['--playback', '--playback-single'].includes(arg));
 const referenceMode = process.argv.includes('--lgu');
 const baseUrl = new URL(process.env.RELIEFSIM_REVIEW_URL || 'http://127.0.0.1:8000');
@@ -40,7 +43,12 @@ try {
       pending.delete(value.id);
       if (value.error) p.reject(new Error(JSON.stringify(value.error)));
       else p.resolve(value.result);
-    } else if (value.method === 'Runtime.exceptionThrown' && errors.length < 10) errors.push(value.params.exceptionDetails);
+    } else if (errors.length < 10) {
+      if (value.method === 'Runtime.exceptionThrown') errors.push(value.params.exceptionDetails);
+      if (value.method === 'Runtime.consoleAPICalled' && value.params.type === 'error') {
+        errors.push(value.params.args.map(arg => arg.value ?? arg.description));
+      }
+    }
   };
   const call = (method, params = {}) => new Promise((resolve, reject) => {
     const request = ++id; pending.set(request, {resolve, reject});
@@ -77,7 +85,7 @@ try {
   const evidence = {browser: await call('Browser.getVersion'), views: [], errors};
   for (const mode of ['flat', 'terrain']) {
     await call('Network.emulateNetworkConditions', {offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1});
-    await call('Page.navigate', {url: new URL(mode === 'terrain' ? '/?view=terrain' : '/', baseUrl).href});
+    await call('Page.navigate', {url: new URL(mode === 'terrain' ? '/' : '/?view=flat', baseUrl).href});
     await waitFor('!!window.ReliefSimState');
     await evaluate('document.getElementById("loadDemo").click()');
     await waitFor('document.getElementById("routeStatus").textContent.includes("780 vertices")');
@@ -94,17 +102,50 @@ try {
     const screenshot = await call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
     writeFileSync(new URL(`${mode}.png`, out), Buffer.from(screenshot.data, 'base64'));
     if (mode === 'terrain') {
+      const readMap = () => evaluate(`window.ReliefSimDiagnostics([${view.state.start}, ${view.state.end}])`);
+      const beforeSwitch = await readMap();
+      await evaluate('document.getElementById("mapSatellite").click()');
+      await waitFor(`window.ReliefSimDiagnostics().mapMode === "satellite"`);
+      await pause(150);
+      const satellite = await readMap();
+      if (satellite.roadsVisible || satellite.sceneryVisible || satellite.vehiclesVisible
+          || JSON.stringify(satellite.roadNodeScreen) !== JSON.stringify(beforeSwitch.roadNodeScreen)) {
+        throw new Error('Satellite view changed layer alignment or left simulation overlays visible');
+      }
+      const satelliteImage = await call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
+      writeFileSync(new URL('satellite.png', out), Buffer.from(satelliteImage.data, 'base64'));
+      await evaluate('document.getElementById("mapRoads").click()');
+      await waitFor(`window.ReliefSimDiagnostics().mapMode === "roads" && !window.ReliefSimDiagnostics().cameraMoving`);
+      const roads = await readMap();
+      if (roads.view !== 'top' || !roads.roadsVisible || roads.sceneryVisible || roads.vehiclesVisible
+          || !roads.highlightedRoute) throw new Error('Road network view did not preserve the Python route');
+      const roadImage = await call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
+      writeFileSync(new URL('road-network.png', out), Buffer.from(roadImage.data, 'base64'));
+      await evaluate('document.getElementById("mapSimulation").click()');
+      await waitFor(`window.ReliefSimDiagnostics().mapMode === "simulation" && !window.ReliefSimDiagnostics().cameraMoving`);
+      const simulation = await readMap();
+      if (!simulation.sceneryVisible || !simulation.vehiclesVisible || simulation.sites !== 2
+          || simulation.vehicles.length !== beforeSwitch.vehicles.length) {
+        throw new Error('Switching layers lost the simulation objects');
+      }
+      view.mapModes = {satelliteCalls: satellite.calls, roadNetworkCalls: roads.calls,
+        alignedRoadNodes: beforeSwitch.roadNodeScreen.length, sitesInSimulation: simulation.sites};
       await evaluate('document.getElementById("viewBuildings").click()');
-      await pause(300);
+      await waitFor(`window.ReliefSimDiagnostics().view === "town" && !window.ReliefSimDiagnostics().cameraMoving`);
       const closeup = await call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
       writeFileSync(new URL('buildings.png', out), Buffer.from(closeup.data, 'base64'));
     }
-    // Top-down + return camera exercise; results and selections must survive.
-    await evaluate('document.getElementById("viewTop").click(); document.getElementById("viewIso").click()');
-    // Real pointer events exercise road selection with the active renderer.
+    // Top-down and isometric views must both preserve the active run.
+    await evaluate('document.getElementById("viewTop").click()');
+    await waitFor('window.ReliefSimDiagnostics().view === "top"');
+    await evaluate('document.getElementById("viewIso").click()');
+    await waitFor('window.ReliefSimDiagnostics().view === "iso" && !window.ReliefSimDiagnostics().cameraMoving');
+    // Use actual projected graph nodes in both views for the pointer smoke test.
     await evaluate('document.querySelector("[data-mode=block]").click()');
+    const nodes = [view.state.start, view.state.end];
+    const points = await evaluate(`window.ReliefSimDiagnostics(${JSON.stringify(nodes)}).roadNodeScreen`);
     let picked = null;
-    for (const [x, y] of [[830,458], [800,480], [495,680], [850,600], [820,470], [600,640]]) {
+    for (const [x, y] of points) {
       await call('Input.dispatchMouseEvent', {type: 'mouseMoved', x, y});
       await call('Input.dispatchMouseEvent', {type: 'mousePressed', x, y, button: 'left', clickCount: 1});
       await call('Input.dispatchMouseEvent', {type: 'mouseReleased', x, y, button: 'left', clickCount: 1});
@@ -126,14 +167,23 @@ try {
     evidence.views.push(view);
   }
   await call('Network.emulateNetworkConditions', {offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1});
+  await call('Network.setBlockedURLs', {urls: ['https://*', '*assets/gis/sentinel-2-2021.png']});
+  await call('Page.navigate', {url: baseUrl.href});
+  await waitFor('!!window.ReliefSimState && document.getElementById("sceneStatus").textContent.includes("shaded terrain")');
+  evidence.missingImageryFallback = await evaluate('window.ReliefSimDiagnostics()');
+  if (!evidence.missingImageryFallback.terrain || evidence.missingImageryFallback.imagery
+      || !evidence.missingImageryFallback.footprints) throw new Error('Imagery failure removed the terrain or buildings');
   await call('Network.setBlockedURLs', {urls: ['https://*', '*assets/gis/terrain.json']});
-  await call('Page.navigate', {url: new URL('/?view=terrain', baseUrl).href});
+  await call('Page.navigate', {url: baseUrl.href});
   await waitFor('!!window.ReliefSimState && document.getElementById("sceneStatus").textContent.includes("assets unavailable")');
   evidence.missingTerrainFallback = await evaluate('document.getElementById("sceneStatus").textContent');
   writeFileSync(new URL('browser-review.json', out), JSON.stringify(evidence, null, 2));
   console.log(JSON.stringify(evidence, null, 2));
+  const [flat, terrain] = evidence.views;
   if (errors.length || evidence.views.some(v => v.externalRequests.length || v.idleFrames !== 0
-      || !v.offlineCamera || !v.delivered.includes('500 packs'))) process.exitCode = 1;
+      || !v.offlineCamera || !v.delivered.includes('500 packs')) || flat.metrics.terrain
+      || !terrain.metrics.terrain || !terrain.metrics.imagery || terrain.metrics.footprints !== 286
+      || terrain.metrics.trees < 100 || terrain.metrics.trees > 2548) process.exitCode = 1;
   }
 } finally {
   socket?.close();

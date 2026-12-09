@@ -23,11 +23,11 @@ export function polygons(geometry) {
 }
 
 export const ROAD_STYLES = {
-  trunk: {color: '#ffc76b', width: 28},
-  secondary: {color: '#f294c5', width: 24},
-  tertiary: {color: '#9ec9ff', width: 20},
-  residential: {color: '#f1f2e4', width: 15},
-  service: {color: '#71d8cb', width: 13},
-  unclassified: {color: '#a49cfa', width: 15},
-  track: {color: '#b6c16a', width: 12},
+  trunk: {color: '#f4d198', width: 23},
+  secondary: {color: '#d7aba2', width: 19},
+  tertiary: {color: '#b7cad6', width: 16},
+  residential: {color: '#c9c5b9', width: 13},
+  service: {color: '#9bbeb1', width: 11},
+  unclassified: {color: '#b6aec6', width: 12},
+  track: {color: '#aa9d75', width: 9},
 };

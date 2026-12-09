@@ -12,15 +12,17 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .maptools{flex-wrap:wrap;padding:0 9px 10px}
 .maptools button{font-size:12px;padding:8px 12px}
 .scene-status{font-size:11px;color:#99dfc5;margin:0 9px 12px;min-height:18px}
-.mapwrap{flex:none;height:clamp(540px,72vh,840px);min-height:540px}
+.mapwrap{flex:none;height:clamp(460px,calc(100svh - 460px),820px);min-height:460px}
 #map{position:absolute;inset:0;height:100%;width:100%;cursor:grab}
 #map:active{cursor:grabbing}
 #sceneLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .scene-label{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding:4px 7px;border-radius:4px;background:#091b2cdd;border:1px solid #50727c;color:#e6fff3;font-size:10px}
 .scene-label[hidden]{display:none}
 .north-label{font-size:15px;font-weight:800;background:none;border:0}
-.boundary-label{color:#9ec3b6;font-size:10px}
-.facility-label{border-color:#64c6a5}
+.town-label{color:#fff9db;border-color:#b3a67c;font-size:11px;font-weight:700}
+.facility-label{border-color:var(--facility-color,#8fbcff);color:var(--facility-color,#dceaff);font-weight:700;
+  transform:translate(-50%,calc(-100% - 14px))}
+.facility-label::after{content:"";position:absolute;left:50%;top:100%;height:12px;border-left:1px solid var(--facility-color,#8fbcff)}
 .mapnote{font-size:10px;line-height:1.6;pointer-events:none;max-width:calc(100% - 32px)}
 .legend{right:16px;display:block;pointer-events:none;font-size:10px}
 #roadLegend{display:flex;flex-wrap:wrap;gap:8px 14px}
@@ -34,7 +36,25 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .playback-readout{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 13px;margin-top:9px;font-size:14px}
 #simClock{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;color:#a9f3db}
 .playback-rate{margin:4px 0 0;font-size:13px;color:#a9bcce}
-.vehicle-label{font-size:12px;font-weight:800;z-index:1}
+.vehicle-label{font-size:12px;font-weight:800;z-index:1;translate:var(--vehicle-offset,0px) 12px}
+.vehicle-phase{display:none;position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);
+  border:1px solid #658197;border-radius:5px;padding:4px 7px;background:#11263a;color:#f2f8ff;font-size:11px}
+.vehicle-label.show-phase{z-index:2}
+.vehicle-label.show-phase .vehicle-phase{display:block}
+.vehicle-label.is-followed{translate:0 -8px}
+.vehicle-label.is-followed .vehicle-phase{top:50%;left:calc(100% + 5px);transform:translateY(-50%)}
+.vehicle-label[data-phase="loading"] .vehicle-phase,.vehicle-label[data-phase="unloading"] .vehicle-phase{
+  background:#473219;border-color:#ffca7a;color:#ffe1a6}
+.vehicle-label[data-phase="delivered"] .vehicle-phase{background:#183d33;border-color:#81e6b3;color:#cef7dc}
+.map-modes button{font-size:13px;font-weight:750}
+.map-modes button[aria-pressed="true"]{background:#214e4b;border-color:#56d7b5;color:#e6fff6}
+.map-event{font-size:12px;margin:4px 0 0;color:#bcece0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map-event:empty{display:none}
+.playback-readout [data-mode="running"]{color:#9cface}
+.playback-readout [data-mode="paused"]{color:#ffdc9f}
+.playback-readout [data-mode="finished"]{color:#a9d6ff}
+.flat-fallback{align-self:flex-start;margin-top:12px;font-size:12px;padding:5px 8px}
+#roadLegend[hidden]+.overlay-legend{margin-top:0;border-top:0;padding-top:0}
 .live-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
 .live-stats div{background:#162a3c;border:1px solid #28475b;border-radius:7px;padding:8px}
 .live-stats dt,.unreachable span{font-size:13px;color:#b7cbdf}
@@ -65,4 +85,4 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .reference-actions select{display:block;margin:4px 0 0}
 .reference-actions button{font-size:13px}
 @media(min-width:1051px){.layout{grid-template-columns:280px minmax(350px,1fr) 260px}}
-@media(max-width:650px){.mapwrap{height:580px}.maptools{gap:5px}.legend{left:9px;right:9px;bottom:9px}.mapnote{left:9px;top:9px}.boundary-label{font-size:8px}}
+@media(max-width:650px){.mapwrap{height:580px}.maptools{gap:5px}.legend{left:9px;right:9px;bottom:9px}.mapnote{left:9px;top:9px}.town-label{font-size:9px}}
