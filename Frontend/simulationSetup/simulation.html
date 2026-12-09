@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Simulation Setup</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../shared.css">
+    <link rel="stylesheet" href="simulation.css">
+
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+</head>
+
+
+<body>
+
+
+<div class="app">
+
+
+<aside class="sidebar" id="sidebar">
+
+
+<div class="logo">
+
+<i data-lucide="map"></i>
+
+<div>
+<h2>Ginatilan</h2>
+<span>ReliefSim 3D</span>
+</div>
+
+</div>
+
+
+
+<p class="menu-title">MAIN</p>
+
+
+<nav>
+
+
+<a href="../Dashboard/dashboard.html">
+<i data-lucide="home"></i>
+Dashboard
+</a>
+
+
+<a href="simulation.html" class="active" aria-current="page">
+<i data-lucide="sliders-horizontal"></i>
+Simulation Setup
+</a>
+
+
+<a href="../GIS/gis.html">
+<i data-lucide="map"></i>
+GIS Road Network
+</a>
+
+
+<a href="../Live Simulation/live-simulation.html">
+<i data-lucide="play-circle"></i>
+Live 3D Simulation
+</a>
+
+
+<a>
+<i data-lucide="bar-chart"></i>
+Results
+</a>
+
+
+<a>
+<i data-lucide="layers"></i>
+Scenario Comparison
+</a>
+
+
+</nav>
+
+
+<p class="menu-title system">
+SYSTEM
+</p>
+
+
+<nav>
+
+<a>
+<i data-lucide="info"></i>
+About the Project
+</a>
+
+<a>
+<i data-lucide="settings"></i>
+Settings
+</a>
+
+
+</nav>
+
+
+</aside>
+
+
+
+
+
+<main class="content">
+
+
+<header>
+
+<button class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+<i data-lucide="menu"></i>
+</button>
+
+<div class="page-name">
+Simulation Setup
+</div>
+
+
+<div class="profile">
+
+<i data-lucide="bell"></i>
+
+<div class="avatar"></div>
+
+<span>
+Project Team
+</span>
+
+<i data-lucide="chevron-down"></i>
+
+</div>
+
+
+</header>
+
+
+
+
+
+<section class="title">
+
+<h1>
+Configure Simulation Scenario
+</h1>
+
+
+<p>
+Set the resources, vehicles, strategy, and conditions for the disaster relief simulation.
+</p>
+
+</section>
+
+
+
+
+
+<section class="steps">
+
+
+<div class="step active">
+<b class="step-number">1</b>
+<span>Scenario Details</span>
+</div>
+
+
+<div class="line"></div>
+
+
+<div class="step">
+<b class="step-number">2</b>
+<span>Resources & Vehicles</span>
+</div>
+
+
+<div class="line"></div>
+
+
+<div class="step">
+<b class="step-number">3</b>
+<span>Delivery Strategy</span>
+</div>
+
+
+<div class="line"></div>
+
+
+<div class="step">
+<b class="step-number">4</b>
+<span>Review & Start</span>
+</div>
+
+
+</section>
+
+
+
+
+
+<section class="layout">
+
+
+
+
+
+<div class="left">
+
+
+
+<div class="panel">
+
+
+<h3>
+Scenario Details
+</h3>
+
+
+<label for="scenarioName">
+Scenario Name
+</label>
+
+<input id="scenarioName" value="Hypothetical Interruption">
+
+
+
+<label>
+Scenario Description
+</label>
+
+
+<textarea>
+Hypothetical road scenario. 4 centers need 600 food packs; 400 packs available.
+</textarea>
+
+
+</div>
+
+
+
+
+
+
+
+<div class="panel">
+
+
+<h3>
+Vehicle Configuration
+</h3>
+
+<label for="vehicleCapacity">
+Capacity per vehicle (packs)
+</label>
+
+<input id="vehicleCapacity" type="number" min="1" value="100">
+
+
+<div class="vehicles">
+
+
+<button class="vehicle selected" data-vehicle-type="Truck">
+<i data-lucide="truck"></i>
+Truck
+</button>
+
+
+<button class="vehicle" data-vehicle-type="Car">
+<i data-lucide="car"></i>
+Car
+</button>
+
+
+<button class="vehicle" data-vehicle-type="Motorcycle">
+<i data-lucide="bike"></i>
+Motorcycle
+</button>
+
+
+</div>
+
+
+
+<div class="counter">
+
+<button id="minus">
+-
+</button>
+
+<span id="vehicleCount">
+2
+</span>
+
+<button id="plus">
++
+</button>
+
+</div>
+
+
+</div>
+
+
+
+
+
+
+
+
+<div class="panel">
+
+
+<h3>
+Delivery Strategy
+</h3>
+
+
+<div class="strategy">
+
+
+<div class="strategy-card selected">
+Closest-first
+</div>
+
+
+<div class="strategy-card">
+Highest-need-first
+</div>
+
+
+</div>
+
+
+</div>
+
+
+
+
+</div>
+
+
+
+
+
+
+
+
+
+<div class="right">
+
+
+
+<div class="panel">
+
+
+<h3>
+Disaster / Road Conditions
+</h3>
+
+
+
+<div class="conditions">
+
+
+<button data-road-condition="Normal">
+Open
+</button>
+
+
+<button class="selected" data-road-condition="Interrupted">
+Interrupted
+</button>
+
+
+<button data-road-condition="Under Clearing">
+Under Clearing
+</button>
+
+
+</div>
+
+
+</div>
+
+
+
+
+
+
+<div class="panel">
+
+
+<h3>
+Relief Resources
+</h3>
+
+
+<label for="availablePacks">
+Available Food Packs
+</label>
+
+
+<input id="availablePacks" type="number" min="0" value="400">
+
+
+</div>
+
+
+
+
+
+
+
+<div class="panel">
+
+
+<h3>
+Route & Locations Preview
+</h3>
+
+
+<div id="map">
+
+MAP PLACEHOLDER
+
+</div>
+
+
+</div>
+
+
+
+
+
+
+
+<div class="panel summary">
+
+
+<h3>
+Scenario Summary
+</h3>
+
+
+<p>
+Scenario Name:
+<b id="summaryScenarioName">Hypothetical Interruption</b>
+</p>
+
+
+<p>
+Vehicles:
+<b id="summaryVehicles">
+2 Trucks
+</b>
+</p>
+
+
+<p>
+Capacity:
+<b id="summaryCapacity">100 packs each</b>
+</p>
+
+
+<p>
+Road Condition:
+<b id="summaryCondition">Interrupted</b>
+</p>
+
+
+<p>
+Strategy:
+<b id="summaryStrategy">
+Closest-first
+</b>
+</p>
+
+
+</div>
+
+
+
+
+<button class="continue">
+Continue to GIS Road Network →
+</button>
+
+
+
+</div>
+
+
+
+
+
+</section>
+
+
+
+</main>
+
+
+</div>
+
+
+
+<script src="../simulation-state.js"></script>
+<script src="../shared.js"></script>
+<script src="simulation.js"></script>
+
+
+</body>
+
+</html>

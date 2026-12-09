@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>GIS Road Network</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="gis.css">
+<script type="importmap">{"imports":{"three":"../../vendor/three.module.js"}}</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body>
+
+<div class="app">
+
+<aside class="sidebar" id="sidebar">
+
+
+<div class="logo">
+
+<i data-lucide="map"></i>
+
+<div>
+<h2>Ginatilan</h2>
+<span>ReliefSim 3D</span>
+</div>
+
+</div>
+
+<p class="menu-title">
+MAIN
+</p>
+
+<nav>
+
+
+<a href="../Dashboard/dashboard.html">
+<i data-lucide="home"></i>
+Dashboard
+</a>
+
+
+<a href="../simulationSetup/simulation.html">
+<i data-lucide="sliders-horizontal"></i>
+Simulation Setup
+</a>
+
+
+<a href="gis.html" class="active" aria-current="page">
+<i data-lucide="map"></i>
+GIS Road Network
+</a>
+
+
+<a href="../Live Simulation/live-simulation.html">
+<i data-lucide="play-circle"></i>
+Live 3D Simulation
+</a>
+
+
+<a>
+<i data-lucide="bar-chart"></i>
+Results
+</a>
+
+
+<a>
+<i data-lucide="layers"></i>
+Scenario Comparison
+</a>
+
+
+</nav>
+
+<p class="menu-title system">
+SYSTEM
+</p>
+
+<nav>
+
+<a>
+<i data-lucide="info"></i>
+About the Project
+</a>
+
+<a>
+<i data-lucide="settings"></i>
+Settings
+</a>
+
+</nav>
+
+</aside>
+
+<main class="content">
+
+<header>
+
+<button class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+<i data-lucide="menu"></i>
+</button>
+
+<div class="page-name">
+GIS Road Network
+</div>
+
+<div class="profile">
+
+<i data-lucide="bell"></i>
+
+<div class="avatar"></div>
+
+<span>
+Project Team
+</span>
+
+<i data-lucide="chevron-down"></i>
+
+</div>
+
+</header>
+
+<section class="title">
+
+<h1>
+Road Network Analysis
+</h1>
+
+<p>
+Visualize road conditions, affected routes, and available pathways for relief delivery.
+</p>
+
+</section>
+
+<section class="gis-layout">
+
+<div class="map-panel">
+
+<div class="map-header">
+
+<h3>
+Ginatilan Map
+</h3>
+
+<div class="legend">
+
+<span>
+<div class="normal"></div>
+Normal Road
+</span>
+
+<span>
+<div class="blocked"></div>
+Blocked
+</span>
+
+<span>
+<div class="clearing"></div>
+Clearing
+</span>
+
+</div>
+
+</div>
+
+<div id="map" aria-label="Interactive Ginatilan road network map"></div>
+<p id="mapStatus" class="map-status" role="status">Loading existing GIS map…</p>
+
+</div>
+
+<div class="side-panel">
+
+<div class="panel">
+
+<h3>
+Road Controls
+</h3>
+
+<label>
+Scenario Condition
+</label>
+
+<select id="scenarioCondition">
+
+<option>
+Normal
+</option>
+
+<option>
+Interrupted
+</option>
+
+<option>
+Under Clearing
+</option>
+
+</select>
+
+<label>
+Map Action
+</label>
+
+<div class="map-actions" role="group" aria-label="Map click action">
+<button type="button" class="map-mode active" data-map-mode="start" data-map-control disabled>Warehouse</button>
+<button type="button" class="map-mode" data-map-mode="end" data-map-control disabled>Receiving point</button>
+<button type="button" class="map-mode" data-map-mode="block" data-map-control disabled>Block / reopen road</button>
+</div>
+
+<label>
+Road Filter
+</label>
+
+<button class="filter active">
+All Roads
+</button>
+
+<button class="filter">
+Affected Roads
+</button>
+
+<button class="filter">
+Available Routes
+</button>
+</div>
+
+<div class="panel">
+
+<h3>
+Road Information
+</h3>
+
+<div class="info">
+
+<span>
+Total Roads
+</span>
+
+<b>
+128
+</b>
+
+</div>
+
+<div class="info">
+
+<span>
+Affected Roads
+</span>
+
+<b>
+12
+</b>
+
+</div>
+
+<div class="info">
+
+<span>
+Available Routes
+</span>
+
+<b>
+94
+</b>
+
+</div>
+
+<p id="scenarioSummary" class="scenario-summary" role="status">Loading simulation scenario…</p>
+
+</div>
+
+<div class="panel">
+
+<h3>
+Selected Route
+</h3>
+
+<div id="selectedRoute" class="route-status" role="status">No route selected.</div>
+<button type="button" id="clearClosures" class="filter" data-map-control disabled>Clear illustrative closures</button>
+
+</div>
+</div>
+</section>
+</main>
+</div>
+
+<script src="../simulation-state.js"></script>
+<script src="../shared.js"></script>
+<script src="gis.js"></script>
+<script type="module" src="gis-integration.js"></script>
+
+</body>
+</html>
