@@ -55,8 +55,8 @@ function stepChart(series, maxX, maxY){
 // Helper: the sidebar is the same on both pages, so we build it once here.
 function renderSidebar(active){
   const items = [
-    ["Dashboard","index.html"],["Simulation Setup","#"],["GIS Road Network","#"],
-    ["Live 3D Simulation","#"],["Results","results.html"],["Scenario Comparison","comparison.html"]
+    ["Dashboard","../index.html"],["Simulation Setup","#"],["GIS Road Network","#"],
+    ["Live 3D Simulation","../index.html"],["Results","results.html"],["Scenario Comparison","comparison.html"]
   ];
   document.getElementById("sidebar").innerHTML =
     `<div class="brand">Ginatilan<br><span>ReliefSim</span> 3D</div>

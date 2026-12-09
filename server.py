@@ -18,6 +18,8 @@ PUBLIC_FILES = {
     '/web/api.js', '/web/scene.js', '/web/geo.mjs', '/web/playback.mjs', '/web/terrain.mjs',
     '/vendor/three.module.js', '/vendor/OrbitControls.js', '/vendor/THREE-LICENSE.txt',
     '/assets/gis/terrain.json', '/assets/gis/buildings.geojson', '/assets/gis/ATTRIBUTION.md',
+    '/Frontend/results.html', '/Frontend/comparison.html',
+    '/Frontend/mock-data.js', '/Frontend/reliefsim-pages.css',
 }
 
 

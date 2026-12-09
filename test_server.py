@@ -177,6 +177,26 @@ class APITests(unittest.TestCase):
         self.assertIn(b'"three":"./vendor/three.module.js"', page)
         self.assertNotIn(b'<script src="data.js"', page)
 
+    def test_results_and_comparison_pages_are_served(self):
+        pages = (
+            ('/Frontend/results.html', b'Simulation Results'),
+            ('/Frontend/comparison.html', b'Scenario Comparison'),
+        )
+        for path, marker in pages:
+            with self.subTest(path=path):
+                status, content_type, data = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertTrue(content_type.startswith('text/html'))
+                self.assertIn(marker, data)
+
+        for path in ('/Frontend/mock-data.js', '/Frontend/reliefsim-pages.css'):
+            with self.subTest(path=path):
+                status, _, data = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertGreater(len(data), 100)
+
+        self.assertEqual(self.request('/Frontend/private.txt')[0], 404)
+
     def test_fixed_playback_has_python_route_and_delivery_after_arrival(self):
         request = {
             'scenario_id': 'http-playback', 'start': 3215, 'destinations': [{'node': 2924, 'demand': 100}],
