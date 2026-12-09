@@ -9,7 +9,15 @@
 <div class="app">
   <aside class="sidebar" id="sidebar"></aside>
   <main class="main">
-    <div class="topbar"><span>Simulation › Results</span><span>Project Team</span></div>
+    <div class="topbar">
+      <span>Simulation › Results</span>
+      <div class="profile-menu">
+        <button id="project-info-toggle" class="profile-toggle" type="button" aria-expanded="false" aria-controls="project-info-menu">
+          <span>Project Team</span><span aria-hidden="true">▾</span>
+        </button>
+        <div id="project-info-menu" class="profile-dropdown" role="region" aria-label="About project and team information" hidden></div>
+      </div>
+    </div>
     <h1>Simulation Results</h1><span class="badge">MOCK DATA</span>
     <p class="subtitle">Performance and outcomes of the completed relief distribution run.</p>
 
@@ -37,6 +45,7 @@
   </main>
 </div>
 <script src="mock-data.js"></script>
+<script src="shared.js"></script>
 <script>
   renderSidebar("Results");
   const m = MOCK;

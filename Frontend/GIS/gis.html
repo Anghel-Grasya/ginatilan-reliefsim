@@ -112,17 +112,14 @@ Settings
 GIS Road Network
 </div>
 
-<div class="profile">
+<div class="profile profile-menu">
 
-<i data-lucide="bell"></i>
-
-<div class="avatar"></div>
-
-<span>
-Project Team
-</span>
-
-<i data-lucide="chevron-down"></i>
+<button id="project-info-toggle" class="profile-toggle" type="button" aria-expanded="false" aria-controls="project-info-menu">
+<div class="avatar" aria-hidden="true"></div>
+<span>Project Team</span>
+<i data-lucide="chevron-down" aria-hidden="true"></i>
+</button>
+<div id="project-info-menu" class="profile-dropdown" role="region" aria-label="About project and team information" hidden></div>
 
 </div>
 

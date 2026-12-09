@@ -19,6 +19,17 @@ body{background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,san
 /* main */
 .main{padding:18px 22px;max-width:1200px}
 .topbar{display:flex;justify-content:space-between;color:var(--muted);margin-bottom:14px}
+.profile-menu{position:relative;color:var(--text);font-size:13px}
+.profile-toggle{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:4px 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;cursor:pointer;font:inherit}
+.profile-toggle:hover,.profile-toggle[aria-expanded="true"]{background:var(--panel2)}
+.profile-toggle .avatar{width:26px;height:26px;border-radius:50%;background:var(--teal)}
+.profile-toggle svg{width:16px;height:16px}
+.profile-dropdown{position:absolute;z-index:30;top:calc(100% + 8px);right:0;width:min(330px,calc(100vw - 32px));padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:0 12px 32px #0008;color:var(--text);text-align:left}
+.profile-dropdown[hidden]{display:none}
+.profile-dropdown section+section{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.profile-dropdown h2{margin:0 0 6px;font-size:14px;line-height:1.35}
+.profile-dropdown p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.profile-dropdown p+p{margin-top:6px}
 h1{font-size:24px;display:inline-block;margin-right:10px}
 .badge{background:#0f3a3a;color:var(--teal);font-size:10px;padding:3px 8px;border-radius:4px}
 .subtitle{color:var(--muted);margin:4px 0 14px}
