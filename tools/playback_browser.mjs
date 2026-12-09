@@ -230,7 +230,7 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   assert.equal(await read('pyDeliveries'), '500 packs / 5 trips');
   evidence.flat = await read('sceneStatus');
 
-  await call('Page.navigate', {url: baseUrl.href});
+  await call('Page.navigate', {url: new URL('/index.html', baseUrl).href});
   await waitFor('!!window.ReliefSimState');
   await click('runMapDemo');
   await status('running');

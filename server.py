@@ -4,7 +4,7 @@ import json
 import os
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, quote, unquote
 from simulation import RoadGraph,simulate
 from gis import world_data, validate_selection
 from lgu_scenario import reference_scenario
@@ -12,8 +12,9 @@ from lgu_scenario import reference_scenario
 ROOT=Path(__file__).resolve().parent
 GRAPH=RoadGraph()
 WORLD=world_data(GRAPH)
+DASHBOARD = '/Frontend/Dashboard/dashboard.html'
 PUBLIC_FILES = {
-    '/', '/index.html', '/style.css', '/app.js', '/python-ui.js', '/lgu-ui.js',
+    '/index.html', '/style.css', '/app.js', '/python-ui.js', '/lgu-ui.js',
     '/ginatilan_boundary.geojson', '/ginatilan_roads_clipped.geojson',
     '/web/api.js', '/web/scene.js', '/web/geo.mjs', '/web/playback.mjs', '/web/terrain.mjs', '/web/landscape.js',
     '/vendor/three.module.js', '/vendor/OrbitControls.js', '/vendor/THREE-LICENSE.txt',
@@ -22,12 +23,12 @@ PUBLIC_FILES = {
     '/Frontend/results.html', '/Frontend/comparison.html',
     '/Frontend/mock-data.js', '/Frontend/reliefsim-pages.css',
     '/Frontend/shared.css', '/Frontend/shared.js', '/Frontend/simulation-state.js',
-    '/Frontend/Dashboard/dashboard.html', '/Frontend/Dashboard/dashboard.css', '/Frontend/Dashboard/dashboard.js',
+    DASHBOARD, '/Frontend/Dashboard/dashboard.css', '/Frontend/Dashboard/dashboard.js',
     '/Frontend/simulationSetup/simulation.html', '/Frontend/simulationSetup/simulation.css',
     '/Frontend/simulationSetup/simulation.js', '/Frontend/simulationSetup/route-preview.js',
     '/Frontend/GIS/gis.html', '/Frontend/GIS/gis.css', '/Frontend/GIS/gis-integration.js',
-    '/Frontend/Live%20Simulation/live-simulation.html', '/Frontend/Live%20Simulation/live-simulation.css',
-    '/Frontend/Live%20Simulation/live-simulation.js',
+    '/Frontend/Live Simulation/live-simulation.html', '/Frontend/Live Simulation/live-simulation.css',
+    '/Frontend/Live Simulation/live-simulation.js',
     '/assets/gis/imagery.json', '/assets/gis/sentinel-2-2021.png',
 }
 
@@ -47,12 +48,33 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(ROOT),**kwargs)
 
     def send_head(self):
-        # SimpleHTTPRequestHandler also handles HEAD here. Keep local source files
-        # and directory listings outside the static web surface.
-        if urlsplit(self.path).path not in PUBLIC_FILES:
+        raw_path, _, query = self.path.partition('?')
+        path = unquote(raw_path)
+        if path == '/':
+            # Preserve bookmarks for the original standalone simulator.
+            if {'view', 'scenario'} & parse_qs(query).keys():
+                path = '/index.html'
+            else:
+                self.send_response(302)
+                self.send_header('Location', DASHBOARD)
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return None
+        if path not in PUBLIC_FILES:
             self.send_error(404)
             return None
-        return super().send_head()
+        file = ROOT / path.lstrip('/')
+        if not file.is_file() or file.resolve() != file:
+            self.send_error(404)
+            return None
+
+        # Serve the allowlisted spelling through the standard GET/HEAD handler.
+        original_path = self.path
+        try:
+            self.path = quote(path)
+            return super().send_head()
+        finally:
+            self.path = original_path
 
     def do_GET(self):
         if self.path == '/api/world':

@@ -10,11 +10,8 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
     field.value = ${JSON.stringify(input)};
     field.dispatchEvent(new Event('input', {bubbles: true}));
   })()`);
-  const page = async (path, ready) => {
-    await call('Page.navigate', {url: new URL(path, baseUrl).href});
-    await waitFor(`location.pathname === ${JSON.stringify(path)} && (${ready})`);
-  };
   const allWidths = [];
+  const dashboardPath = '/Frontend/Dashboard/dashboard.html';
   const setupPath = '/Frontend/simulationSetup/simulation.html';
   const livePath = '/Frontend/Live%20Simulation/live-simulation.html';
   const setupReady = "!document.getElementById('mapLegend')?.hidden && !!document.querySelector('#sidebar svg')";
@@ -46,7 +43,30 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
     writeFileSync(new URL(filename, out), Buffer.from(data, 'base64'));
   }
 
-  await page(setupPath, setupReady);
+  await call('Page.navigate', {url: new URL('/', baseUrl).href});
+  await waitFor(`location.pathname === '${dashboardPath}' && document.readyState === 'complete'`);
+  const dashboard = await evaluate(`({
+    background: getComputedStyle(document.body).backgroundColor,
+    accent: getComputedStyle(document.querySelector('.sidebar .active')).backgroundColor,
+    hero: getComputedStyle(document.querySelector('.hero')).backgroundImage,
+    icons: document.querySelectorAll('.sidebar svg').length,
+    scriptsReady: !!window.ReliefSimSimulationState,
+  })`);
+  assert.equal(dashboard.background, 'rgb(6, 21, 29)');
+  assert.equal(dashboard.accent, 'rgb(20, 201, 174)');
+  assert.match(dashboard.hero, /^linear-gradient/);
+  assert.ok(dashboard.icons > 0 && dashboard.scriptsReady);
+  await screenshot('dashboard-hotfix.png');
+  await click('.hero .secondary');
+  await waitFor("document.querySelector('.scenario-modal .close-modal')");
+  await click('.scenario-modal .close-modal');
+
+  await click('.sidebar a[href="../results.html"]');
+  await waitFor("location.pathname === '/Frontend/results.html' && document.querySelector('#sidebar .nav a')");
+  await click('.actions a[href="comparison.html"]');
+  await waitFor("location.pathname === '/Frontend/comparison.html' && document.querySelector('#sidebar .nav a')");
+  await click('#sidebar a[href="simulationSetup/simulation.html"]');
+  await waitFor(`location.pathname === '${setupPath}' && (${setupReady})`);
   assert.match(await read('mapStatus'), /road features.*Choose warehouse and receiving points/);
   assert.equal(await read('summaryWarehouse'), 'Choose in GIS');
   await click('#runSimulation');
@@ -165,7 +185,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   for (const [strategy, label] of [['priority', 'Highest-need-first'], ['nearest', 'Closest-first']]) {
     await click(`[name=strategy][value="${label}"]`);
     await click('#runSimulation');
-    await waitFor(`location.pathname === '${livePath}' && document.getElementById('playbackStatus')?.dataset.mode === 'ready'`);
+    await waitFor(`location.pathname === '${livePath}' && document.getElementById('playbackStatus')?.dataset.mode === 'ready'`, 90000);
     const run = await evaluate('window.ReliefSimSimulationState.getPreviewRun()');
     const python = await fetch(new URL('/api/simulate', baseUrl), {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -180,6 +200,12 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
     await click('#playStart');
     await waitFor("document.getElementById('playbackEvents').children.length > 0");
     assert.match(await read('playbackEvents'), /Loading started/);
+    if (strategy === 'priority') {
+      await waitFor("document.getElementById('vehicleRows').textContent.includes('Outbound')");
+      assert.match(await read('playbackEvents'), /Departed/);
+      assert.ok(await evaluate("document.getElementById('map').width > 0 && !!document.querySelector('#sceneLabels .vehicle-label')"));
+      await screenshot('live-simulation-hotfix.png');
+    }
     await click('#playPause');
     assert.equal(await evaluate("document.getElementById('playbackStatus').dataset.mode"), 'paused');
     runs.push({strategy, delivered: run.result.delivered, events: run.result.playback.events.length});
@@ -189,5 +215,5 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
 
   const links = await evaluate("Promise.all([...document.querySelectorAll('.sidebar a')].map(async a => [(await fetch(a.href)).status, a.pathname]))");
   assert.ok(links.every(([status]) => status === 200), JSON.stringify(links));
-  return {viewports: allWidths, gis: expected, runs, links};
+  return {dashboard, viewports: allWidths, gis: expected, runs, links};
 }
