@@ -17,9 +17,17 @@ PUBLIC_FILES = {
     '/ginatilan_boundary.geojson', '/ginatilan_roads_clipped.geojson',
     '/web/api.js', '/web/scene.js', '/web/geo.mjs', '/web/playback.mjs', '/web/terrain.mjs', '/web/landscape.js',
     '/vendor/three.module.js', '/vendor/OrbitControls.js', '/vendor/THREE-LICENSE.txt',
+    '/vendor/lucide.min.js', '/vendor/LUCIDE-LICENSE.txt',
     '/assets/gis/terrain.json', '/assets/gis/buildings.geojson', '/assets/gis/ATTRIBUTION.md',
     '/Frontend/results.html', '/Frontend/comparison.html',
     '/Frontend/mock-data.js', '/Frontend/reliefsim-pages.css',
+    '/Frontend/shared.css', '/Frontend/shared.js', '/Frontend/simulation-state.js',
+    '/Frontend/Dashboard/dashboard.html', '/Frontend/Dashboard/dashboard.css', '/Frontend/Dashboard/dashboard.js',
+    '/Frontend/simulationSetup/simulation.html', '/Frontend/simulationSetup/simulation.css',
+    '/Frontend/simulationSetup/simulation.js', '/Frontend/simulationSetup/route-preview.js',
+    '/Frontend/GIS/gis.html', '/Frontend/GIS/gis.css', '/Frontend/GIS/gis-integration.js',
+    '/Frontend/Live%20Simulation/live-simulation.html', '/Frontend/Live%20Simulation/live-simulation.css',
+    '/Frontend/Live%20Simulation/live-simulation.js',
     '/assets/gis/imagery.json', '/assets/gis/sentinel-2-2021.png',
 }
 

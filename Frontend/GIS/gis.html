@@ -7,14 +7,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>GIS Road Network</title>
+<link rel="icon" href="data:,">
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared.css">
 <link rel="stylesheet" href="gis.css">
 <script type="importmap">{"imports":{"three":"../../vendor/three.module.js"}}</script>
-<script src="https://unpkg.com/lucide@latest"></script>
+<script defer src="../../vendor/lucide.min.js"></script>
 </head>
 
 <body>
@@ -66,13 +64,13 @@ Live 3D Simulation
 </a>
 
 
-<a>
+<a href="../results.html">
 <i data-lucide="bar-chart"></i>
 Results
 </a>
 
 
-<a>
+<a href="../comparison.html">
 <i data-lucide="layers"></i>
 Scenario Comparison
 </a>
@@ -162,11 +160,6 @@ Normal Road
 Blocked
 </span>
 
-<span>
-<div class="clearing"></div>
-Clearing
-</span>
-
 </div>
 
 </div>
@@ -184,9 +177,7 @@ Clearing
 Road Controls
 </h3>
 
-<label>
-Scenario Condition
-</label>
+<label for="scenarioCondition">Scenario Condition</label>
 
 <select id="scenarioCondition">
 
@@ -214,21 +205,7 @@ Map Action
 <button type="button" class="map-mode" data-map-mode="block" data-map-control disabled>Block / reopen road</button>
 </div>
 
-<label>
-Road Filter
-</label>
-
-<button class="filter active">
-All Roads
-</button>
-
-<button class="filter">
-Affected Roads
-</button>
-
-<button class="filter">
-Available Routes
-</button>
+<p>Choose a map action, then click an existing road. Facilities and closures are hypothetical.</p>
 </div>
 
 <div class="panel">
@@ -239,37 +216,15 @@ Road Information
 
 <div class="info">
 
-<span>
-Total Roads
-</span>
-
-<b>
-128
-</b>
+<span>GIS road features</span>
+<b id="gisRoadCount">—</b>
 
 </div>
 
 <div class="info">
 
-<span>
-Affected Roads
-</span>
-
-<b>
-12
-</b>
-
-</div>
-
-<div class="info">
-
-<span>
-Available Routes
-</span>
-
-<b>
-94
-</b>
+<span>Marked closures</span>
+<b id="gisClosureCount">—</b>
 
 </div>
 
@@ -285,6 +240,7 @@ Selected Route
 
 <div id="selectedRoute" class="route-status" role="status">No route selected.</div>
 <button type="button" id="clearClosures" class="filter" data-map-control disabled>Clear illustrative closures</button>
+<p><a href="../simulationSetup/simulation.html">Return to Simulation Setup</a></p>
 
 </div>
 </div>
@@ -294,7 +250,6 @@ Selected Route
 
 <script src="../simulation-state.js"></script>
 <script src="../shared.js"></script>
-<script src="gis.js"></script>
 <script type="module" src="gis-integration.js"></script>
 
 </body>

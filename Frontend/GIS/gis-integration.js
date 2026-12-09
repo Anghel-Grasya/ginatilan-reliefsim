@@ -8,6 +8,8 @@ const conditionSelect = byId("scenarioCondition");
 const routeStatus = byId("selectedRoute");
 const scenarioStatus = byId("scenarioSummary");
 const mapStatus = byId("mapStatus");
+const roadCount = byId("gisRoadCount");
+const closureCount = byId("gisClosureCount");
 const modeButtons = [...document.querySelectorAll("[data-map-mode]")];
 const clearButton = byId("clearClosures");
 
@@ -15,6 +17,7 @@ let scene;
 let world;
 let state = stateStore.getState();
 let mode = "start";
+let graphId;
 let start = null;
 let end = null;
 let route = null;
@@ -43,6 +46,11 @@ function renderScenario(nextState) {
         "The route service calculates shortest paths; delivery strategy is not applied to routing.";
 
     renderRouteStatus();
+}
+
+function saveSelection() {
+    stateStore.updateScenario({gisSelection: {graphId, start, end, blocked: [...blockedEdges]}, selectedRoute: null});
+    closureCount.textContent = blockedEdges.size.toLocaleString();
 }
 
 function renderRouteStatus() {
@@ -112,6 +120,8 @@ function pick(selection) {
         showSelection();
     }
 
+    scene.showRoute([]);
+    saveSelection();
     renderRouteStatus();
     if (start !== null && end !== null) calculateRoute();
     else if (mode !== "block") mapStatus.textContent = describePick(selection);
@@ -120,6 +130,12 @@ function pick(selection) {
 async function calculateRoute() {
     if (start === null || end === null) {
         routeMessage = "Select a Warehouse and Receiving point on the map before calculating a route.";
+        renderRouteStatus();
+        return;
+    }
+
+    if (start === end) {
+        routeMessage = "Choose distinct warehouse and receiving points.";
         renderRouteStatus();
         return;
     }
@@ -163,7 +179,9 @@ function clearClosures() {
     scene.showBlocks(blockedEdges);
     route = null;
     routeMessage = "";
-    stateStore.updateSelectedRoute(null);
+    routeRevision++;
+    scene.showRoute([]);
+    saveSelection();
     renderRouteStatus();
     mapStatus.textContent = "Illustrative road closures cleared.";
     if (start !== null && end !== null) calculateRoute();
@@ -201,14 +219,21 @@ async function initializeMap() {
     try {
         world = await loadWorld();
         scene = new GISScene(canvas, labelLayer, world, pick);
+        const selected = stateStore.getGISSelection(world);
+        ({graphId, start, end} = selected);
+        for (const id of selected.blocked) blockedEdges.add(id);
+        scene.showBlocks(blockedEdges);
+        showSelection();
+        roadCount.textContent = world.metadata.road_features.toLocaleString();
+        saveSelection();
         document.querySelectorAll("[data-map-control]").forEach(control => {
             control.disabled = false;
         });
         renderScenario(stateStore.getState());
-        stateStore.updateSelectedRoute(null);
         mapStatus.textContent =
             `Existing GIS map ready · ${world.metadata.road_features} road features loaded.`;
         renderRouteStatus();
+        if (start !== null && end !== null) calculateRoute();
     } catch (error) {
         mapStatus.textContent =
             `GIS data unavailable. Start the project backend with "python server.py" from the repository root, ` +
@@ -218,4 +243,7 @@ async function initializeMap() {
     }
 }
 
+window.addEventListener("pageshow", event => {
+    if (event.persisted) window.location.reload();
+});
 initializeMap();

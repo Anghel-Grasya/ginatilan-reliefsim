@@ -1,5 +1,6 @@
 (() => {
     const storageKey = "ginatilan-reliefsim.simulation-state";
+    const runKey = "ginatilan-reliefsim.preview-run";
     const updateEvent = "reliefsim:simulation-state";
     const capacityDefaults = {
         Truck: 100,
@@ -8,6 +9,7 @@
     };
     const defaults = {
         scenarioName: "Hypothetical Interruption",
+        scenarioDescription: "",
         vehicleType: "Truck",
         vehicleCount: 2,
         capacityPerVehicle: 100,
@@ -15,12 +17,22 @@
         strategy: "Closest-first",
         roadCondition: "Interrupted",
         selectedRoute: null,
+        gisSelection: null,
     };
 
     function positiveInteger(value, fallback, allowZero) {
         const number = Number(value);
         const minimum = allowZero ? 0 : 1;
         return Number.isInteger(number) && number >= minimum ? number : fallback;
+    }
+
+    function normalizeSelection(value) {
+        if (typeof value?.graphId !== "string") return null;
+        const node = id => Number.isInteger(id) && id >= 0 ? id : null;
+        const blocked = Array.isArray(value.blocked)
+            ? [...new Set(value.blocked.filter(id => node(id) !== null))]
+            : [];
+        return {graphId: value.graphId, start: node(value.start), end: node(value.end), blocked};
     }
 
     function normalize(value) {
@@ -54,6 +66,7 @@
             scenarioName: typeof source.scenarioName === "string"
                 ? source.scenarioName
                 : defaults.scenarioName,
+            scenarioDescription: typeof source.scenarioDescription === "string" ? source.scenarioDescription : "",
             vehicleType,
             vehicleCount,
             capacityPerVehicle,
@@ -63,6 +76,7 @@
             strategy,
             roadCondition,
             selectedRoute,
+            gisSelection: normalizeSelection(source.gisSelection),
         };
     }
 
@@ -70,6 +84,7 @@
         return {
             ...current,
             selectedRoute: current.selectedRoute ? { ...current.selectedRoute } : null,
+            gisSelection: normalizeSelection(current.gisSelection),
         };
     }
 
@@ -146,6 +161,31 @@
 
     window.ReliefSimSimulationState = Object.freeze({
         getState: copyState,
+        isPersisted() {
+            try {
+                return localStorage.getItem(storageKey) === JSON.stringify(current);
+            } catch {
+                return false;
+            }
+        },
+        getGISSelection(world) {
+            const graphId = world?.metadata.sha256["ginatilan_roads_clipped.geojson"];
+            const selection = current.gisSelection;
+            if (!graphId || graphId !== selection?.graphId) return {graphId, start: null, end: null, blocked: []};
+            const validNode = id => id !== null && id < world.nodes.length ? id : null;
+            return {
+                graphId,
+                start: validNode(selection.start),
+                end: validNode(selection.end),
+                blocked: selection.blocked.filter(id => id < world.edges.length),
+            };
+        },
+        savePreviewRun(run) {
+            sessionStorage.setItem(runKey, JSON.stringify(run));
+        },
+        getPreviewRun() {
+            return JSON.parse(sessionStorage.getItem(runKey));
+        },
         updateScenario,
         updateVehicleCount: vehicleCount => updateScenario({ vehicleCount }),
         updateRoadCondition: roadCondition => updateScenario({ roadCondition }),
