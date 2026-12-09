@@ -4,9 +4,7 @@
     overflow: hidden;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-panel);
-    background:
-        linear-gradient(90deg, #09202b 20%, rgb(9 32 43 / 72%)),
-        url("../assets/ginatilan.jpg") center / cover;
+    background: linear-gradient(90deg, #09202b 20%, rgb(9 32 43 / 72%));
 }
 
 .hero-text small {

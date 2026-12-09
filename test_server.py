@@ -28,15 +28,15 @@ class APITests(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join()
 
-    def request(self, path, payload=None, method=None, headers=None):
+    def request(self, path, payload=None, method=None, headers=None, response_header='Content-Type'):
         connection = http.client.HTTPConnection(*self.server.server_address, timeout=5)
         body = None if payload is None else json.dumps(payload)
         connection.request(method or ('GET' if payload is None else 'POST'), path, body,
                            {'Content-Type': 'application/json', **(headers or {})})
         response = connection.getresponse()
-        status, content_type, data = response.status, response.getheader('Content-Type'), response.read()
+        status, header, data = response.status, response.getheader(response_header), response.read()
         connection.close()
-        return status, content_type, data
+        return status, header, data
 
     def test_world_contract(self):
         status, _, data = self.request('/api/world')
@@ -47,7 +47,9 @@ class APITests(unittest.TestCase):
         self.assertEqual(world['edges'], [list(edge) for edge in GRAPH.edges])
 
     def test_private_kit_and_directory_listings_are_unavailable(self):
-        for path in ('/Ginatilan_LGU_Integration_Kit/', '/data/lgu_private/',
+        for path in ('/Frontend/', '/Frontend/Dashboard/', '/.git/HEAD', '/server.py', '/simulation.py',
+                     '/Frontend/%2e%2e/.git/HEAD', '/Frontend/%2e%2e%5cserver.py',
+                     '/Ginatilan_LGU_Integration_Kit/', '/data/lgu_private/',
                      '/Ginatilan_LGU_Integration_Kit/affected_population_odette_2021.csv',
                      '/%47inatilan_LGU_Integration_Kit/affected_population_odette_2021.csv',
                      '/assets/../Ginatilan_LGU_Integration_Kit/scenario_candidate_odette_2021.json'):
@@ -180,10 +182,41 @@ class APITests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertTrue(content_type.startswith('text/javascript'))
                 self.assertGreater(len(data), 100)
-        status, _, page = self.request('/')
+        status, _, page = self.request('/index.html')
         self.assertEqual(status, 200)
         self.assertIn(b'"three":"./vendor/three.module.js"', page)
         self.assertNotIn(b'<script src="data.js"', page)
+
+    def test_homepage_redirects_to_canonical_dashboard(self):
+        dashboard = '/Frontend/Dashboard/dashboard.html'
+        for method in ('GET', 'HEAD'):
+            with self.subTest(method=method):
+                self.assertEqual(self.request('/', method=method, response_header='Location'),
+                                 (302, dashboard, b''))
+        status, mime, page = self.request(dashboard)
+        self.assertEqual((status, mime), (200, 'text/html'))
+        self.assertIn(b'/Frontend/Dashboard/dashboard.css', page)
+        self.assertIn(b'/Frontend/Dashboard/dashboard.js', page)
+        for path in ('/?view=flat', '/?scenario=odette'):
+            status, _, page = self.request(path)
+            self.assertEqual(status, 200)
+            self.assertIn(b'<canvas id="map"', page)
+
+    def test_required_frontend_assets_are_served(self):
+        styles = ('/Frontend/shared.css', '/Frontend/Dashboard/dashboard.css',
+                  '/Frontend/simulationSetup/simulation.css', '/Frontend/GIS/gis.css',
+                  '/Frontend/Live%20Simulation/live-simulation.css', '/Frontend/reliefsim-pages.css')
+        scripts = ('/Frontend/shared.js', '/Frontend/simulation-state.js', '/Frontend/Dashboard/dashboard.js',
+                   '/Frontend/simulationSetup/simulation.js', '/Frontend/simulationSetup/route-preview.js',
+                   '/Frontend/GIS/gis-integration.js', '/Frontend/Live%20Simulation/live-simulation.js',
+                   '/Frontend/mock-data.js', '/vendor/lucide.min.js')
+        for paths, mime in ((styles, 'text/css'), (scripts, 'text/javascript')):
+            for path in paths:
+                with self.subTest(path=path):
+                    status, content_type, body = self.request(path)
+                    self.assertEqual((status, content_type), (200, mime))
+                    self.assertTrue(body)
+                    self.assertEqual(self.request(path, method='HEAD'), (200, mime, b''))
 
     def test_setup_workflow_pages_and_assets_are_served(self):
         for path in (

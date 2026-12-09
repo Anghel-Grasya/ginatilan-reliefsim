@@ -63,12 +63,16 @@ try {
     if (value.exceptionDetails) throw new Error(JSON.stringify(value.exceptionDetails));
     return value.result.value;
   };
-  const waitFor = async expression => {
-    for (let i = 0; i < 100; i++) {
+  const waitFor = async (expression, timeout = 30000) => {
+    const deadline = Date.now() + timeout;
+    do {
       if (await evaluate(expression)) return;
       await pause(100);
-    }
-    throw new Error(`Timed out: ${expression}`);
+    } while (Date.now() < deadline);
+    const context = await evaluate(`({url: location.href, scene: document.getElementById('sceneStatus')?.textContent,
+      setup: document.getElementById('setupStatus')?.textContent,
+      playback: document.getElementById('playbackStatus')?.textContent})`);
+    throw new Error(`Timed out: ${expression}\n${JSON.stringify({context, errors})}`);
   };
   await call('Runtime.enable');
   await call('Performance.enable');
@@ -93,7 +97,7 @@ try {
   const evidence = {browser: await call('Browser.getVersion'), views: [], errors};
   for (const mode of ['flat', 'terrain']) {
     await call('Network.emulateNetworkConditions', {offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1});
-    await call('Page.navigate', {url: new URL(mode === 'terrain' ? '/' : '/?view=flat', baseUrl).href});
+    await call('Page.navigate', {url: new URL(mode === 'terrain' ? '/index.html' : '/index.html?view=flat', baseUrl).href});
     await waitFor('!!window.ReliefSimState');
     await evaluate('document.getElementById("loadDemo").click()');
     await waitFor('document.getElementById("routeStatus").textContent.includes("780 vertices")');
@@ -176,13 +180,13 @@ try {
   }
   await call('Network.emulateNetworkConditions', {offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1});
   await call('Network.setBlockedURLs', {urls: ['https://*', '*assets/gis/sentinel-2-2021.png']});
-  await call('Page.navigate', {url: baseUrl.href});
+  await call('Page.navigate', {url: new URL('/index.html', baseUrl).href});
   await waitFor('!!window.ReliefSimState && document.getElementById("sceneStatus").textContent.includes("shaded terrain")');
   evidence.missingImageryFallback = await evaluate('window.ReliefSimDiagnostics()');
   if (!evidence.missingImageryFallback.terrain || evidence.missingImageryFallback.imagery
       || !evidence.missingImageryFallback.footprints) throw new Error('Imagery failure removed the terrain or buildings');
   await call('Network.setBlockedURLs', {urls: ['https://*', '*assets/gis/terrain.json']});
-  await call('Page.navigate', {url: baseUrl.href});
+  await call('Page.navigate', {url: new URL('/index.html', baseUrl).href});
   await waitFor('!!window.ReliefSimState && document.getElementById("sceneStatus").textContent.includes("assets unavailable")');
   evidence.missingTerrainFallback = await evaluate('document.getElementById("sceneStatus").textContent');
   writeFileSync(new URL('browser-review.json', out), JSON.stringify(evidence, null, 2));

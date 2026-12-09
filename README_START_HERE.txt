@@ -15,7 +15,9 @@ START (Windows PowerShell)
    & 'C:/Program Files/QGIS 3.44.15/apps/Python312/python.exe' server.py
 3. Open http://127.0.0.1:8000 in current Chrome or Edge (WebGL2 required).
    Do not double-click index.html. The Python APIs require the local server.
-4. Click Load connected GIS demo. A Python-generated 14.28 km route appears
+4. From the Dashboard, open Simulation Setup to prepare a Live 3D Simulation run.
+   For the standalone demo below, open http://127.0.0.1:8000/index.html and
+   click Load connected GIS demo. A Python-generated 14.28 km route appears
    between two illustrative facilities on the actual Ginatilan GIS network.
 5. Try Top-down / Isometric 3D, drag to orbit, right-drag to pan, scroll to zoom.
 6. Select Warehouse / Receiving point, then click near a road to change a site.
@@ -31,8 +33,8 @@ START (Windows PowerShell)
 See docs/MILESTONE_3_PLAYBACK.md for the walkthrough and verification.
 
 OFFLINE 3D TERRAIN
-The default view at http://127.0.0.1:8000/ includes offline elevation,
-Sentinel-2 imagery and OSM buildings. Choose Flat map (/?view=flat) for the grid.
+The standalone view at http://127.0.0.1:8000/index.html includes offline elevation,
+Sentinel-2 imagery and OSM buildings. Choose Flat fallback for the grid.
 Use Town centre for a close look at OSM footprints with illustrative heights.
 Both views use the same Python graph IDs, routing and event results. The demo
 runs with local files. Source terms and limitations are in assets/gis/ATTRIBUTION.md.
