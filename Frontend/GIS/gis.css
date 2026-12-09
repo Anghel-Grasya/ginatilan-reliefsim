@@ -22,7 +22,7 @@
 }
 .map-header button, .map-actions button { margin: 0; padding: 6px 9px; }
 .map-actions { margin: 9px 0; }
-.map-views button[aria-pressed="true"], .map-actions button.active, #runGISPlan {
+.map-views button[aria-pressed="true"], #gisTerrainCamera button[aria-pressed="true"], .map-actions button.active, #runGISPlan {
     border-color: var(--color-accent);
     background: var(--color-accent);
     color: var(--color-accent-ink);
@@ -70,6 +70,8 @@
 .gis-labels .facility-label { border-color: var(--facility-color); color: var(--facility-color); }
 .map-caption, .map-source, .map-next { margin: 6px 0; color: var(--color-muted); font-size: 12px; }
 .map-source a, .map-next, .side-panel a { color: var(--color-accent-bright); }
+.map-next { display: none; }
+#mapRouteStatus { color: var(--color-accent-bright); }
 .legend { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 9px; }
 .legend span { display: flex; align-items: center; gap: 5px; color: var(--color-muted); font-size: 12px; }
 .legend i { width: 9px; height: 9px; border-radius: 50%; }
@@ -86,6 +88,26 @@
 .side-panel .panel { min-width: 0; padding: 12px; }
 .side-panel h2 { margin: 0 0 6px; font-size: 17px; }
 .side-panel summary { font-weight: 650; cursor: pointer; }
+.side-panel summary:focus-visible { outline: 2px solid var(--color-accent-bright); outline-offset: 2px; }
+.planning-section > summary { font-size: 14px; }
+.section-count, .location-badge { float: right; margin-left: 6px; color: var(--color-muted); }
+.plan-totals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    margin: 8px 0;
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    overflow: hidden;
+    background: var(--color-border);
+}
+.plan-totals div { padding: 5px 7px; background: var(--color-panel-raised); }
+.plan-totals .depot-total { grid-column: 1 / -1; }
+.plan-totals dt { color: var(--color-muted); font-size: 11px; }
+.plan-totals dd { margin: 1px 0 0; color: var(--color-text); font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+#selectedRoute { font-weight: 650; }
+#selectedRoute.unreachable-route, .side-panel .demand-alert { color: #ff9ab0; }
+.side-panel p:empty, .receiver-result:empty { display: none; }
 .side-panel p { margin: 6px 0; color: var(--color-muted); font-size: 13px; overflow-wrap: anywhere; }
 .panel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; margin-top: 7px; font-size: 13px; }
 .side-panel button { margin: 0; padding: 5px 8px; }
@@ -95,7 +117,23 @@
 #warehouseLocation { overflow-wrap: anywhere; }
 .info { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 12px; }
 .info b { color: var(--color-accent-bright); }
-.receiver-list { display: grid; gap: 6px; padding: 0; margin: 7px 0; list-style: none; font-size: 13px; }
+.receiver-list, .closure-list {
+    display: grid;
+    max-height: min(46svh, 360px);
+    gap: 5px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 2px;
+    margin: 6px 0;
+    list-style: none;
+    font-size: 13px;
+}
+.closure-list li { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.receiver-list .active-depot { border-left: 3px solid var(--color-accent); }
+.active-depot .location-badge { color: var(--color-accent-bright); }
+.location-name { overflow-wrap: anywhere; }
+.location-fields { display: grid; gap: 5px; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--color-border); }
+.location-fields .panel-actions { margin-top: 2px; }
 .receiver-row { display: grid; gap: 4px; min-width: 0; padding: 7px; border: 1px solid var(--color-border); border-radius: 8px; }
 .receiver-row strong, .receiver-row small { overflow-wrap: anywhere; }
 .receiver-row small, .receiver-row label { color: var(--color-muted); }
@@ -110,6 +148,8 @@
 }
 @media (max-width: 1023px) {
     .gis-layout { grid-template-columns: minmax(0, 1fr); }
+    .map-next { display: inline-block; }
+    #map { height: clamp(330px, 49svh, 550px); }
 }
 @media (max-width: 600px) {
     .map-panel { padding: 10px; }
