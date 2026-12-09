@@ -23,13 +23,28 @@ git remote get-url origin
 powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
 ```
 
-Use `feature/realistic-3d-terrain` from `Anghel-Grasya/ginatilan-reliefsim`. Open the [terrain dashboard](http://127.0.0.1:8000/) for the connected example or the [Odette terrain dashboard](http://127.0.0.1:8000/?scenario=odette) with the permissioned local kit. Stop the server with Ctrl+C. Restart a server started before switching branches so it loads the updated asset allowlist.
+Open the [integrated Dashboard](http://127.0.0.1:8000/) from `Anghel-Grasya/ginatilan-reliefsim`. The [standalone 3D viewer](http://127.0.0.1:8000/index.html) and the [Odette reference](http://127.0.0.1:8000/index.html?scenario=odette) remain available. The reference needs the authorized local kit. Use Ctrl+C to stop a foreground server. Restart the server after switching branches so it loads the updated asset allowlist.
 
-For the public demo, click **Run connected demo** above the map. It asks Python for the route and event timeline, starts playback and follows the lead truck. To stage the run manually, click **Load connected GIS demo**, **Run Python simulation**, and **Start**. The latest Python event appears above the map and in the event log. The lead or followed vehicle displays its phase and pack count in the scene.
+In the standalone viewer, click **Run connected demo** above the map. It asks Python for the route and event timeline, starts playback and follows the lead truck. To stage the run manually, click **Load connected GIS demo**, **Run Python simulation**, and **Start**. The latest Python event appears above the map and in the event log. The lead or followed vehicle displays its phase and pack count in the scene.
 
 **3D Simulation**, **Satellite Terrain** and **Road Network** change layers without resetting the run. **Town centre** shows OSM footprints. **Reset view** returns to the default camera for the active map mode. **Flat fallback** opens the 1 km grid at `/?view=flat`.
 
 In **Block / reopen road** mode, select a road. Red barricades mark hypothetical closures. Python calculates the green detour or reports the receiver unreachable. After a closure change, click **Run Python simulation** and **Start** to use the new timeline.
+
+### Integrated GIS planning
+
+Open the [Dashboard](http://127.0.0.1:8000/) and choose **Simulation Setup**,
+then **GIS Road Network**. Set one illustrative active warehouse, use **Add
+receiver** to select several road points, and edit each assumed pack count.
+Only links marked with **Block / reopen road** affect reachability. Python
+draws valid paths in green and keeps unreachable demand in the plan. Use
+**Run Python and open Live Simulation**, press **Start**, and open **Results**
+for the matching receiver totals and events. On returning to GIS, the same
+plan shows the most recent matching run's delivered and remaining packs.
+
+With an authorized local kit, the GIS reference panel can display the vetted
+2022 candidates returned by the existing Odette API. Those markers are for
+inspection. The fixed Odette reference uses its own scenario and assumptions.
 
 ### Local Odette inputs
 

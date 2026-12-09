@@ -33,7 +33,20 @@
         const blocked = Array.isArray(value.blocked)
             ? [...new Set(value.blocked.filter(id => node(id) !== null))]
             : [];
-        return {graphId: value.graphId, start: node(value.start), end: node(value.end), blocked};
+        const legacyEnd = node(value.end);
+        const saved = Array.isArray(value.destinations)
+            ? value.destinations : legacyEnd === null ? [] : [{node: legacyEnd, demand: 800}];
+        const destinations = [];
+        const seen = new Set();
+        for (const item of saved) {
+            const id = node(item?.node);
+            if (id === null || seen.has(id) || !Number.isInteger(item.demand)
+                || item.demand < 0 || item.demand > 100000) continue;
+            seen.add(id);
+            destinations.push({node: id, demand: item.demand});
+        }
+        return {graphId: value.graphId, start: node(value.start), end: destinations[0]?.node ?? null,
+            destinations, blocked};
     }
 
     function normalize(value) {
@@ -172,12 +185,14 @@
         getGISSelection(world) {
             const graphId = world?.metadata.sha256["ginatilan_roads_clipped.geojson"];
             const selection = current.gisSelection;
-            if (!graphId || graphId !== selection?.graphId) return {graphId, start: null, end: null, blocked: []};
+            if (!graphId || graphId !== selection?.graphId) return {graphId, start: null, end: null, destinations: [], blocked: []};
             const validNode = id => id !== null && id < world.nodes.length ? id : null;
+            const destinations = selection.destinations.filter(site => validNode(site.node) !== null);
             return {
                 graphId,
                 start: validNode(selection.start),
-                end: validNode(selection.end),
+                end: destinations[0]?.node ?? null,
+                destinations,
                 blocked: selection.blocked.filter(id => id < world.edges.length),
             };
         },

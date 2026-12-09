@@ -183,12 +183,13 @@ export class GISScene {
       this.down = null;
       if (!down || event.button !== 0 || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 5) return;
       const selection = this.pick(event.clientX, event.clientY);
-      if (selection) onPick(selection);
+      if (selection || this.reportEmptyPicks) onPick(selection);
     });
     canvas.addEventListener('pointercancel', () => { this.down = null; });
     canvas.addEventListener('webglcontextlost', event => {
       event.preventDefault();
-      document.getElementById('sceneStatus').textContent = 'WebGL context lost. Reload the page to restore the scene.';
+      const status = document.getElementById('sceneStatus') || document.getElementById('mapStatus');
+      if (status) status.textContent = 'WebGL context lost. Reload the page to restore the scene.';
     });
     // OrbitControls damping emits changes until settled; idle views consume no frames.
     this.controls.addEventListener('change', () => this.requestRender());
@@ -433,8 +434,13 @@ export class GISScene {
   }
 
   showRoute(nodes) {
-    this.overlay(this.routeLayer, nodes.slice(1).map((n, i) => [this.points[nodes[i]], this.points[n]]),
-      '#35dc9c', 15, 3);
+    this.showRoutes([nodes]);
+  }
+
+  showRoutes(paths) {
+    const segments = paths.flatMap(nodes => nodes.slice(1).map((node, i) =>
+      [this.points[nodes[i]], this.points[node]]));
+    this.overlay(this.routeLayer, segments, '#35dc9c', 15, 3);
   }
 
   showBlocks(blocks) {
@@ -475,7 +481,7 @@ export class GISScene {
     removeContents(this.facilities);
     for (const label of this.labels.filter(item => item.facility)) label.element.remove();
     this.labels = this.labels.filter(item => !item.facility);
-    for (const {node, point, name, color} of sites) {
+    for (const {node, point, name, color, onSelect, shortName} of sites) {
       if (node === null && !point) continue;
       const [x, , z] = node === null ? this.project.toLocal(point) : this.points[node];
       const elevation = this.sampleLocal(x, z);
@@ -486,8 +492,12 @@ export class GISScene {
       const segments = perimeter.map((at, i) => [at, perimeter[(i + 1) % perimeter.length]]);
       // Keep the marker open so a parked truck can occupy the actual connected node.
       this.facilities.add(new THREE.Mesh(ribbonGeometry(segments, 7, this.grid), roadMaterial(color, 5)));
-      const label = this.addLabel(name, new THREE.Vector3(x, elevation + 72, z), 'facility-label', true);
+      const label = this.addLabel(name, new THREE.Vector3(x, elevation + 72, z), 'facility-label', true, onSelect);
       label.element.style.setProperty('--facility-color', color);
+      if (shortName) {
+        label.element.dataset.shortName = shortName;
+        label.element.setAttribute('aria-label', name);
+      }
     }
     this.requestRender();
   }
@@ -593,8 +603,12 @@ export class GISScene {
     this.requestRender();
   }
 
-  addLabel(text, position, className, facility = false) {
-    const element = document.createElement('span');
+  addLabel(text, position, className, facility = false, onSelect) {
+    const element = document.createElement(onSelect ? 'button' : 'span');
+    if (onSelect) {
+      element.type = 'button';
+      element.addEventListener('click', onSelect);
+    }
     element.className = `scene-label ${className}`;
     element.textContent = text;
     this.labelLayer.append(element);

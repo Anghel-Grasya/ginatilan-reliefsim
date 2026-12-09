@@ -94,7 +94,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   assert.deepEqual(await progress(), ['upcoming', 'upcoming', 'upcoming', 'active']);
   assert.equal(await read('reviewClosureHelp'), missingClosures);
   assert.ok(await evaluate("!document.getElementById('reviewClosureHelp').hidden"));
-  assert.match(await evaluate("document.querySelector('.review-note').textContent"), /800 packs.*illustrative locations/);
+  assert.match(await evaluate("document.querySelector('.review-note').textContent"), /0 packs.*exact planning locations/);
   await click('#runSimulation');
   assert.match(await read('setupStatus'), /Choose distinct warehouse and receiving points/);
   await selectStep(0);
@@ -196,29 +196,12 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await viewport(1366, 768);
   await click('.actions a');
   await waitFor("!!document.querySelector('[data-map-mode]:enabled')");
-  assert.match(await read('scenarioSummary'), /2 Cars.*30 packs each.*56 packs.*Highest-need-first/);
+  assert.match(await read('scenarioSummary'), /2 × Car.*30 packs each.*56.*stock.*Highest-need-first/);
 
-  // Project sample nodes with the same GISScene, then click those points on the actual GIS page.
   const locations = await evaluate(`(async () => {
-    const [{GISScene}, {loadWorld}] = await Promise.all([import('/web/scene.js'), import('/web/api.js')]);
-    const world = await loadWorld();
-    const target = document.querySelector('#map canvas');
-    const rect = target.getBoundingClientRect();
-    const frame = Object.assign(document.createElement('div'), {
-      style: \`position:fixed; inset:auto; left:\${rect.left}px; top:\${rect.top}px;
-        width:\${rect.width}px; height:\${rect.height}px; visibility:hidden; pointer-events:none\`,
-    });
-    const canvas = Object.assign(document.createElement('canvas'), {style:'display:block;width:100%;height:100%'});
-    const labels = document.createElement('div');
-    frame.append(canvas, labels);
-    document.body.append(frame);
-    const replica = new GISScene(canvas, labels, world, () => {});
-    replica.camera.updateMatrixWorld();
-    const nodes = [world.demo.start, world.demo.end, world.edges[4654][0]];
-    const screen = nodes.map(node => replica.roadNodeScreen(node));
-    replica.observe.disconnect();
-    requestAnimationFrame(() => {replica.renderer.dispose(); frame.remove();});
-    return screen;
+    const world = await (await fetch('/api/world')).json();
+    const map = window.ReliefSimGISIntegration;
+    return [world.demo.start, world.demo.end, world.edges[4654][0]].map(node => map.roadNodeScreen(node));
   })()`);
   async function mapClick([x, y]) {
     await call('Input.dispatchMouseEvent', {type: 'mousePressed', x, y, button: 'left', clickCount: 1});
@@ -237,7 +220,8 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await waitFor(`location.pathname === '${setupPath}' && (${setupReady})`);
   await waitFor("document.getElementById('mapStatus').textContent.includes('selected route')");
   assert.equal(await read('summaryWarehouse'), 'Selected in GIS');
-  assert.equal(await read('summaryReceiver'), 'Selected in GIS');
+  assert.equal(await read('summaryReceiver'), '1 selected in GIS');
+  assert.equal(await read('previewDemand'), '100 packs');
   assert.equal(await evaluate("document.querySelector('.summary [data-node=warehouse]').textContent"), `Road node ${expected.start}`);
   assert.equal(await evaluate("document.querySelector('.summary [data-node=receiver]').textContent"), `Road node ${expected.end}`);
   assert.equal(await read('summaryClosures'), '1');
@@ -256,7 +240,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
     await screenshot(`wizard-step-${step + 1}-${name}.png`);
   }
   assert.deepEqual(await Promise.all(['warehouse', 'receiver', 'selectedClosures'].map(reviewValue)), [
-    'Selected in GIS', 'Selected in GIS', `Link ${expected.blocked[0]}`,
+    'Selected in GIS', '1 selected in GIS', `Link ${expected.blocked[0]}`,
   ]);
   assert.equal(await evaluate("document.querySelector('#reviewSetup [data-node=warehouse]').textContent"), `Road node ${expected.start}`);
   assert.equal(await evaluate("document.querySelector('#reviewSetup [data-node=receiver]').textContent"), `Road node ${expected.end}`);
@@ -291,8 +275,10 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
     const run = await evaluate('window.ReliefSimSimulationState.getPreviewRun()');
     const python = await fetch(new URL('/api/simulate', baseUrl), {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({start: expected.start, end: expected.end, blocked: expected.blocked,
-        stock: 56, demand: 800, fleet: 2, vehicle: 'car', strategy, include_playback: true}),
+      body: JSON.stringify({scenario_id: 'gis-planning', graph_sha256: expected.graphId, start: expected.start,
+        blocked: expected.blocked, destinations: expected.destinations.map((site, i) => ({
+          ...site, id: `synthetic-node-${site.node}`, name: `Planning receiver ${i + 1}`,
+        })), stock: 56, fleet: 2, vehicle: 'car', strategy, include_playback: true}),
     });
     assert.equal(python.status, 200);
     assert.deepEqual(run.result, await python.json());

@@ -139,111 +139,84 @@ Visualize road conditions, affected routes, and available pathways for relief de
 </section>
 
 <section class="gis-layout">
+    <div class="map-panel">
+        <div class="map-header">
+            <h3>Ginatilan · North up</h3>
+            <div class="map-camera" role="group" aria-label="Map camera">
+                <button id="gisZoomIn" type="button" aria-label="Zoom in" data-map-control disabled>+</button>
+                <button id="gisZoomOut" type="button" aria-label="Zoom out" data-map-control disabled>−</button>
+                <button id="gisFit" type="button" data-map-control disabled>Reset / fit</button>
+            </div>
+        </div>
+        <div id="map"></div>
+        <p id="mapStatus" class="map-status" role="status">Loading Ginatilan roads…</p>
+        <a class="map-next" href="#gisRoutePanel">Route details and run →</a>
+        <div class="legend" aria-label="Map legend">
+            <span><i class="boundary-key"></i>Boundary</span>
+            <span><i class="route-key"></i>Python route</span>
+            <span><i class="closure-key"></i>Hypothetical closure</span>
+            <span><i class="warehouse-key"></i>Active warehouse</span>
+            <span><i class="receiver-key"></i>Planning receiver</span>
+            <span><i class="unreachable-key"></i>Unreachable receiver</span>
+            <span><i class="reference-key"></i>2022 reference</span>
+        </div>
+        <div id="roadLegend" class="legend" aria-label="Road classes"></div>
+        <p class="map-source">Roads © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
+            Municipal outline from the bundled Ginatilan boundary.
+            <a href="../../assets/gis/ATTRIBUTION.md">GIS and imagery sources</a>.</p>
+    </div>
 
-<div class="map-panel">
+    <div class="side-panel">
+        <section class="panel">
+            <h3>Road controls</h3>
+            <label for="scenarioCondition">Scenario condition</label>
+            <select id="scenarioCondition">
+                <option>Normal</option><option>Interrupted</option><option>Under Clearing</option>
+            </select>
+            <p>Only links you mark as closed affect routing.</p>
+            <div class="map-actions" role="group" aria-label="Map click action">
+                <button type="button" class="map-mode active" data-map-mode="start" data-map-control disabled>Set warehouse</button>
+                <button type="button" class="map-mode" data-map-mode="end" data-map-control disabled>Add receiver</button>
+                <button type="button" class="map-mode" data-map-mode="block" data-map-control disabled>Block / reopen road</button>
+            </div>
+            <button type="button" id="clearClosures" class="filter" data-map-control disabled>Clear closures</button>
+        </section>
 
-<div class="map-header">
+        <section class="panel">
+            <h3>Warehouse and receivers</h3>
+            <strong>Active warehouse</strong>
+            <p id="warehouseLocation">Choose the active warehouse on the map.</p>
+            <ul id="receiverList" class="receiver-list"></ul>
+            <p id="demandTotal"></p>
+            <button type="button" id="loadGisExample" class="filter" data-map-control disabled>Use connected planning example</button>
+            <details class="reference-sites">
+                <summary>Local 2022 evacuation-centre reference</summary>
+                <p>These reference locations are separate from the sandbox planning points. Their use for 2021 Odette relief is unconfirmed.</p>
+                <button type="button" id="loadReferenceSites" class="filter" data-map-control disabled>Load local reference candidates</button>
+                <p id="referenceStatus" role="status"></p>
+                <ul id="referenceList" class="receiver-list"></ul>
+                <p><a href="../../index.html?scenario=odette">Open the fixed Odette reference simulation</a></p>
+            </details>
+        </section>
 
-<h3>
-Ginatilan Map
-</h3>
+        <section class="panel">
+            <h3>Road information</h3>
+            <div class="info"><span>GIS road features</span><b id="gisRoadCount">—</b></div>
+            <div class="info"><span>Connected components</span><b id="gisComponentCount">—</b></div>
+            <div class="info"><span>Marked closures</span><b id="gisClosureCount">—</b></div>
+            <div class="info"><span>Last road class selected</span><b id="lastRoadClass">—</b></div>
+        </section>
 
-<div class="legend">
-
-<span>
-<div class="normal"></div>
-Normal Road
-</span>
-
-<span>
-<div class="blocked"></div>
-Blocked
-</span>
-
-</div>
-
-</div>
-
-<div id="map" aria-label="Interactive Ginatilan road network map"></div>
-<p id="mapStatus" class="map-status" role="status">Loading existing GIS map…</p>
-
-</div>
-
-<div class="side-panel">
-
-<div class="panel">
-
-<h3>
-Road Controls
-</h3>
-
-<label for="scenarioCondition">Scenario Condition</label>
-
-<select id="scenarioCondition">
-
-<option>
-Normal
-</option>
-
-<option>
-Interrupted
-</option>
-
-<option>
-Under Clearing
-</option>
-
-</select>
-
-<label>
-Map Action
-</label>
-
-<div class="map-actions" role="group" aria-label="Map click action">
-<button type="button" class="map-mode active" data-map-mode="start" data-map-control disabled>Warehouse</button>
-<button type="button" class="map-mode" data-map-mode="end" data-map-control disabled>Receiving point</button>
-<button type="button" class="map-mode" data-map-mode="block" data-map-control disabled>Block / reopen road</button>
-</div>
-
-<p>Choose a map action, then click an existing road. Facilities and closures are hypothetical.</p>
-</div>
-
-<div class="panel">
-
-<h3>
-Road Information
-</h3>
-
-<div class="info">
-
-<span>GIS road features</span>
-<b id="gisRoadCount">—</b>
-
-</div>
-
-<div class="info">
-
-<span>Marked closures</span>
-<b id="gisClosureCount">—</b>
-
-</div>
-
-<p id="scenarioSummary" class="scenario-summary" role="status">Loading simulation scenario…</p>
-
-</div>
-
-<div class="panel">
-
-<h3>
-Selected Route
-</h3>
-
-<div id="selectedRoute" class="route-status" role="status">No route selected.</div>
-<button type="button" id="clearClosures" class="filter" data-map-control disabled>Clear illustrative closures</button>
-<p><a href="../simulationSetup/simulation.html">Return to Simulation Setup</a></p>
-
-</div>
-</div>
+        <section class="panel" id="gisRoutePanel">
+            <h3>Route information</h3>
+            <p id="selectedRoute" class="route-status" role="status">No route selected.</p>
+            <button type="button" id="recalculateRoutes" class="filter" data-map-control disabled>Recalculate routes</button>
+            <p id="scenarioSummary" class="scenario-summary"></p>
+            <button type="button" id="runGISPlan" class="filter primary" disabled>Run Python and open Live Simulation →</button>
+            <p id="gisRunStatus" role="status"></p>
+            <p><a href="../simulationSetup/simulation.html">Return to Simulation Setup</a></p>
+        </section>
+    </div>
 </section>
 </main>
 </div>

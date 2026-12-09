@@ -10,7 +10,7 @@ const colors = {
     receiver: "#fba0b6",
 };
 
-export function createRoutePreview(world, {start, end, blocked}) {
+export function createRoutePreview(world, {start, destinations, blocked}) {
     const canvas = document.getElementById("routeMap");
     const ctx = canvas.getContext("2d");
     const zoomIn = document.getElementById("zoomIn");
@@ -116,7 +116,7 @@ export function createRoutePreview(world, {start, end, blocked}) {
         }
 
         marker(start, "W", colors.warehouse);
-        marker(end, "R", colors.receiver);
+        destinations.forEach((site, index) => marker(site.node, String(index + 1), colors.receiver));
     }
 
     function setZoom(value) {
@@ -151,9 +151,9 @@ export function createRoutePreview(world, {start, end, blocked}) {
     });
 
     return {
-        showRoute(nodes) {
+        showRoutes(paths) {
             route = new Path2D();
-            trace(route, nodes.map(id => points[id]));
+            for (const nodes of paths) trace(route, nodes.map(id => points[id]));
             draw();
         },
     };

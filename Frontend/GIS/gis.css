@@ -37,30 +37,52 @@
     white-space: nowrap;
 }
 
-.legend div {
+.legend i {
     width: 12px;
     height: 12px;
     flex: 0 0 12px;
     border-radius: 50%;
 }
 
-.normal {
-    background: var(--color-accent-bright);
-}
+.boundary-key { background: #83ccc3; }
+.route-key { background: #35dc9c; }
+.closure-key { background: #ff536e; }
+.warehouse-key { background: #8fbcff; }
+.receiver-key { background: #ffd278; }
+.unreachable-key { background: #ff7d92; }
+.reference-key { background: #c5a9ff; }
 
-.blocked {
-    background: #ff5c5c;
-}
-
-.clearing {
-    background: #f7c948;
+.map-camera { display: flex; flex-wrap: wrap; gap: 5px; }
+.map-camera button { padding: 5px 9px; }
+.map-source { margin: 8px 0 0; color: var(--color-muted); font-size: 12px; }
+.map-next { display: inline-block; margin-top: 6px; color: var(--color-accent-bright); font-size: 13px; }
+#gisRoutePanel { scroll-margin-top: 12px; }
+.map-panel > .legend { margin-top: 9px; }
+#roadLegend { border-top: 1px solid var(--color-border); padding-top: 8px; }
+#sceneLabels button { pointer-events: auto; cursor: pointer; margin: 0; }
+#sceneLabels .facility-label { border-color: var(--facility-color); color: var(--facility-color); }
+.receiver-list { display: grid; gap: 7px; padding: 0; margin: 8px 0; list-style: none; }
+.receiver-row { display: grid; min-width: 0; gap: 4px; padding: 8px; border: 1px solid var(--color-border); border-radius: 8px; }
+.receiver-row small { color: var(--color-muted); overflow-wrap: anywhere; }
+.receiver-row .unreachable-route { color: #ff9ab0; }
+.receiver-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
+.receiver-controls label { flex: 1 1 110px; margin: 0; font-size: 12px; }
+.receiver-controls input { margin: 3px 0 0; padding: 5px 6px; }
+.receiver-controls button { padding: 5px 7px; }
+.reference-sites { margin-top: 10px; }
+.reference-sites summary { cursor: pointer; }
+#loadGisExample, #loadReferenceSites, #recalculateRoutes, #runGISPlan { margin-top: 8px; }
+#runGISPlan.primary { background: var(--color-accent); color: var(--color-accent-ink); font-weight: 700; }
+#runGISPlan:disabled { opacity: .55; }
+@media (min-width: 1151px) {
+    .map-panel { position: sticky; top: 10px; }
 }
 
 #map {
     position: relative;
     width: 100%;
     height: min(65vh, 620px);
-    min-height: 400px;
+    min-height: 360px;
     overflow: hidden;
     border: 1px solid var(--color-border);
     border-radius: 10px;
@@ -241,6 +263,9 @@
     .map-panel {
         padding: 14px;
     }
+
+    #sceneLabels [data-short-name] { font-size: 0; min-height: 20px; padding: 2px 5px; }
+    #sceneLabels [data-short-name]::after { content: attr(data-short-name); font-size: 11px; }
 
     .map-header {
         align-items: flex-start;
