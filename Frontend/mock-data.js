@@ -65,5 +65,5 @@ function renderSidebar(active){
      <div class="nav">` + items.map(([n,h]) =>
        `<a href="${h}" class="${n===active?'active':''}">${n}</a>`).join("") + `</div>
      <div class="nav-label">SYSTEM</div>
-     <div class="nav"><a href="#">About the Project</a><a href="#">Settings</a></div>`;
+     <div class="nav"><a href="/Frontend/about.html">About the Project</a><a href="#">Settings</a></div>`;
 }

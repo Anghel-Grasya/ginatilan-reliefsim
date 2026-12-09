@@ -13,7 +13,7 @@
       ["Results", "results.html"], ["Scenario Comparison", "comparison.html"]];
     $("sidebar").innerHTML = `<div class="brand">Ginatilan<br><span>ReliefSim</span> 3D</div><div class="nav-label">MAIN</div>
       <div class="nav">${items.map(([name, href]) => `<a href="${href}" ${name === "Scenario Comparison" ? 'class="active"' : ""}>${name}</a>`).join("")}</div>
-      <div class="nav-label">SYSTEM</div><div class="nav"><a href="#">About the Project</a><a href="#">Settings</a></div>`;
+      <div class="nav-label">SYSTEM</div><div class="nav"><a href="/Frontend/about.html">About the Project</a><a href="#">Settings</a></div>`;
   }
 
   function validRun(run) {
