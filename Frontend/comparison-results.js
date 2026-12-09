@@ -8,12 +8,15 @@
   const mins = value => Number.isFinite(value) ? `${value.toFixed(2)} min` : "N/A";
 
   function renderSidebar() {
-    const items = [["Dashboard", "Dashboard/dashboard.html"], ["Simulation Setup", "simulationSetup/simulation.html"],
-      ["GIS Road Network", "GIS/gis.html"], ["Live 3D Simulation", "Live%20Simulation/live-simulation.html"],
-      ["Results", "results.html"], ["Scenario Comparison", "comparison.html"]];
-    $("sidebar").innerHTML = `<div class="brand">Ginatilan<br><span>ReliefSim</span> 3D</div><div class="nav-label">MAIN</div>
-      <div class="nav">${items.map(([name, href]) => `<a href="${href}" ${name === "Scenario Comparison" ? 'class="active"' : ""}>${name}</a>`).join("")}</div>
-      <div class="nav-label">SYSTEM</div><div class="nav"><a href="#">About the Project</a><a href="#">Settings</a></div>`;
+    const items = [["Dashboard", "Dashboard/dashboard.html", "house"], ["Simulation Setup", "simulationSetup/simulation.html", "sliders-horizontal"],
+      ["GIS Road Network", "GIS/gis.html", "map"], ["Live 3D Simulation", "Live%20Simulation/live-simulation.html", "circle-play"],
+      ["Results", "results.html", "chart-no-axes-column-increasing"], ["Scenario Comparison", "comparison.html", "layers"]];
+    $("sidebar").innerHTML = `<div class="logo"><i data-lucide="map" aria-hidden="true"></i><div><h2>Ginatilan</h2><span>ReliefSim 3D</span></div></div>
+      <p class="menu-title">MAIN</p><nav aria-label="Main navigation">
+      ${items.map(([name, href, icon]) => `<a href="${href}"${name === "Scenario Comparison" ? ' class="active" aria-current="page"' : ""}><i data-lucide="${icon}" aria-hidden="true"></i>${name}</a>`).join("")}</nav>
+      <p class="menu-title system">SYSTEM</p><nav aria-label="System navigation">
+      <a href="about.html"><i data-lucide="info" aria-hidden="true"></i>About the Project</a>
+      <a href="settings.html"><i data-lucide="settings" aria-hidden="true"></i>Settings</a></nav>`;
   }
 
   function validRun(run) {

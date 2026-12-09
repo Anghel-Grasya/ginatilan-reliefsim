@@ -4,13 +4,21 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scenario Comparison · Ginatilan ReliefSim 3D</title>
   <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="shared.css">
   <link rel="stylesheet" href="reliefsim-pages.css">
+  <script defer src="/vendor/lucide.min.js"></script>
 </head>
-<body>
+<body class="results-page comparison-page">
 <div class="app">
   <aside class="sidebar" id="sidebar"></aside>
   <main class="main">
-    <div class="topbar"><span>Results › Scenario Comparison</span><span>Project Team</span></div>
+    <header class="topbar">
+      <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
+      <span>Results › Scenario Comparison</span><span class="profile">Project Team</span>
+    </header>
     <h1>Scenario Comparison</h1>
     <p class="subtitle">Compare independently completed Python runs from this browser tab.</p>
     <p class="storage-note">Run data is kept in this browser tab for the current session (up to 5 runs).</p>
@@ -44,5 +52,6 @@
 </div>
 <script src="simulation-state.js"></script>
 <script src="comparison-results.js"></script>
+<script src="shared.js"></script>
 </body>
 </html>

@@ -21,7 +21,7 @@
     --space-gap: 16px;
     --radius-panel: 12px;
     --radius-control: 8px;
-    --font-body: Inter, Arial, sans-serif;
+    --font-body: Inter, "Segoe UI", Arial, sans-serif;
 }
 
 * {

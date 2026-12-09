@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>About the Project · Ginatilan ReliefSim 3D</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="shared.css">
+    <link rel="stylesheet" href="system-pages.css">
+    <script defer src="/vendor/lucide.min.js"></script>
+</head>
+<body class="system-page">
+<div class="app">
+    <aside class="sidebar" id="sidebar">
+        <div class="logo"><i data-lucide="map" aria-hidden="true"></i><div><h2>Ginatilan</h2><span>ReliefSim 3D</span></div></div>
+        <p class="menu-title">MAIN</p>
+        <nav aria-label="Main navigation">
+            <a href="Dashboard/dashboard.html"><i data-lucide="house" aria-hidden="true"></i>Dashboard</a>
+            <a href="simulationSetup/simulation.html"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Simulation Setup</a>
+            <a href="GIS/gis.html"><i data-lucide="map" aria-hidden="true"></i>GIS Road Network</a>
+            <a href="Live%20Simulation/live-simulation.html"><i data-lucide="circle-play" aria-hidden="true"></i>Live 3D Simulation</a>
+            <a href="results.html"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>Results</a>
+            <a href="comparison.html"><i data-lucide="layers" aria-hidden="true"></i>Scenario Comparison</a>
+        </nav>
+        <p class="menu-title system">SYSTEM</p>
+        <nav aria-label="System navigation">
+            <a href="about.html" class="active" aria-current="page"><i data-lucide="info" aria-hidden="true"></i>About the Project</a>
+            <a href="settings.html"><i data-lucide="settings" aria-hidden="true"></i>Settings</a>
+        </nav>
+    </aside>
+    <main class="content">
+        <header>
+            <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
+            <span class="page-name">System · About the Project</span>
+            <div class="profile"><div class="avatar" aria-hidden="true">PT</div><span>Project Team</span></div>
+        </header>
+        <section class="title">
+            <h1>About the Project</h1>
+            <p>A planning and learning tool for relief delivery scenarios in Ginatilan, Cebu.</p>
+        </section>
+        <section class="panel system-hero">
+            <div>
+                <h2>Ginatilan ReliefSim 3D</h2>
+                <p>Explore how available supplies, vehicle fleets, delivery priorities, and hypothetical road disruptions can affect relief distribution. Configure a scenario, inspect the road network, then run a Python-powered preview to review deliveries and playback.</p>
+            </div>
+            <div class="system-hero-aside">
+                <strong>Plan · Simulate · Review</strong>
+                <span>One connected workflow from scenario setup to outcome comparison.</span>
+            </div>
+        </section>
+        <section class="system-grid">
+            <article class="panel system-card">
+                <h2>What you can do</h2>
+                <ul>
+                    <li>Configure relief supply, vehicle type and fleet size.</li>
+                    <li>Explore the Ginatilan road graph and mark illustrative closures.</li>
+                    <li>Preview modeled deliveries and inspect run results.</li>
+                    <li>Compare completed runs made in the current browser tab.</li>
+                </ul>
+            </article>
+            <article class="panel system-card">
+                <h2>How to interpret results</h2>
+                <p>This application is a scenario simulator, not a live dispatch system. Road closures, warehouse and receiver selections, vehicle speeds, demand, and delivery outcomes are hypothetical or model-based.</p>
+                <p>Use the results to explore differences between scenarios, not as verified operational guidance.</p>
+            </article>
+            <article class="panel system-card">
+                <h2>Map data and attribution</h2>
+                <p>Road-network features are based on OpenStreetMap contributors and the municipal boundary source. Where displayed, imagery attribution is shown on the map.</p>
+                <p><a href="../assets/gis/ATTRIBUTION.md">View map data attribution</a></p>
+            </article>
+            <article class="panel system-card">
+                <h2>Start exploring</h2>
+                <p>Begin with a new scenario, then continue to the road network to choose illustrative locations and closures.</p>
+                <p><a href="simulationSetup/simulation.html">Open Simulation Setup →</a></p>
+            </article>
+        </section>
+    </main>
+</div>
+<script src="shared.js"></script>
+</body>
+</html>

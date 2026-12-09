@@ -15,7 +15,7 @@
     <script defer src="/vendor/lucide.min.js"></script>
 </head>
 
-<body>
+<body class="dashboard-page">
 
 <div class="app">
 
@@ -77,12 +77,12 @@
 
         <nav>
 
-            <a>
+            <a href="../about.html">
                 <i data-lucide="info"></i>
                 About the Project
             </a>
 
-            <a>
+            <a href="../settings.html">
                 <i data-lucide="settings"></i>
                 Settings
             </a>
@@ -104,7 +104,7 @@
             </button>
 
             <div class="page-name">
-                Dashboard
+                Overview <span aria-hidden="true">›</span> Dashboard
             </div>
 
 
@@ -157,12 +157,12 @@
                 </p>
 
 
-                <button>
+                <button type="button" class="new-simulation">
                     + New Simulation
                 </button>
 
-                <button class="secondary">
-                    Load Scenario
+                <button type="button" class="secondary continue-setup">
+                    Continue Setup
                 </button>
 
 
@@ -178,13 +178,11 @@
 
             <div class="card">
 
-                <span>Simulation runs</span>
+                <span>Completed simulations</span>
 
-                <h2>3</h2>
+                <h2 data-dashboard-field="runCount">0</h2>
 
-                <small>
-                    2 completed • 1 draft
-                </small>
+                <small data-dashboard-field="runSummary">Completed in this tab</small>
 
             </div>
 
@@ -219,11 +217,9 @@
 
                 <span>Receiving centers</span>
 
-                <h2>4</h2>
+                <h2 data-dashboard-field="receivingCount">—</h2>
 
-                <small>
-                    Mock destinations
-                </small>
+                <small data-dashboard-field="receivingSummary">Complete a run to see results</small>
 
             </div>
 
@@ -243,16 +239,16 @@
                 </h3>
 
 
-                <div id="map">
-
-                    MAP PLACEHOLDER
-
+                <div class="dashboard-map-shell">
+                    <canvas id="routeMap" role="img" aria-label="Ginatilan road network map preview" aria-describedby="dashboardMapStatus"></canvas>
+                    <div class="dashboard-map-controls" role="group" aria-label="Map zoom">
+                        <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+                        <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+                    </div>
+                    <span class="dashboard-map-name">Ginatilan</span>
+                    <span class="map-credit" id="mapCredit" hidden>© ESA WorldCover 2021 · CC BY 4.0</span>
                 </div>
-
-
-                <p>
-                    Illustration only — not verified geographic information.
-                </p>
+                <p id="dashboardMapStatus" role="status">Loading the Ginatilan road network…</p>
 
 
             </div>
@@ -266,37 +262,12 @@
                 </h3>
 
 
-                <table>
-
-                    <tr>
-                        <th>Scenario</th>
-                        <th>Strategy</th>
-                        <th>Status</th>
-                    </tr>
-
-
-                    <tr>
-                        <td>Baseline Normal</td>
-                        <td>Closest-first</td>
-                        <td>Completed</td>
-                    </tr>
-
-
-                    <tr>
-                        <td>Road Test</td>
-                        <td>Closest-first</td>
-                        <td>Completed</td>
-                    </tr>
-
-
-                    <tr>
-                        <td>Reopened Test</td>
-                        <td>Closest-first</td>
-                        <td>Draft</td>
-                    </tr>
-
-
-                </table>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th scope="col">Scenario</th><th scope="col">Strategy</th><th scope="col">Status</th></tr></thead>
+                        <tbody id="recentSimulations"></tbody>
+                    </table>
+                </div>
 
 
             </div>
@@ -329,7 +300,7 @@
 
 <script src="/Frontend/simulation-state.js"></script>
 <script src="/Frontend/shared.js"></script>
-<script src="/Frontend/Dashboard/dashboard.js"></script>
+<script type="module" src="/Frontend/Dashboard/dashboard.js"></script>
 
 </body>
 </html>

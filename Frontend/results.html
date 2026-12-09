@@ -4,13 +4,21 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Results · Ginatilan ReliefSim 3D</title>
   <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="shared.css">
   <link rel="stylesheet" href="reliefsim-pages.css">
+  <script defer src="/vendor/lucide.min.js"></script>
 </head>
 <body class="results-page">
 <div class="app">
   <aside class="sidebar" id="sidebar"></aside>
   <main class="main">
-    <div class="topbar"><span>Simulation › Results</span><span>Project Team</span></div>
+    <header class="topbar">
+      <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
+      <span>Simulation › Results</span><span class="profile">Project Team</span>
+    </header>
     <h1>Simulation Results</h1><span class="badge" id="resultBadge" hidden>PYTHON RUN</span>
     <p class="subtitle">Performance and outcomes of the completed relief distribution run.</p>
 
@@ -69,5 +77,6 @@
 </div>
 <script src="simulation-state.js"></script>
 <script src="run-results.js"></script>
+<script src="shared.js"></script>
 </body>
 </html>

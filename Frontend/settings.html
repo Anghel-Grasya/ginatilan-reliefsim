@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Settings · Ginatilan ReliefSim 3D</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="shared.css">
+    <link rel="stylesheet" href="system-pages.css">
+    <script defer src="/vendor/lucide.min.js"></script>
+</head>
+<body class="system-page">
+<div class="app">
+    <aside class="sidebar" id="sidebar">
+        <div class="logo"><i data-lucide="map" aria-hidden="true"></i><div><h2>Ginatilan</h2><span>ReliefSim 3D</span></div></div>
+        <p class="menu-title">MAIN</p>
+        <nav aria-label="Main navigation">
+            <a href="Dashboard/dashboard.html"><i data-lucide="house" aria-hidden="true"></i>Dashboard</a>
+            <a href="simulationSetup/simulation.html"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Simulation Setup</a>
+            <a href="GIS/gis.html"><i data-lucide="map" aria-hidden="true"></i>GIS Road Network</a>
+            <a href="Live%20Simulation/live-simulation.html"><i data-lucide="circle-play" aria-hidden="true"></i>Live 3D Simulation</a>
+            <a href="results.html"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>Results</a>
+            <a href="comparison.html"><i data-lucide="layers" aria-hidden="true"></i>Scenario Comparison</a>
+        </nav>
+        <p class="menu-title system">SYSTEM</p>
+        <nav aria-label="System navigation">
+            <a href="about.html"><i data-lucide="info" aria-hidden="true"></i>About the Project</a>
+            <a href="settings.html" class="active" aria-current="page"><i data-lucide="settings" aria-hidden="true"></i>Settings</a>
+        </nav>
+    </aside>
+    <main class="content">
+        <header>
+            <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
+            <span class="page-name">System · Settings</span>
+            <div class="profile"><div class="avatar" aria-hidden="true">PT</div><span>Project Team</span></div>
+        </header>
+        <section class="title">
+            <h1>Settings</h1>
+            <p>Review this browser’s saved scenario and manage local simulation data.</p>
+        </section>
+        <section class="system-grid">
+            <article class="panel system-card">
+                <h2>Current scenario setup</h2>
+                <dl class="settings-summary">
+                    <div><dt>Scenario</dt><dd data-setting="scenarioName"></dd></div>
+                    <div><dt>Road condition</dt><dd data-setting="roadCondition"></dd></div>
+                    <div><dt>Fleet</dt><dd data-setting="fleet"></dd></div>
+                    <div><dt>Available food packs</dt><dd data-setting="availablePacks"></dd></div>
+                    <div><dt>Delivery strategy</dt><dd data-setting="strategy"></dd></div>
+                </dl>
+                <div class="settings-actions">
+                    <a class="btn primary" href="simulationSetup/simulation.html">Edit setup</a>
+                    <button class="secondary" type="button" id="resetSetup">Reset setup to defaults</button>
+                </div>
+            </article>
+            <article class="panel system-card">
+                <h2>Browser data</h2>
+                <p>The current scenario is stored in this browser. Completed preview runs are kept in this tab’s session storage and are not uploaded as saved history.</p>
+                <p><strong data-setting="runCount"></strong> completed preview run(s) are available to Results and Scenario Comparison.</p>
+                <div class="settings-actions">
+                    <button class="danger" type="button" id="clearRuns">Clear completed runs</button>
+                </div>
+                <p class="settings-status" id="settingsStatus" role="status" aria-live="polite"></p>
+            </article>
+        </section>
+    </main>
+</div>
+<script src="simulation-state.js"></script>
+<script src="shared.js"></script>
+<script src="settings.js"></script>
+</body>
+</html>

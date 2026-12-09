@@ -205,11 +205,12 @@ class APITests(unittest.TestCase):
     def test_required_frontend_assets_are_served(self):
         styles = ('/Frontend/shared.css', '/Frontend/Dashboard/dashboard.css',
                   '/Frontend/simulationSetup/simulation.css', '/Frontend/GIS/gis.css',
-                  '/Frontend/Live%20Simulation/live-simulation.css', '/Frontend/reliefsim-pages.css')
+                  '/Frontend/Live%20Simulation/live-simulation.css', '/Frontend/reliefsim-pages.css',
+                  '/Frontend/system-pages.css')
         scripts = ('/Frontend/shared.js', '/Frontend/simulation-state.js', '/Frontend/Dashboard/dashboard.js',
                    '/Frontend/simulationSetup/simulation.js', '/Frontend/simulationSetup/route-preview.js',
                    '/Frontend/GIS/gis-integration.js', '/Frontend/Live%20Simulation/live-simulation.js',
-                   '/Frontend/mock-data.js', '/vendor/lucide.min.js')
+                   '/Frontend/mock-data.js', '/Frontend/settings.js', '/vendor/lucide.min.js')
         for paths, mime in ((styles, 'text/css'), (scripts, 'text/javascript')):
             for path in paths:
                 with self.subTest(path=path):
@@ -217,6 +218,14 @@ class APITests(unittest.TestCase):
                     self.assertEqual((status, content_type), (200, mime))
                     self.assertTrue(body)
                     self.assertEqual(self.request(path, method='HEAD'), (200, mime, b''))
+
+    def test_about_and_settings_pages_are_served(self):
+        for path in ('/Frontend/about.html', '/Frontend/settings.html'):
+            with self.subTest(path=path):
+                status, content_type, body = self.request(path)
+                self.assertEqual((status, content_type), (200, 'text/html'))
+                self.assertIn(b'About the Project' if path.endswith('about.html') else b'Settings', body)
+                self.assertEqual(self.request(path, method='HEAD'), (200, content_type, b''))
 
     def test_setup_workflow_pages_and_assets_are_served(self):
         for path in (

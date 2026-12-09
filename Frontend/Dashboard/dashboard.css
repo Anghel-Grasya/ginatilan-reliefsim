@@ -1,10 +1,44 @@
+.dashboard-page .content {
+    max-width: 1500px;
+    padding: 0 24px 36px;
+}
+
+.dashboard-page .content > header {
+    height: 52px;
+}
+
+.dashboard-page .page-name {
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.dashboard-page .page-name span {
+    padding: 0 4px;
+    color: var(--color-subtle);
+}
+
+.dashboard-page .title {
+    margin: 24px 0;
+}
+
+.dashboard-page .title h1 {
+    font-size: clamp(25px, 2.3vw, 32px);
+    letter-spacing: -.025em;
+}
+
+.dashboard-page .title p {
+    margin-top: 6px;
+    font-size: 14px;
+}
+
 .hero {
-    min-height: 220px;
-    padding: 28px 32px;
+    min-height: 0;
+    padding: 24px 28px;
     overflow: hidden;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-panel);
-    background: linear-gradient(90deg, #09202b 20%, rgb(9 32 43 / 72%));
+    border-radius: 10px;
+    background: linear-gradient(115deg, #0d272f, var(--color-panel) 72%);
+    box-shadow: 0 8px 24px rgb(2 10 16 / 12%);
 }
 
 .hero-text small {
@@ -15,8 +49,9 @@
 
 .hero h2 {
     margin: 6px 0 0;
-    font-size: 31px;
+    font-size: clamp(27px, 2.5vw, 32px);
     font-weight: 700;
+    letter-spacing: -.025em;
     line-height: 1.2;
 }
 
@@ -26,9 +61,14 @@
 
 .hero p {
     max-width: 460px;
-    margin: 10px 0 14px;
+    margin: 10px 0 16px;
     color: var(--color-hero-copy);
     font-size: 14px;
+}
+
+.hero button {
+    min-height: 38px;
+    padding: 8px 14px;
 }
 
 .hero button.secondary {
@@ -52,6 +92,8 @@
 .card {
     min-width: 0;
     padding: 18px;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgb(2 10 16 / 10%);
 }
 
 .card span {
@@ -82,11 +124,66 @@
     min-width: 0;
 }
 
-.panel #map {
-    height: 220px;
-    border: 1px dashed #345463;
+.dashboard-map-shell {
+    position: relative;
+    height: 250px;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
     border-radius: 10px;
     background: var(--color-map);
+}
+
+.dashboard-map-shell canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.dashboard-map-controls {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: grid;
+    gap: 6px;
+}
+
+.dashboard-map-controls button {
+    width: 34px;
+    min-height: 34px;
+    padding: 4px;
+    border-color: var(--color-border-strong);
+    background: var(--color-panel);
+    color: var(--color-text);
+    font-size: 18px;
+}
+
+.dashboard-map-name,
+.dashboard-map-shell .map-credit {
+    position: absolute;
+    right: 8px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    background: #071922d9;
+    color: var(--color-muted);
+    font-size: 10px;
+}
+
+.dashboard-map-name {
+    top: 8px;
+    color: var(--color-text);
+}
+
+.dashboard-map-shell .map-credit {
+    right: 8px;
+    bottom: 8px;
+}
+
+.dashboard-map-shell .map-credit[hidden] {
+    display: none;
+}
+
+.dashboard-page .table-wrap {
+    overflow-x: auto;
 }
 
 .panel p {
@@ -114,15 +211,20 @@
 }
 
 .table td {
-    padding: 12px 8px 12px 0;
+    padding: 10px 8px 10px 0;
     border-top: 1px solid var(--color-border);
     font-size: 13px;
     overflow-wrap: anywhere;
 }
 
+.table tr:hover td {
+    background: rgb(18 48 60 / 45%);
+}
+
 .overview {
     margin-top: var(--space-gap);
     padding: var(--space-panel);
+    border-radius: 10px;
 }
 
 .overview h3 {
@@ -145,23 +247,50 @@
 }
 
 @media (max-width: 600px) {
+    .dashboard-page .content {
+        padding: 0 16px 24px;
+    }
+
+    .dashboard-page .title {
+        margin: 16px 0;
+    }
+
     .hero {
         min-height: 0;
-        padding: 22px 18px;
+        padding: 20px 18px;
     }
 
     .hero h2 {
-        font-size: 27px;
+        font-size: 25px;
     }
 
-    .hero button {
+    .hero button:not(.secondary) {
         width: 100%;
     }
 
     .hero button.secondary {
+        width: 100%;
         margin: 8px 0 0;
     }
 
+    .cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-map-shell {
+        height: 220px;
+    }
+
+    .card {
+        padding: 14px;
+    }
+
+    .card h2 {
+        font-size: 25px;
+    }
+}
+
+@media (max-width: 380px) {
     .cards {
         grid-template-columns: 1fr;
     }

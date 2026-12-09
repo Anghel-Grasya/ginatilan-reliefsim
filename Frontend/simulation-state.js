@@ -210,6 +210,26 @@
                 return [];
             }
         },
+        resetScenario() {
+            const next = normalize(defaults);
+            try {
+                localStorage.setItem(storageKey, JSON.stringify(next));
+            } catch (error) {
+                console.error("Could not reset the saved ReliefSim scenario.", error);
+                throw error;
+            }
+            current = next;
+            return emit();
+        },
+        clearPreviewRuns() {
+            try {
+                sessionStorage.removeItem(runKey);
+                sessionStorage.removeItem(runsKey);
+            } catch (error) {
+                console.error("Could not clear ReliefSim preview runs.", error);
+                throw error;
+            }
+        },
         updateScenario,
         updateVehicleCount: vehicleCount => updateScenario({ vehicleCount }),
         updateRoadCondition: roadCondition => updateScenario({ roadCondition }),
