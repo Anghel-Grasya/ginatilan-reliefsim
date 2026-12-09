@@ -1,9 +1,11 @@
 """Exercise actual HTTP requests against the real Python engine and datasets."""
 import http.client
 import json
+import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
+from unittest.mock import patch
 
 from server import GRAPH, WORLD, Handler
 
@@ -26,11 +28,11 @@ class APITests(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join()
 
-    def request(self, path, payload=None, method=None):
+    def request(self, path, payload=None, method=None, headers=None):
         connection = http.client.HTTPConnection(*self.server.server_address, timeout=5)
         body = None if payload is None else json.dumps(payload)
         connection.request(method or ('GET' if payload is None else 'POST'), path, body,
-                           {'Content-Type': 'application/json'})
+                           {'Content-Type': 'application/json', **(headers or {})})
         response = connection.getresponse()
         status, content_type, data = response.status, response.getheader('Content-Type'), response.read()
         connection.close()
@@ -43,6 +45,26 @@ class APITests(unittest.TestCase):
         self.assertEqual(world['metadata']['road_features'], 161)
         self.assertEqual(world['nodes'], GRAPH.nodes)
         self.assertEqual(world['edges'], [list(edge) for edge in GRAPH.edges])
+
+    def test_private_kit_and_directory_listings_are_unavailable(self):
+        for path in ('/Ginatilan_LGU_Integration_Kit/', '/data/lgu_private/',
+                     '/Ginatilan_LGU_Integration_Kit/affected_population_odette_2021.csv',
+                     '/%47inatilan_LGU_Integration_Kit/affected_population_odette_2021.csv',
+                     '/assets/../Ginatilan_LGU_Integration_Kit/scenario_candidate_odette_2021.json'):
+            for method in ('GET', 'HEAD'):
+                with self.subTest(path=path, method=method):
+                    self.assertEqual(self.request(path, method=method)[0], 404)
+
+    def test_reference_requires_local_origin_and_a_local_kit(self):
+        payload = {'scenario': 'odette'}
+        status, _, _ = self.request('/api/lgu', payload, headers={'Origin': 'https://example.test'})
+        self.assertEqual(status, 403)
+        status, _, _ = self.request('/api/lgu', payload, headers={'Host': 'example.test'})
+        self.assertEqual(status, 403)
+        with tempfile.TemporaryDirectory() as empty, patch.dict('os.environ', {'RELIEFSIM_LGU_DIR': empty}):
+            status, _, data = self.request('/api/lgu', payload)
+        self.assertEqual(status, 503)
+        self.assertIn('Local LGU kit unavailable', json.loads(data)['error'])
 
     def test_demo_route_matches_python_engine(self):
         selection = WORLD['demo']
@@ -96,9 +118,55 @@ class APITests(unittest.TestCase):
             with self.subTest(path=path, payload=payload):
                 self.assertEqual(self.request(path, payload)[0], 400)
 
+    def test_fixed_scenario_contract_keeps_closed_receiver(self):
+        payload = {
+            'scenario_id': 'isolated-receiver', 'seed': 42,
+            'start': WORLD['demo']['start'], 'blocked': [2907, 2908], 'stock': 25,
+            'destinations': [{'id': 'receiver-a', 'node': WORLD['demo']['end'], 'demand': 25}],
+            'graph_sha256': WORLD['metadata']['sha256']['ginatilan_roads_clipped.geojson'],
+        }
+        status, content_type, data = self.request('/api/simulate', payload)
+        self.assertEqual(status, 200)
+        self.assertIn('application/json', content_type)
+        output = json.loads(data)
+        self.assertEqual(output['scenario_mode'], 'fixed')
+        self.assertEqual(output['seed'], 42)
+        self.assertEqual(output['unused_stock'], 25)
+        self.assertEqual(output['destinations'], [{
+            'id': 'receiver-a', 'name': 'Synthetic receiving point at node 2924',
+            'node': 2924, 'demand': 25, 'delivered': 0, 'unmet': 25,
+            'distance_m': None, 'reachable': False,
+        }])
+        status, _, data = self.request('/api/simulate', {**payload, 'blocked': []})
+        self.assertEqual(status, 200)
+        output = json.loads(data)
+        self.assertEqual(output['delivered'], 25)
+        self.assertTrue(all(event['destination_id'] == 'receiver-a' for event in output['events']))
+
+    def test_invalid_fixed_inputs_return_400_without_falling_back(self):
+        site = {'id': 'receiver-a', 'node': WORLD['demo']['end'], 'demand': 25}
+        payload = {'scenario_id': 'validate-inputs', 'start': WORLD['demo']['start'], 'destinations': [site]}
+        for invalid in (
+            {'destinations': None}, {'destinations': []},
+            {'destinations': [{**site, 'node': True}]},
+            {'destinations': [{**site, 'node': len(GRAPH.nodes)}]},
+            {'destinations': [{**site, 'demand': 1.5}]},
+            {'destinations': [site, {**site, 'node': 0}]},
+            {'destinations': [{**site, 'demand': 100000}, {**site, 'id': 'receiver-b'}]},
+            {'seed': False}, {'seed': -1}, {'seed': 2**32}, {'scenario_id': ''},
+            {'stock': 3.5}, {'fleet': True}, {'demand': 30}, {'end': site['node']},
+            {'graph_sha256': 'different-source'}, {'facility_source': 'lgu_verified'},
+        ):
+            with self.subTest(invalid=invalid):
+                status, _, data = self.request('/api/simulate', {**payload, **invalid})
+                self.assertEqual(status, 400)
+                self.assertTrue(json.loads(data)['error'])
+        status, _, _ = self.request('/api/simulate', {'start': payload['start'], 'scenario_id': 'no-destinations'})
+        self.assertEqual(status, 400)
+
     def test_local_scene_modules_are_served(self):
         for path in ('/app.js', '/web/scene.js', '/web/geo.mjs', '/web/api.js',
-                     '/vendor/three.module.js', '/vendor/OrbitControls.js'):
+                     '/web/playback.mjs', '/vendor/three.module.js', '/vendor/OrbitControls.js'):
             with self.subTest(path=path):
                 status, content_type, data = self.request(path)
                 self.assertEqual(status, 200)
@@ -108,6 +176,19 @@ class APITests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b'"three":"./vendor/three.module.js"', page)
         self.assertNotIn(b'<script src="data.js"', page)
+
+    def test_fixed_playback_has_python_route_and_delivery_after_arrival(self):
+        request = {
+            'scenario_id': 'http-playback', 'start': 3215, 'destinations': [{'node': 2924, 'demand': 100}],
+            'stock': 100, 'fleet': 1, 'include_playback': True,
+        }
+        status, _, data = self.request('/api/simulate', request)
+        self.assertEqual(status, 200)
+        timeline = json.loads(data)['playback']
+        self.assertEqual(timeline['routes']['synthetic-node-2924']['nodes'], GRAPH.shortest(3215, 2924)['nodes'])
+        phase = {event['type']: event['minute'] for event in timeline['events']}
+        self.assertAlmostEqual(phase['DELIVER'] - phase['ARRIVE'], 3.0)
+        self.assertEqual(phase['RETURN_ARRIVE'], timeline['duration_min'])
 
 
 if __name__ == '__main__':

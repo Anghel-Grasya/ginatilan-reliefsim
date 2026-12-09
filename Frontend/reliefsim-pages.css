@@ -1,0 +1,61 @@
+/* ===== ReliefSim pages: Results + Scenario Comparison ===== */
+:root{
+  --bg:#06121c; --panel:#0b1c2a; --panel2:#0e2333; --line:#173246;
+  --text:#e6f1f5; --muted:#8aa4b3; --teal:#19d9b5; --amber:#f5b942; --purple:#b7a6ff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif;font-size:13px}
+.app{display:grid;grid-template-columns:210px 1fr;min-height:100vh}
+
+/* sidebar */
+.sidebar{background:#081724;border-right:1px solid var(--line);padding:18px 12px}
+.brand{font-weight:700;margin-bottom:22px;line-height:1.2}
+.brand span{color:var(--teal)}
+.nav-label{color:var(--muted);font-size:10px;letter-spacing:.08em;margin:16px 8px 6px}
+.nav a{display:block;padding:9px 10px;border-radius:6px;color:var(--text);text-decoration:none;margin-bottom:2px}
+.nav a:hover{background:var(--panel2)}
+.nav a.active{background:var(--teal);color:#032019;font-weight:600}
+
+/* main */
+.main{padding:18px 22px;max-width:1200px}
+.topbar{display:flex;justify-content:space-between;color:var(--muted);margin-bottom:14px}
+h1{font-size:24px;display:inline-block;margin-right:10px}
+.badge{background:#0f3a3a;color:var(--teal);font-size:10px;padding:3px 8px;border-radius:4px}
+.subtitle{color:var(--muted);margin:4px 0 14px}
+.pill{border:1px solid var(--teal);color:var(--teal);padding:7px 14px;border-radius:20px}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+.card h3{font-size:14px;margin-bottom:2px}
+.card .hint{color:var(--muted);font-size:11px;margin-bottom:10px}
+
+/* grids */
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.stat .label{color:var(--muted);font-size:11px}
+.stat .value{font-size:26px;font-weight:700;margin:4px 0}
+.stat .note{color:var(--teal);font-size:10px}
+.stat.warn .value{color:var(--amber)}
+.two{display:grid;grid-template-columns:1.1fr 1fr;gap:14px}
+
+/* tables */
+table{width:100%;border-collapse:collapse}
+th{background:var(--panel2);color:var(--muted);font-weight:500;text-align:left;padding:7px 8px;font-size:11px}
+td{padding:7px 8px;border-bottom:1px solid #112a3b}
+.teal{color:var(--teal)} .amber{color:var(--amber)} .purple{color:var(--purple)}
+tr.total td{font-weight:700;background:var(--panel2)}
+
+/* buttons */
+.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:6px}
+.btn{padding:10px 18px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer;font-size:12px;text-decoration:none}
+.btn.primary{background:var(--teal);color:#032019;font-weight:600;border:none}
+select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:10px;border-radius:6px}
+.runs{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.mock{color:var(--muted);font-size:10px;margin-top:10px}
+.findings li{margin:0 0 10px 16px}
+.findings b{display:block}
+.findings span{color:var(--muted);font-size:11px}
+
+@media (max-width:900px){
+  .app{grid-template-columns:1fr}.sidebar{display:none}
+  .stats{grid-template-columns:1fr 1fr}.two,.runs{grid-template-columns:1fr}
+}

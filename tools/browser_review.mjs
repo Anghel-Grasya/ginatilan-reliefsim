@@ -1,0 +1,141 @@
+// Local browser evidence with installed Chrome and Node; no npm dependencies.
+// Usage: node tools/browser_review.mjs [Chrome executable]
+// Start the existing Python server on port 8000 first.
+import {spawn} from 'node:child_process';
+import {mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {reviewPlayback} from './playback_browser.mjs';
+import {reviewReference} from './lgu_browser.mjs';
+
+const out = new URL('../docs/evidence/', import.meta.url);
+const playbackMode = process.argv.find(arg => ['--playback', '--playback-single'].includes(arg));
+const referenceMode = process.argv.includes('--lgu');
+const baseUrl = new URL(process.env.RELIEFSIM_REVIEW_URL || 'http://127.0.0.1:8000');
+if (!playbackMode && !referenceMode) mkdirSync(out, {recursive: true});
+const profile = mkdtempSync(join(tmpdir(), 'reliefsim-chrome-'));
+const executable = process.argv.slice(2).find(arg => !arg.startsWith('--'));
+const chrome = spawn(executable || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
+  '--headless=new', '--remote-debugging-port=9227', `--user-data-dir=${profile}`,
+  '--no-first-run', '--no-default-browser-check', '--window-size=1600,1200', 'about:blank',
+], {windowsHide: true, stdio: 'ignore'});
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+let socket;
+try {
+  let target;
+  for (let i = 0; i < 80; i++) {
+    try { target = (await (await fetch('http://127.0.0.1:9227/json')).json()).find(t => t.type === 'page'); } catch {}
+    if (target) break;
+    await pause(250);
+  }
+  if (!target) throw new Error('Chrome debugging endpoint unavailable');
+  socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  let id = 0;
+  const pending = new Map(), errors = [];
+  socket.onmessage = event => {
+    const value = JSON.parse(event.data);
+    if (value.id) {
+      const p = pending.get(value.id);
+      pending.delete(value.id);
+      if (value.error) p.reject(new Error(JSON.stringify(value.error)));
+      else p.resolve(value.result);
+    } else if (value.method === 'Runtime.exceptionThrown' && errors.length < 10) errors.push(value.params.exceptionDetails);
+  };
+  const call = (method, params = {}) => new Promise((resolve, reject) => {
+    const request = ++id; pending.set(request, {resolve, reject});
+    socket.send(JSON.stringify({id: request, method, params}));
+  });
+  const evaluate = async expression => {
+    const value = await call('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true});
+    if (value.exceptionDetails) throw new Error(JSON.stringify(value.exceptionDetails));
+    return value.result.value;
+  };
+  const waitFor = async expression => {
+    for (let i = 0; i < 100; i++) {
+      if (await evaluate(expression)) return;
+      await pause(100);
+    }
+    throw new Error(`Timed out: ${expression}`);
+  };
+  await call('Runtime.enable');
+  await call('Performance.enable');
+  await call('Network.enable');
+  await call('Network.setCacheDisabled', {cacheDisabled: true});
+  await call('Network.setBlockedURLs', {urls: ['https://*']});
+  await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
+  if (referenceMode) {
+    const result = await reviewReference({call, evaluate, waitFor, pause, profile, baseUrl});
+    console.log(JSON.stringify(result, null, 2));
+    if (errors.length) throw new Error(JSON.stringify(errors));
+  } else if (playbackMode) {
+    const result = await reviewPlayback({call, evaluate, waitFor, pause, profile, baseUrl,
+      singleOnly: playbackMode === '--playback-single'});
+    console.log(JSON.stringify(result, null, 2));
+    if (errors.length) throw new Error(JSON.stringify(errors));
+  } else {
+  const evidence = {browser: await call('Browser.getVersion'), views: [], errors};
+  for (const mode of ['flat', 'terrain']) {
+    await call('Network.emulateNetworkConditions', {offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1});
+    await call('Page.navigate', {url: new URL(mode === 'terrain' ? '/?view=terrain' : '/', baseUrl).href});
+    await waitFor('!!window.ReliefSimState');
+    await evaluate('document.getElementById("loadDemo").click()');
+    await waitFor('document.getElementById("routeStatus").textContent.includes("780 vertices")');
+    await evaluate('document.getElementById("runPython").click()');
+    await waitFor('!document.getElementById("runPython").disabled');
+    await pause(700);
+    const view = await evaluate(`({mode:${JSON.stringify(mode)}, status:document.getElementById('sceneStatus').textContent,
+      route:document.getElementById('routeStatus').textContent, simulation:document.getElementById('pythonStatus').textContent,
+      delivered:document.getElementById('pyDeliveries').textContent,
+      state:window.ReliefSimState(), metrics:window.ReliefSimDiagnostics(),
+      externalRequests:performance.getEntriesByType('resource').filter(r=>!r.name.startsWith(location.origin)).map(r=>r.name)})`);
+    view.browserMetrics = (await call('Performance.getMetrics')).metrics.filter(m =>
+      ['JSHeapUsedSize', 'JSHeapTotalSize', 'TaskDuration'].includes(m.name));
+    const screenshot = await call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
+    writeFileSync(new URL(`${mode}.png`, out), Buffer.from(screenshot.data, 'base64'));
+    if (mode === 'terrain') {
+      await evaluate('document.getElementById("viewBuildings").click()');
+      await pause(300);
+      const closeup = await call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
+      writeFileSync(new URL('buildings.png', out), Buffer.from(closeup.data, 'base64'));
+    }
+    // Top-down + return camera exercise; results and selections must survive.
+    await evaluate('document.getElementById("viewTop").click(); document.getElementById("viewIso").click()');
+    // Real pointer events exercise road selection with the active renderer.
+    await evaluate('document.querySelector("[data-mode=block]").click()');
+    let picked = null;
+    for (const [x, y] of [[830,458], [800,480], [495,680], [850,600], [820,470], [600,640]]) {
+      await call('Input.dispatchMouseEvent', {type: 'mouseMoved', x, y});
+      await call('Input.dispatchMouseEvent', {type: 'mousePressed', x, y, button: 'left', clickCount: 1});
+      await call('Input.dispatchMouseEvent', {type: 'mouseReleased', x, y, button: 'left', clickCount: 1});
+      picked = await evaluate('window.ReliefSimState().blocks[0] ?? null');
+      if (picked !== null) break;
+    }
+    if (!Number.isInteger(picked) || picked < 0 || picked >= 5636) throw new Error('Road picking failed');
+    view.pickedPythonEdge = picked;
+    await evaluate('document.getElementById("reset").click()');
+    await waitFor('document.getElementById("routeStatus").textContent.includes("780 vertices")');
+    // Verify idle rendering stops once damping has settled.
+    const before = await evaluate('window.ReliefSimDiagnostics().frames');
+    await pause(500);
+    view.idleFrames = (await evaluate('window.ReliefSimDiagnostics().frames')) - before;
+    await call('Network.emulateNetworkConditions', {offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0});
+    await evaluate('document.getElementById("zoomIn").click()');
+    await pause(200);
+    view.offlineCamera = await evaluate('window.ReliefSimDiagnostics().frames') > before;
+    evidence.views.push(view);
+  }
+  await call('Network.emulateNetworkConditions', {offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1});
+  await call('Network.setBlockedURLs', {urls: ['https://*', '*assets/gis/terrain.json']});
+  await call('Page.navigate', {url: new URL('/?view=terrain', baseUrl).href});
+  await waitFor('!!window.ReliefSimState && document.getElementById("sceneStatus").textContent.includes("assets unavailable")');
+  evidence.missingTerrainFallback = await evaluate('document.getElementById("sceneStatus").textContent');
+  writeFileSync(new URL('browser-review.json', out), JSON.stringify(evidence, null, 2));
+  console.log(JSON.stringify(evidence, null, 2));
+  if (errors.length || evidence.views.some(v => v.externalRequests.length || v.idleFrames !== 0
+      || !v.offlineCamera || !v.delivered.includes('500 packs'))) process.exitCode = 1;
+  }
+} finally {
+  socket?.close();
+  chrome.kill();
+}

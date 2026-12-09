@@ -1,2 +1,6 @@
 # Git hooks must remain executable shell text on Windows and other systems.
 .githooks/* text eol=lf
+# GIS snapshots are checksummed as bytes; never rewrite newlines on checkout.
+assets/gis/*.json -text
+assets/gis/*.geojson -text
+assets/gis/*.png binary

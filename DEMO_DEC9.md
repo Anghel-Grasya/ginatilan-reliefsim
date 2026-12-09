@@ -1,0 +1,90 @@
+# Ginatilan ReliefSim instructor demo
+
+9 December 2026 · 13:00 · UTC+8
+
+## Start the demo
+
+Use Python 3.11 or newer and a current Chrome or Edge with WebGL2. Three.js,
+the roads and the terrain are bundled. Running the application requires no
+Python packages, npm install, API keys or online map services.
+
+From the clone directory containing `server.py`, run:
+
+```text
+python server.py
+```
+
+On Windows, the PowerShell launcher can locate an installed Python when it is
+absent from PATH. From the same directory, run:
+
+```powershell
+git branch --show-current
+git remote get-url origin
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
+```
+
+Before merge, use `feature/lgu-integration-dec9` from the private `Anghel-Grasya/ginatilan-reliefsim` repository. Open [the Odette terrain demo](http://127.0.0.1:8000/?view=terrain&scenario=odette). Stop the server with Ctrl+C.
+
+### Local Odette inputs
+
+With data-owner permission, copy these files from the LGU kit into the ignored
+`data/lgu_private/` folder or keep them in `Ginatilan_LGU_Integration_Kit/` at
+the clone root:
+
+- `affected_population_odette_2021.csv`
+- `evacuation_centers_ginatilan_2022.csv`
+- `scenario_candidate_odette_2021.json`
+
+For a kit stored elsewhere, set the `RELIEFSIM_LGU_DIR` environment variable to
+its full folder path before starting. In PowerShell, use
+`$env:RELIEFSIM_LGU_DIR = 'C:\path\to\kit'`. Keep the original
+`DATA_PROVENANCE_AND_LIMITATIONS.md` with the kit. The audit workbook and
+checklist are reference material. Keep the kit and exported results local.
+
+A clean clone can run the packaged [illustrative GIS sandbox](http://127.0.0.1:8000/).
+Open it and choose **Load connected GIS demo**, then **Run Python simulation**.
+The Odette and closure modes show setup instructions while the local kit is
+absent.
+
+## Live walkthrough · 3–5 minutes
+
+1. **0:00–0:45 · Sources.** On the Odette reference, show **Data Provenance**. Point to the recorded 2021 affected families and the 2022 candidate facility list. Expand **Facility source quality** to show the missing chapel coordinates and the two source name/address mismatches.
+2. **0:45–1:15 · Road network.** Show the provisional depot and four candidate receivers on the terrain map. Read one snap distance and component from **Road connections**. Explain that 161 GIS road features form six components. The model places vehicles at accepted graph nodes and traverses graph links.
+3. **1:15–2:15 · Python and 3D.** Enable the packs-per-affected-family assumption and click **Compare strategies in Python**. Above the map, select a vehicle, choose **5×** or **10×**, click **Follow vehicle**, and press **Start**. Follow the Python loading, departure, unloading, return and availability events. At 1× one real second represents one simulated minute.
+4. **2:15–3:15 · Strategy comparison.** Read delivered and unmet packs, trips, round-trip distance and final unloading time. Switch the playback policy to compare the barangay allocations with the same stock, fleet, network and demand. Download **Results CSV** for both policies or **Event log CSV** for the selected policy.
+5. **3:15–4:15 · Closure.** Select **Hypothetical road closure** and run the pair again. Point to the closed link on the map and compare reachability and unmet demand. For a quick snap-limit check, enter **1 m**, observe the warnings and restore **100 m**.
+
+## Instructor Q&A
+
+**What is simulated?** Python models requests, shared warehouse stock, truck capacity, loaded travel, unloading, return and vehicle availability. Demand follows an explicit packs-per-family rule for four candidate barangays. Speeds and service rates come from the illustrative scenario. The closure case removes one modeled link on a candidate path. Python selects a link whose removal disconnects a candidate when available, otherwise it tries a link on the route for a detour. Event times are elapsed simulation minutes.
+
+Nearest-first chooses the shortest available depot route. Highest-unmet-need-first chooses the largest outstanding demand after subtracting packs already reserved for that site.
+
+**What is real?** The LGU-supplied DROMIC reports provide the 2021 impact counts, and the LGU facility inventory supplies the 2022 candidate locations. The roads are the bundled OSM-attributed GIS snapshot. The terrain view uses bundled public Mapzen elevation and OSM footprints. Facility use during Odette and historical dispatch details remain unverified.
+
+**What is validated?** The loader checks record counts, DROMIC totals, coordinate fields and year consistency. Network checks cover snap thresholds, connected components and paths under closures. Tests cover reproducibility, pack conservation and vehicle event ordering. These checks validate the model's inputs and behavior. Field accuracy, road access, terrain accuracy and actual deliveries still require independent evidence.
+
+## Verify and switch branches
+
+```text
+python -m unittest discover -v
+node --test test_geo.mjs test_terrain.mjs test_playback.mjs
+git status --short --branch
+```
+
+Use Node.js 22 or newer for the JavaScript and optional browser checks. If the
+local test sandbox blocks subprocesses, Node 24 supports
+`node --test --experimental-test-isolation=none test_geo.mjs test_terrain.mjs test_playback.mjs`.
+With the server running and the kit available, run
+`node tools/browser_review.mjs --lgu` with installed Chrome to check the
+instructor flow. The script writes a screenshot and the CSVs to its temporary
+Chrome profile.
+
+With uncommitted integration changes, save them before switching. Git excludes the ignored local kit from this stash. Keep the stash until the work has been restored and checked.
+
+```powershell
+git stash push --include-untracked -m 'ReliefSim Dec 9 integration'
+git switch main
+```
+
+To resume, use `git switch feature/lgu-integration-dec9`, run `git stash list` and apply the matching entry (for example, `git stash apply 'stash@{0}'` if it is at the top). If the tree is already clean because the code is saved in a commit, `git switch main` is sufficient.

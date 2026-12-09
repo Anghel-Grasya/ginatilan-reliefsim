@@ -1,12 +1,18 @@
-﻿GINATILAN RELIEFSIM — MILESTONE 2: THREE.JS GIS + PYTHON ENGINE
+﻿GINATILAN RELIEFSIM — MILESTONE 3: PYTHON-DRIVEN VEHICLE PLAYBACK
 Updated 25 November 2026. General-calamity academic demonstration, PC 212.
+
+DECEMBER 9 LGU INTEGRATION
+See DEMO_DEC9.md for local kit setup, the timed walkthrough and test commands.
+Open http://127.0.0.1:8000/?view=terrain&scenario=odette for the Odette reference.
+2021 affected-family counts and 2022 candidate facilities have distinct source
+years. Demand, fleet operations and the closure are illustrative.
 
 START (Windows PowerShell)
 1. Open a terminal in this folder.
 2. Run: python server.py
    If Python is not on PATH, run: .\run.ps1
-   Or use this working installation directly:
-   & "$env:LOCALAPPDATA\Python\pythoncore-3.14-64\python.exe" server.py
+   On the inspected school PC, this installed QGIS Python works:
+   & 'C:/Program Files/QGIS 3.44.15/apps/Python312/python.exe' server.py
 3. Open http://127.0.0.1:8000 in current Chrome or Edge (WebGL2 required).
    Do not double-click index.html. The Python APIs require the local server.
 4. Click Load connected GIS demo. A Python-generated 14.28 km route appears
@@ -14,8 +20,24 @@ START (Windows PowerShell)
 5. Try Top-down / Isometric 3D, drag to orbit, right-drag to pan, scroll to zoom.
 6. Select Warehouse / Receiving point, then click near a road to change a site.
 7. Block / reopen road toggles a clicked graph link and recalculates in Python.
-8. Run Python simulation retains the existing multi-destination engine.
-9. Ctrl+C in the server terminal stops the server.
+8. Start with 1 truck and 100 packs of starting stock and receiver demand.
+   Click Run Python simulation, then Start. Use Pause/Resume, Reset playback,
+   speed and Follow vehicle above the map. At 1x, one real second plays one
+   simulated minute. The selected receiver gets all of the specified demand.
+9. Block a link and run again with the same inputs. Compare Python runs below
+   the map. An isolated receiver retains its unmet demand in the results.
+10. Ctrl+C in the server terminal stops the server.
+
+See docs/MILESTONE_3_PLAYBACK.md for the walkthrough and verification.
+
+TERRAIN TECHNOLOGY EVALUATION (25 November 2026)
+Open http://127.0.0.1:8000/?view=terrain for the free, offline terrain POC.
+Use Inspect building cluster for OSM footprints with explicitly assumed heights.
+The original flat map remains at /. Both views use unchanged Python graph IDs,
+route distances and simulation logic. No API keys, accounts or billing needed.
+Read docs/TECHNOLOGY_EVALUATION.md for the recommendation, four-option comparison,
+December plan and observed browser screenshots. Source terms and limitations are
+in assets/gis/ATTRIBUTION.md. Google coverage for Ginatilan is NOT verified.
 
 No package installation or build step is needed. Three.js r170 is stored in
 vendor/ with its MIT license. All browser assets are local; runtime works offline.
@@ -25,20 +47,24 @@ WHAT IS VERIFIED / ASSUMED?
   six connected components, geographic coordinate ranges and original checksums.
 - Public secondary sources: supplied OSM roads / geoBoundaries attribution.
   GIS inspection does not establish survey accuracy, road safety or passability.
-- LGU-confirmed records: none supplied.
-- Illustrative: selected facilities, synthetic additional destinations, closures,
+- Local LGU integration: DROMIC impact counts and a 2022 candidate facility list
+  are available when the academic kit is present. The GIS sandbox uses sample sites.
+- Illustrative: selected facilities, example API destinations, closures,
   supplies, fleet, speeds, capacities, demand and service times.
-- Missing: DEM/elevation, official facilities, fleet/demand history and access rules.
-- The ground is explicitly FLAT. Heights are symbols, not verified terrain.
+- Missing: independently validated elevation, official facilities, fleet/demand
+  history and access rules. The optional terrain view has public resampled DEM
+  data and 286 OSM footprints; neither is field validated. All building heights
+  include assumptions. The default map remains flat.
 
 CHECKS
-python -m unittest -v       (17 Python tests, including five original tests)
-node --test test_geo.mjs   (3 geometry tests; Node needed only for development)
+python -m unittest discover -v
+node --test test_geo.mjs test_terrain.mjs test_playback.mjs
+node tools/browser_review.mjs --playback (running local server and Chrome)
 
-The APIs, datasets and projection passed automated checks. Browser render and
-interaction could not be observed in the agent session because neither browser
-nor native computer automation was available. Complete the local visual checks
-in MILESTONE_2.md; do not represent this as a fully visually verified release.
+The APIs, datasets and projection passed automated checks. Both views were also
+checked in installed headless Chrome, including route/DES output, native mouse
+selection, closure/reopen and idle rendering. See docs/evidence for screenshots
+and metrics. Sustained performance on the target laptop remains to be measured.
 
 FILES AND LIMITATIONS
 AUDIT.md: complete architecture audit and known pre-existing engine issues.
@@ -50,11 +76,9 @@ web/: projection, real Three.js scene and Python API client.
 app.js / python-ui.js: dashboard and Python integration.
 Original GeoJSON and data.js: preserved; data.js is no longer loaded by the UI.
 
-Current DES limitations remain: simultaneous loading, synthetic destinations
-chosen after closures, no explicit return events, final delivery excludes last
-return, events truncated at 500. Vehicle animation, chase camera, event playback,
-CSV, additional metrics and fixed-scenario comparisons belong to milestones 3–7.
-No fake JavaScript dispatch animation is presented as simulated delivery.
+Current DES assumptions include simultaneous loading, constant travel speed,
+fixed service times and undirected roads. The legacy summary caps events at 500.
+The playback response includes every event through return and availability.
 
 DATA ATTRIBUTION
 OpenStreetMap contributors (ODbL) / geoBoundaries, per supplied documentation.

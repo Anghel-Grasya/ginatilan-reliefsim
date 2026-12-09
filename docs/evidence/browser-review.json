@@ -1,0 +1,89 @@
+{
+  "browser": {
+    "protocolVersion": "1.3",
+    "product": "Chrome/158.0.8127.38",
+    "revision": "@bd978cc8489e498e709a40f55b1037e521b5a22d",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "jsVersion": "15.8.62.31"
+  },
+  "views": [
+    {
+      "mode": "flat",
+      "status": "Three.js GIS ready · flat ground",
+      "route": "Python route · 780 vertices · 14.28 km",
+      "simulation": "Python completed: 4 synthetic destinations; 300 packs unmet. No vehicle playback in milestone 2.",
+      "delivered": "500 packs / 6 trips",
+      "state": {
+        "start": 3215,
+        "end": 2924,
+        "blocks": [],
+        "revision": 1
+      },
+      "metrics": {
+        "frames": 3,
+        "calls": 16,
+        "triangles": 16631,
+        "geometries": 16,
+        "pixelRatio": 1
+      },
+      "externalRequests": [],
+      "browserMetrics": [
+        {
+          "name": "TaskDuration",
+          "value": 0.222163
+        },
+        {
+          "name": "JSHeapUsedSize",
+          "value": 7121848
+        },
+        {
+          "name": "JSHeapTotalSize",
+          "value": 16093184
+        }
+      ],
+      "pickedPythonEdge": 4853,
+      "idleFrames": 0,
+      "offlineCamera": true
+    },
+    {
+      "mode": "terrain",
+      "status": "Offline terrain ready · vertical scale 1× · 286 OSM building footprints",
+      "route": "Python route · 780 vertices · 14.28 km",
+      "simulation": "Python completed: 4 synthetic destinations; 300 packs unmet. No vehicle playback in milestone 2.",
+      "delivered": "500 packs / 6 trips",
+      "state": {
+        "start": 3215,
+        "end": 2924,
+        "blocks": [],
+        "revision": 1
+      },
+      "metrics": {
+        "frames": 4,
+        "calls": 15,
+        "triangles": 71324,
+        "geometries": 15,
+        "pixelRatio": 1
+      },
+      "externalRequests": [],
+      "browserMetrics": [
+        {
+          "name": "TaskDuration",
+          "value": 0.157732
+        },
+        {
+          "name": "JSHeapUsedSize",
+          "value": 4449720
+        },
+        {
+          "name": "JSHeapTotalSize",
+          "value": 25636864
+        }
+      ],
+      "pickedPythonEdge": 4853,
+      "idleFrames": 0,
+      "offlineCamera": true
+    }
+  ],
+  "errors": [],
+  "missingTerrainFallback": "Three.js GIS ready · flat ground · terrain assets unavailable; see log"
+}
