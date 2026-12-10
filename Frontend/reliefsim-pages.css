@@ -200,7 +200,7 @@ html[data-theme="light"] .results-page .assumptions summary{color:#405962}
 html[data-theme="light"] .results-page .badge{background:#e2f4ef;color:#087f70}
 html[data-theme="light"] .results-page .summary{border-color:#bfded6}
 @media(max-width:1023px){
-  .results-page .sidebar{position:fixed;z-index:20;top:0;bottom:0;left:0;height:100dvh;transform:translateX(-100%);transition:transform .2s ease}
+  .results-page .sidebar{display:block;position:fixed;z-index:20;top:0;bottom:0;left:0;height:100dvh;transform:translateX(-100%);transition:transform .2s ease}
   body.nav-open .results-page .sidebar{transform:translateX(0)}
   .results-page .topbar .menu-toggle{display:inline-flex;width:36px;min-height:36px;align-items:center;justify-content:center;padding:6px;background:transparent;color:var(--text)}
   .results-page .topbar .menu-toggle svg{width:20px;height:20px}
