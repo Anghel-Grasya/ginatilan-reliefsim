@@ -52,6 +52,13 @@ class Handler(SimpleHTTPRequestHandler):
                       '.geojson': 'application/geo+json'}
     def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(ROOT),**kwargs)
 
+    def end_headers(self):
+        path = unquote(self.path.partition('?')[0])
+        if self.command in ('GET', 'HEAD') and Path(path).suffix.lower() in {'.html', '.css', '.js', '.mjs'}:
+            # Revalidate frontend assets after a branch switch or update.
+            self.send_header('Cache-Control', 'no-cache')
+        super().end_headers()
+
     def send_head(self):
         raw_path, _, query = self.path.partition('?')
         path = unquote(raw_path)
