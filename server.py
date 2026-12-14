@@ -21,6 +21,7 @@ PUBLIC_FILES = {
     '/vendor/lucide.min.js', '/vendor/LUCIDE-LICENSE.txt',
     '/assets/gis/terrain.json', '/assets/gis/buildings.geojson', '/assets/gis/ATTRIBUTION.md',
     '/Frontend/about.html', '/Frontend/about-project.css',
+    '/Frontend/settings.html', '/Frontend/settings.css', '/Frontend/settings.js',
     '/DEMO_DEC9.md', '/README_START_HERE.txt', '/docs/ARCHITECTURE_AUDIT.md',
     '/Frontend/results.html', '/Frontend/run-results.js',
     '/Frontend/comparison.html', '/Frontend/comparison-results.js',

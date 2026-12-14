@@ -86,10 +86,10 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   const dashboard = {savedDraftResumes: true, mobileNavigation: true, odetteLink: "/index.html?scenario=odette"};
   assert.equal(await evaluate('document.getElementById("odetteScenario").dataset.link'), dashboard.odetteLink);
   await click('.sidebar a[href="/Frontend/results.html"]');
-  await waitFor("location.pathname === '/Frontend/results.html' && document.querySelector('#sidebar .nav a')");
+  await waitFor("location.pathname === '/Frontend/results.html' && document.querySelector('#sidebar nav a')");
   await click('.actions a[href="comparison.html"]');
-  await waitFor("location.pathname === '/Frontend/comparison.html' && document.querySelector('#sidebar .nav a')");
-  await click('#sidebar a[href="simulationSetup/simulation.html"]');
+  await waitFor("location.pathname === '/Frontend/comparison.html' && document.querySelector('#sidebar nav a')");
+  await click('#sidebar a[href="/Frontend/simulationSetup/simulation.html"]');
   await waitFor(`location.pathname === '${setupPath}' && (${setupReady})`);
   assert.match(await read('mapStatus'), /road features.*Choose warehouse and receiving points/);
   assert.equal(await read('summaryWarehouse'), 'Choose in GIS');
@@ -322,5 +322,58 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await waitFor('location.pathname.endsWith("/simulation.html") && document.getElementById("scenarioName")?.value === "Ginatilan road interruption"');
   assert.equal(await value('scenarioName'), 'Ginatilan road interruption');
   assert.equal(await evaluate('ReliefSimSimulationState.getPreviewRuns().length'), 2);
-  return {dashboard, wizardSteps: panels, viewports: allWidths, gis: expected, runs, links};
+  const settingsPath = '/Frontend/settings.html';
+  const sitePaths = [
+    dashboardPath, setupPath, '/Frontend/GIS/gis.html', livePath,
+    '/Frontend/results.html', '/Frontend/comparison.html', '/Frontend/about.html', settingsPath,
+  ];
+  const navigate = path => call('Page.navigate', {url: new URL(path, baseUrl).href});
+  const pageReady = path => waitFor(`location.pathname === ${JSON.stringify(path)} && !!document.querySelector('#sidebar [aria-current="page"]')`);
+  await navigate(settingsPath);
+  await pageReady(settingsPath);
+  await click('[data-theme-option="light"]');
+  await click('#reducedMotion');
+  assert.match(await read('settingsStatus'), /Preferences saved/);
+
+  for (const [width, mobile] of [[1366, false], [390, true]]) {
+    await call('Emulation.setDeviceMetricsOverride', {width, height: 900, deviceScaleFactor: 1, mobile});
+    await waitFor(`innerWidth === ${width}`);
+    for (const path of sitePaths) {
+      await navigate(path);
+      await pageReady(path);
+      const shell = await evaluate(`({
+        active: document.querySelector('#sidebar [aria-current="page"]').pathname,
+        links: [...document.querySelectorAll('#sidebar a')].map(link => link.pathname),
+        theme: getComputedStyle(document.documentElement).colorScheme,
+        motion: document.documentElement.dataset.motion,
+        scrollsWide: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        inert: document.getElementById('sidebar').inert,
+      })`);
+      assert.deepEqual(shell, {active: path, links: sitePaths, theme: 'light', motion: 'reduced', scrollsWide: false, inert: mobile}, path);
+      if (path.endsWith('/results.html') || path.endsWith('/comparison.html')) {
+        await waitFor("document.querySelector('#chart .chart-series-a')");
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('#chart .chart-series-a')).stroke"), 'rgb(8, 127, 112)');
+      }
+      if (mobile) {
+        await click('.menu-toggle');
+        await waitFor("document.body.classList.contains('nav-open') && document.getElementById('sidebar').getBoundingClientRect().left >= -1");
+        assert.ok(await evaluate("!document.getElementById('sidebar').inert"));
+        await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+        await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+        await waitFor("document.getElementById('sidebar').inert && document.activeElement.classList.contains('menu-toggle')");
+      }
+    }
+  }
+  assert.ok(await evaluate("document.getElementById('reducedMotion').checked"));
+  assert.equal(await evaluate("document.querySelector('[data-theme-option=light]').getAttribute('aria-pressed')"), 'true');
+  await click('[data-theme-option="dark"]');
+  await click('#reducedMotion');
+  await click('.menu-toggle');
+  await click('#sidebar a[href="/Frontend/Dashboard/dashboard.html"]');
+  await pageReady(dashboardPath);
+  assert.equal(await evaluate('getComputedStyle(document.documentElement).colorScheme'), 'dark');
+  assert.equal(await evaluate('document.documentElement.dataset.motion'), 'normal');
+  assert.equal(await read('simulationRuns'), '2');
+  return {dashboard, wizardSteps: panels, viewports: allWidths, gis: expected, runs, links,
+    navigation: {pages: sitePaths.length, widths: [1366, 390], themePersists: true, reducedMotionPersists: true}};
 }
