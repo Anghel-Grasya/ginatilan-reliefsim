@@ -1,185 +1,420 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded",()=>{
 
-    // ==========================
-    // NEW SIMULATION BUTTON
-    // ==========================
+lucide.createIcons();
 
-    const buttons = document.querySelectorAll(".hero button");
 
 
-    const newSimulationButton = buttons[0];
+const getState=()=>{
 
+const store=window.ReliefSimSimulationState;
 
-    if(newSimulationButton){
+return store ? store.getState() : null;
 
-        newSimulationButton.addEventListener("click", () => {
+};
 
-            window.location.href =
-            "../simulationSetup/simulation.html";
 
-        });
+const getRuns=()=>{
 
-    }
+const store=window.ReliefSimSimulationState;
 
+const runs=store ? store.getPreviewRuns() : [];
 
+return Array.isArray(runs)
+? runs.filter(run=>
+    typeof run?.scenario?.name==="string" &&
+    Array.isArray(run?.result?.destinations)
+)
+: [];
 
+};
 
 
-    // ==========================
-    // LOAD SCENARIO BUTTON
-    // ==========================
+const strategyLabel=strategy=>{
 
+if(strategy==="nearest")return "Closest-first";
+if(strategy==="priority")return "Highest-need-first";
 
-    const loadButton = buttons[1];
+return strategy || "Not recorded";
 
+};
 
-    if(loadButton){
 
 
-        loadButton.addEventListener("click", () => {
 
+// NEW SIMULATION
 
-            createScenarioModal();
+const newBtn=
+document.getElementById("newSimulationBtn");
 
 
-        });
+if(newBtn){
 
+newBtn.onclick=()=>{
 
-    }
+window.location.href=
+"/Frontend/simulationSetup/simulation.html";
 
+};
 
+}
 
 
 
 
-    function createScenarioModal(){
+// OPEN GIS
 
+const gisBtn=
+document.getElementById("openGIS");
 
-        const modal = document.createElement("div");
 
+if(gisBtn){
 
-        modal.className = "scenario-modal";
+gisBtn.onclick=()=>{
 
+window.location.href=
+"/Frontend/GIS/gis.html";
 
+};
 
-        modal.innerHTML = `
+}
 
-        <div class="modal-box">
 
-            <h2>
-            Load Scenario
-            </h2>
 
 
-            <p>
-            Select an existing simulation scenario.
-            </p>
+// QUICK ACTIONS
 
+document
+.querySelectorAll("[data-link]")
+.forEach(btn=>{
 
-            <button class="scenario-option">
-            Baseline Scenario
-            </button>
+btn.addEventListener("click",()=>{
 
+window.location.href=
+btn.dataset.link;
 
-            <button class="scenario-option">
-            Road Interruption Scenario
-            </button>
+});
 
+});
 
-            <button class="scenario-option">
-            Emergency Scenario
-            </button>
 
 
-            <button class="close-modal">
-            Cancel
-            </button>
 
 
-        </div>
 
-        `;
+// LOAD SCENARIO
 
+const loadScenario=
+document.getElementById("loadScenarioBtn");
 
 
-        document.body.appendChild(modal);
+if(loadScenario){
 
+loadScenario.onclick=()=>{
 
 
+const state=getState();
 
-        const close =
-        modal.querySelector(".close-modal");
 
+const scenarios=
+state?.scenarios || [];
 
 
-        close.addEventListener("click",()=>{
 
-            modal.remove();
+if(!scenarios.length){
 
-        });
+alert(
+"No saved scenarios available."
+);
 
+return;
 
+}
 
-        const options =
-        modal.querySelectorAll(".scenario-option");
 
 
+window.location.href=
+"/Frontend/simulationSetup/simulation.html";
 
-        options.forEach(option=>{
 
+};
 
-            option.addEventListener("click",()=>{
+}
 
 
-                alert(
-                    option.textContent +
-                    " loaded"
-                );
 
 
-                modal.remove();
 
 
-            });
 
+// SUMMARY CARDS
 
-        });
 
+function updateCards(){
 
 
-    }
+const state=getState();
+const runs=getRuns();
+const latestResult=runs[0]?.result;
 
 
 
 
+const simulationRuns =
+document.getElementById("simulationRuns");
 
 
+const vehicleCount =
+document.getElementById("vehicleCount");
 
-    // ==========================
-    // CARD INTERACTION
-    // ==========================
 
+const resourceCount =
+document.getElementById("resourceCount");
 
-    const cards =
-    document.querySelectorAll(".card");
 
+const centerCount =
+document.getElementById("centerCount");
 
 
-    cards.forEach(card=>{
 
+if(simulationRuns){
 
-        card.addEventListener("click",()=>{
+simulationRuns.textContent =
+runs.length;
 
+}
 
-            card.classList.toggle("selected");
 
 
-        });
+if(vehicleCount){
 
+vehicleCount.textContent =
+Number.isInteger(state?.vehicleCount)
+? state.vehicleCount
+: "Not set";
 
-    });
+}
 
 
+
+if(resourceCount){
+
+resourceCount.textContent =
+Number.isInteger(state?.availablePacks)
+? state.availablePacks
+: "Not set";
+
+}
+
+
+
+if(centerCount){
+
+centerCount.textContent =
+Array.isArray(latestResult?.destinations)
+? latestResult.destinations.length
+: "—";
+
+}
+
+const vehicleSummary =
+document.getElementById("vehicleSummary");
+
+if(vehicleSummary && state){
+
+vehicleSummary.textContent =
+`${state.vehicleCount} ${state.vehicleType}${state.vehicleCount===1?"":"s"} in current setup`;
+
+}
+
+const centerCountDetail =
+document.getElementById("centerCountDetail");
+
+if(centerCountDetail && latestResult){
+
+centerCountDetail.textContent="From most recent Python run";
+
+}
+
+
+}
+
+
+
+updateCards();
+
+
+
+
+
+
+
+// RECENT SIMULATIONS
+
+
+function loadRecent(){
+
+
+const table=
+document.getElementById("recentSimulationBody");
+
+
+if(!table)return;
+
+
+
+const simulations=getRuns();
+
+
+
+
+if(simulations.length===0){
+
+
+table.innerHTML=`
+
+<tr>
+
+<td colspan="4">No completed simulation runs in this browser session.</td>
+
+</tr>
+
+`;
+
+return;
+
+}
+
+
+
+
+
+table.textContent="";
+
+
+
+simulations.forEach(sim=>{
+
+
+const row=
+document.createElement("tr");
+
+
+
+const values=[
+sim.scenario.name,
+strategyLabel(sim.result.strategy),
+"Completed by Python",
+"Current browser session",
+];
+
+values.forEach(value=>{
+
+const cell=document.createElement("td");
+cell.textContent=String(value);
+row.appendChild(cell);
+
+});
+
+
+
+table.appendChild(row);
+
+
+});
+
+
+
+}
+
+
+
+loadRecent();
+
+
+
+
+
+
+
+// ODETTE SCENARIO
+
+
+const odette=
+document.getElementById("odetteScenario");
+
+
+
+if(odette){
+
+
+odette.onclick=()=>{
+
+
+const state=getState();
+
+
+const scenarios=
+state?.scenarios || [];
+
+
+
+const odetteScenario=
+scenarios.find(item=>{
+
+return (
+item.name &&
+item.name
+.toLowerCase()
+.includes("odette")
+);
+
+});
+
+
+
+if(!odetteScenario){
+
+alert(
+"Odette reference scenario unavailable."
+);
+
+return;
+
+}
+
+
+
+window.location.href=
+"/Frontend/simulationSetup/simulation.html";
+
+
+};
+
+
+}
+
+
+
+
+
+
+// CUSTOM SCENARIO
+
+
+const custom=
+document.getElementById("customScenario");
+
+
+if(custom){
+
+custom.onclick=()=>{
+
+window.location.href=
+"/Frontend/simulationSetup/simulation.html";
+
+};
+
+}
 
 
 
