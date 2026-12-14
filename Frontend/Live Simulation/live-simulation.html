@@ -62,6 +62,7 @@
                     <label for="followVehicle">Vehicle</label>
                     <select id="followVehicle" disabled></select>
                     <button type="button" id="viewFollow" disabled>Follow</button>
+                    <button type="button" id="expandPlayback" hidden>Expand playback</button>
                 </div>
                 <div class="playback-status"><output id="simClock" aria-label="Simulation time"></output><span id="playbackStatus" role="status"></span></div>
                 <p id="mapEvent" class="event"></p>
@@ -95,6 +96,7 @@
                 <ol id="playbackEvents"></ol>
             </section>
         </div>
+        <dialog class="expanded-playback" id="expandedPlayback" aria-labelledby="replayHeading"></dialog>
     </main>
 </div>
 </body>

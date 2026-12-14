@@ -21,6 +21,24 @@
     background: var(--color-map);
 }
 
+.expanded-playback {
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--color-panel);
+    color: var(--color-text);
+}
+.expanded-playback .replay {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    border-radius: 0;
+}
+.expanded-playback .simulation-area { flex: 1 0 140px; height: auto; }
 #map { display: block; width: 100%; height: 100%; }
 #sceneLabels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .scene-label {
