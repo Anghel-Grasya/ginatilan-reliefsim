@@ -595,31 +595,3 @@ font-size:28px;
 .hero-buttons button[hidden] {
     display: none;
 }
-
-/* Keep the Dashboard layout and the map previews in both themes. */
-html[data-theme="light"] .content { background: var(--color-page); }
-html[data-theme="light"] .title p,
-html[data-theme="light"] .summary-card p,
-html[data-theme="light"] .simulations-panel th,
-html[data-theme="light"] .scenario-list small { color: var(--color-muted); }
-html[data-theme="light"] .summary-card,
-html[data-theme="light"] .panel { background: var(--color-panel); border-color: var(--color-border); }
-html[data-theme="light"] .summary-card h2,
-html[data-theme="light"] .panel h3,
-html[data-theme="light"] .simulations-panel td { color: var(--color-text); }
-html[data-theme="light"] .summary-card svg,
-html[data-theme="light"] .summary-card span,
-html[data-theme="light"] .panel-header a,
-html[data-theme="light"] .scenario-list svg { color: var(--color-accent-bright); }
-html[data-theme="light"] .simulations-panel td { border-color: var(--color-border); }
-html[data-theme="light"] .scenario-list button { background: var(--color-panel-raised); color: var(--color-text); border-color: var(--color-border-strong); }
-html[data-theme="light"] .scenario-list button:first-child { border-color: var(--color-accent); }
-
-@media (max-width: 600px) {
-    .hero { height: auto; min-height: 245px; }
-    .hero-content { padding: 24px; }
-    .hero-buttons { flex-wrap: wrap; gap: 10px; }
-    .hero-buttons button { padding-inline: 16px; }
-    .panel-header { flex-wrap: wrap; gap: 6px 12px; }
-    .simulations-panel td { overflow-wrap: anywhere; }
-}
