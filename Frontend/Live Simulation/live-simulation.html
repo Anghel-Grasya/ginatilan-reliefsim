@@ -53,10 +53,6 @@
                     <canvas id="map" aria-label="Interactive 3D map of the selected Ginatilan relief run"></canvas>
                     <div id="sceneLabels" aria-hidden="true"></div>
                 </div>
-                <div class="map-style-controls" role="group" aria-label="Map style">
-                    <button type="button" data-scene-map-mode="streetmap" aria-pressed="true">Street map</button>
-                    <button type="button" data-scene-map-mode="satellite" aria-pressed="false">Satellite</button>
-                </div>
                 <div class="simulation-controls">
                     <button type="button" id="playStart" disabled>Start</button>
                     <button type="button" id="playPause" disabled>Pause</button>
@@ -77,6 +73,7 @@
                     <div><dt>Final deliveries</dt><dd id="pyDeliveries"></dd></div>
                     <div><dt>Final unmet demand</dt><dd id="pyUnmet"></dd></div>
                     <div><dt>Final unloading time</dt><dd id="pyMakespan"></dd></div>
+                    <div><dt>Estimated fuel</dt><dd id="pyFuel"></dd></div>
                     <div><dt>Watched route</dt><dd id="distance"></dd></div>
                     <div><dt>Estimated drive</dt><dd id="eta"></dd></div>
                     <div><dt>Closures</dt><dd id="closures"></dd></div>
@@ -90,6 +87,8 @@
                     <div><dt>Supply available</dt><dd id="liveSupply"></dd></div>
                     <div><dt>Demand remaining</dt><dd id="liveDemand"></dd></div>
                     <div><dt>Trips returned</dt><dd id="liveTrips"></dd></div>
+                    <div><dt>Vehicle speed</dt><dd id="liveSpeed">0 km/h</dd></div>
+                    <div><dt>Fuel consumed</dt><dd id="liveFuel">0.0 L</dd></div>
                 </dl>
                 <ul id="vehicleRows" aria-label="Vehicle status"></ul>
             </section>

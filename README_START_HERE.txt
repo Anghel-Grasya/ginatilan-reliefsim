@@ -15,7 +15,7 @@ START (Windows PowerShell)
    & 'C:/Program Files/QGIS 3.44.15/apps/Python312/python.exe' server.py
 3. Open http://127.0.0.1:8000 in current Chrome or Edge (WebGL2 required).
    Do not double-click index.html. The Python APIs require the local server.
-4. From the Dashboard, open Simulation Setup to prepare a Live 3D Simulation run.
+4. The home page opens Simulation Setup. Use the sidebar to reach Dashboard or GIS Road Network.
    For the standalone demo below, open http://127.0.0.1:8000/index.html and
    click Load connected GIS demo. A Python-generated 14.28 km route appears
    between two illustrative facilities on the actual Ginatilan GIS network.

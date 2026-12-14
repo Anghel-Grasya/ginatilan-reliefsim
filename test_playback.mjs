@@ -110,3 +110,49 @@ test('a timeline with no route has no movement, consumed stock or delivery', () 
   assert.deepEqual([player.supply, player.demand, player.delivered, player.completedTrips], [100, 100, 0, 0]);
   assert.deepEqual(player.pose(player.vehicles.get(1)), {x: 0, z: 0, heading: 0});
 });
+
+test('per-node times from Python slow the vehicle on the slow segment', () => {
+  // Segment 1 (20 m) takes 8 of 10 minutes (a climb); segment 2 (80 m) takes 2.
+  const path = buildPath(points, [0, 1, 2], [0, 8, 10]);
+  assert.deepEqual(samplePath(path, .4), {x: 0, z: 10, heading: 0});          // 4 min: halfway up segment 1
+  assert.deepEqual(samplePath(path, .9), {x: 40, z: 20, heading: Math.PI / 2}); // 9 min: halfway along segment 2
+  // Same inputs without times still spread evenly over path length.
+  assert.deepEqual(samplePath(buildPath(points, [0, 1, 2]), .6), {x: 40, z: 20, heading: Math.PI / 2});
+  // Times that do not match the node list are ignored rather than trusted.
+  assert.equal(buildPath(points, [0, 1, 2], [0, 5]).times, null);
+});
+
+test('playback uses Python terrain legs for vehicle position', () => {
+  const result = fixture();
+  result.playback.routes.receiver = {nodes: [0, 1, 2], return_nodes: [2, 1, 0],
+    outbound_cumulative_min: [0, 8, 10], return_cumulative_min: [0, 2, 10]};
+  const player = new Playback(result, points);
+  const vehicle = player.vehicles.get(1);
+  player.start();
+  player.advance(8);  // minute 8: DEPART at 4, ARRIVE at 14, so 4 of 10 minutes elapsed
+  assert.deepEqual(player.pose(vehicle), {x: 0, z: 10, heading: 0});
+});
+
+test('playback reports live speed and cumulative fuel', () => {
+  const result = fixture();
+  result.speed_kph = 25;
+  result.playback.routes.receiver = {nodes: [0, 1, 2], return_nodes: [2, 1, 0],
+    distance_m: 1000, outbound_cumulative_min: [0, 8, 10], return_cumulative_min: [0, 2, 10]};
+  result.playback.events.find(event => event.type === 'DEPART').outbound_fuel_l = 4;
+  result.playback.events.find(event => event.type === 'RETURN_DEPART').return_fuel_l = 3;
+  result.playback.events.find(event => event.type === 'RETURN_ARRIVE').fuel_l = 7;
+  result.playback.events.find(event => event.type === 'RETURN_ARRIVE').return_fuel_l = 3;
+  const player = new Playback(result, points);
+  const vehicle = player.vehicles.get(1);
+  player.start();
+  assert.equal(player.speedKph(vehicle), 0);
+  assert.equal(player.liveFuelL(vehicle), 0);
+  player.advance(8);
+  assert.ok(player.speedKph(vehicle) > 0);
+  assert.ok(player.liveFuelL(vehicle) > 0);
+  player.advance(6);
+  assert.ok(player.liveFuelL(vehicle) >= 4);
+  player.advance(3);
+  player.advance(10);
+  assert.equal(player.liveFuelL(vehicle), 7);
+});

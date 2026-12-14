@@ -1,5 +1,5 @@
 // Derived from the local projection of Python's ordered graph-node sequence.
-export function buildPath(points, nodes) {
+export function buildPath(points, nodes, cumulativeMin = null) {
   const positions = nodes.map(node => points[node]);
   const lengths = [0];
   for (let i = 1; i < positions.length; i++) {
@@ -7,25 +7,28 @@ export function buildPath(points, nodes) {
     const [previousX, , previousZ] = positions[i - 1];
     lengths.push(lengths[i - 1] + Math.hypot(x - previousX, z - previousZ));
   }
-  return {positions, lengths};
+  const times = Array.isArray(cumulativeMin) && cumulativeMin.length === nodes.length
+    && cumulativeMin.at(-1) > 0 ? cumulativeMin : null;
+  return {positions, lengths, times};
 }
 
 export function samplePath(path, fraction) {
-  const {positions, lengths} = path;
-  const total = lengths.at(-1);
+  const {positions} = path;
+  const axis = path.times ?? path.lengths;
+  const total = axis.at(-1);
   if (!total) return {x: positions[0][0], z: positions[0][2], heading: 0};
   const distance = Math.min(1, Math.max(0, fraction)) * total;
-  let left = 1, right = lengths.length - 1;
+  let left = 1, right = axis.length - 1;
   while (left < right) {
     const mid = Math.floor((left + right) / 2);
-    if (lengths[mid] < distance) left = mid + 1;
+    if (axis[mid] < distance) left = mid + 1;
     else right = mid;
   }
-  while (left < lengths.length - 1 && lengths[left] === lengths[left - 1]) left++;
+  while (left < axis.length - 1 && axis[left] === axis[left - 1]) left++;
   const [x, , z] = positions[left - 1];
   const [nextX, , nextZ] = positions[left];
-  const length = lengths[left] - lengths[left - 1];
-  const t = length ? (distance - lengths[left - 1]) / length : 0;
+  const length = axis[left] - axis[left - 1];
+  const t = length ? (distance - axis[left - 1]) / length : 0;
   return {x: x + (nextX - x) * t, z: z + (nextZ - z) * t,
     heading: Math.atan2(nextX - x, nextZ - z)};
 }
@@ -38,13 +41,30 @@ export class Playback {
     this.points = points;
     this.speed = 1;
     this.paths = new Map(Object.entries(this.timeline.routes).map(([id, route]) => [id, {
-      outbound: buildPath(points, route.nodes), returning: buildPath(points, route.return_nodes),
+      outbound: buildPath(points, route.nodes, route.outbound_cumulative_min),
+      returning: buildPath(points, route.return_nodes, route.return_cumulative_min),
     }]));
     this.arrivals = new Map();
     this.returns = new Map();
+    this.tripOutboundFuel = new Map();
+    this.tripReturnFuel = new Map();
+    this.tripFuel = new Map();
     for (const event of this.timeline.events) {
       if (event.type === 'ARRIVE') this.arrivals.set(event.trip_id, event.minute);
       if (event.type === 'RETURN_ARRIVE') this.returns.set(event.trip_id, event.minute);
+      if (event.type === 'RETURN_ARRIVE' && Number.isFinite(event.fuel_l)) {
+        this.tripFuel.set(event.trip_id, event.fuel_l);
+      }
+      if (event.type === 'DEPART' && Number.isFinite(event.outbound_fuel_l)) {
+        this.tripOutboundFuel.set(event.trip_id, event.outbound_fuel_l);
+      }
+      if (event.type === 'RETURN_DEPART' && Number.isFinite(event.return_fuel_l)) {
+        this.tripReturnFuel.set(event.trip_id, event.return_fuel_l);
+      }
+      if (event.type === 'RETURN_ARRIVE' && Number.isFinite(event.return_fuel_l)
+          && !this.tripReturnFuel.has(event.trip_id)) {
+        this.tripReturnFuel.set(event.trip_id, event.return_fuel_l);
+      }
     }
     this.reset();
   }
@@ -57,10 +77,12 @@ export class Playback {
     this.demand = this.result.demand;
     this.delivered = 0;
     this.completedTrips = 0;
+    this.completedFuelL = 0;
     this.vehicles = new Map(this.timeline.vehicles.map(vehicle => {
       const [x, , z] = this.points[vehicle.start_node];
       return [vehicle.id, {...vehicle, status: 'Available', cargo: 0, loading: 0,
-        destination: null, destinationId: null, leg: null, stationary: {x, z, heading: 0}}];
+        destination: null, destinationId: null, leg: null, outboundFuelL: 0, returnFuelL: 0,
+        completedFuelL: 0, activeTripFuelL: 0, stationary: {x, z, heading: 0}}];
     }));
   }
 
@@ -116,11 +138,18 @@ export class Playback {
       case 'DEPART':
         vehicle.status = 'Outbound';
         vehicle.leg = {path: paths.outbound, start: event.minute, end: this.arrivals.get(event.trip_id)};
+        vehicle.outboundFuelL = this.tripOutboundFuel.get(event.trip_id)
+          ?? (this.tripFuel.get(event.trip_id) ?? 0) / 2;
+        vehicle.activeTripFuelL = vehicle.outboundFuelL;
         break;
       case 'ARRIVE':
         vehicle.status = 'Unloading';
         vehicle.stationary = samplePath(paths.outbound, 1);
         vehicle.leg = null;
+        this.completedFuelL += vehicle.outboundFuelL || 0;
+        vehicle.completedFuelL += vehicle.outboundFuelL || 0;
+        vehicle.outboundFuelL = 0;
+        vehicle.activeTripFuelL = 0;
         break;
       case 'DELIVER':
         this.delivered += event.quantity;
@@ -131,11 +160,18 @@ export class Playback {
       case 'RETURN_DEPART':
         vehicle.status = 'Returning';
         vehicle.leg = {path: paths.returning, start: event.minute, end: this.returns.get(event.trip_id)};
+        vehicle.returnFuelL = this.tripReturnFuel.get(event.trip_id)
+          ?? (this.tripFuel.get(event.trip_id) ?? 0) / 2;
+        vehicle.activeTripFuelL = vehicle.returnFuelL;
         break;
       case 'RETURN_ARRIVE':
         this.completedTrips++;
         vehicle.stationary = samplePath(paths.returning, 1);
         vehicle.leg = null;
+        this.completedFuelL += vehicle.returnFuelL || 0;
+        vehicle.completedFuelL += vehicle.returnFuelL || 0;
+        vehicle.returnFuelL = 0;
+        vehicle.activeTripFuelL = 0;
         break;
       case 'AVAILABLE':
         vehicle.status = 'Available';
@@ -148,5 +184,45 @@ export class Playback {
     if (!vehicle.leg) return vehicle.stationary;
     const {path, start, end} = vehicle.leg;
     return samplePath(path, end === start ? 1 : (this.minute - start) / (end - start));
+  }
+
+  liveFuelL(vehicle) {
+    if (!vehicle.leg) return vehicle.completedFuelL || 0;
+    const {start, end} = vehicle.leg;
+    const fraction = end === start ? 1 : Math.min(1, Math.max(0,
+      (this.minute - start) / (end - start)));
+    if (vehicle.status === 'Outbound') {
+      return (vehicle.completedFuelL || 0) + (vehicle.outboundFuelL || 0) * fraction;
+    }
+    if (vehicle.status === 'Returning') {
+      return (vehicle.completedFuelL || 0) + (vehicle.returnFuelL || 0) * fraction;
+    }
+    return vehicle.completedFuelL || 0;
+  }
+
+  speedKph(vehicle) {
+    if (!vehicle.leg) return 0;
+    const {path, start, end} = vehicle.leg;
+    if (end === start) return 0;
+    const fraction = Math.min(1, Math.max(0, (this.minute - start) / (end - start)));
+    const profile = vehicle.destinationId == null ? null
+      : this.result.route_profiles?.[vehicle.destinationId];
+    if (!path.times || path.times.length < 2) {
+      if (profile) return vehicle.status === 'Outbound'
+        ? (profile.avg_out_kph ?? this.result.speed_kph ?? 0)
+        : (profile.avg_return_kph ?? this.result.speed_kph ?? 0);
+      return this.result.speed_kph ?? 0;
+    }
+    const elapsedMin = fraction * path.times.at(-1);
+    let left = 1;
+    while (left < path.times.length - 1 && path.times[left] < elapsedMin) left++;
+    const timeDelta = path.times[left] - path.times[left - 1];
+    if (timeDelta <= 0) return 0;
+    const route = this.timeline.routes[vehicle.destinationId];
+    const routeKm = route ? route.distance_m / 1000 : 0;
+    const projectionKm = path.lengths.at(-1);
+    const segmentProjectionKm = path.lengths[left] - path.lengths[left - 1];
+    if (!projectionKm || !segmentProjectionKm || !routeKm) return 0;
+    return routeKm * (segmentProjectionKm / projectionKm) / (timeDelta / 60);
   }
 }

@@ -15,15 +15,16 @@ class VehicleTimelineTests(unittest.TestCase):
             'scenario_id': 'timeline-test', 'start': 3215,
             'destinations': [{'id': 'receiver', 'node': 2924, 'demand': 100}],
             'vehicle': 'truck', 'fleet': 1, 'stock': 100, 'include_playback': True,
+            'terrain_model': False,
             **overrides,
         })
 
     def test_one_truck_routes_and_all_trip_phases(self):
-        result = self.run_scenario(blocked=[4654])
+        result = self.run_scenario(blocked=[4654], terrain_model=False)
         timeline = result['playback']
         self.assertEqual(timeline['vehicles'], [{'id': 1, 'type': 'truck', 'start_node': 3215}])
         route = timeline['routes']['receiver']
-        expected_route = self.graph.shortest(3215, 2924, {4654})
+        expected_route = self.graph.shortest(3215, 2924, {4654}, terrain_model=False)
         self.assertEqual(route, {**expected_route, 'return_nodes': expected_route['nodes'][::-1]})
         blocked_pair = set(self.graph.edges[4654][:2])
         self.assertFalse(any({a, b} == blocked_pair for a, b in zip(route['nodes'], route['nodes'][1:])))
@@ -34,7 +35,7 @@ class VehicleTimelineTests(unittest.TestCase):
         self.assertEqual({(event['vehicle'], event['trip_id'], event['destination_id'], event['quantity'])
                           for event in events}, {(1, 1, 'receiver', 100)})
         minutes = [event['minute'] for event in events]
-        travel = expected_route['distance_m'] / 1000 / 25 * 60
+        travel = expected_route['travel_min']
         for actual, expected in zip(minutes, [0, 4, 4, 4+travel, 7+travel, 7+travel, 7+2*travel, 7+2*travel]):
             self.assertAlmostEqual(actual, expected)
         self.assertEqual(result['makespan_min'], round(minutes[3], 2))

@@ -23,17 +23,6 @@
 
 #map { display: block; width: 100%; height: 100%; }
 #sceneLabels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.map-style-controls { display: flex; gap: 7px; margin-top: 10px; }
-.map-style-controls button {
-    border-color: var(--color-border-strong);
-    background: var(--color-panel-raised);
-    color: var(--color-text);
-}
-.map-style-controls button[aria-pressed="true"] {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-    color: var(--color-accent-ink);
-}
 .scene-label {
     position: absolute;
     transform: translate(-50%, -100%);
@@ -48,7 +37,10 @@
 
 .vehicle-label { translate: var(--vehicle-offset, 0) 12px; z-index: 1; }
 .vehicle-phase { display: none; }
-.vehicle-label.show-phase .vehicle-phase { display: block; }
+.vehicle-telemetry { display: none; }
+.vehicle-label.show-phase .vehicle-phase,
+.vehicle-label.show-phase .vehicle-telemetry { display: block; }
+.vehicle-telemetry { color: #e6fff3; }
 .vehicle-label.is-followed { translate: 0 -8px; }
 
 .simulation-controls, .playback-status { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-top: 10px; }

@@ -126,6 +126,7 @@ export function setupReference({scene, playback, onScenarioChange, message}) {
     }
     tableRows('pairedRows', runs.map(run => [policy[run.strategy], run.delivered, run.unmet,
       run.unreachable_demand, run.trips, km(run.distance_driven_m),
+      run.trips && Number.isFinite(run.fuel_used_l) ? run.fuel_used_l.toFixed(1) : '—',
       run.trips ? run.delivery_completed_min.toFixed(2) : '—']));
     showSelectedRun();
   }
@@ -199,7 +200,7 @@ export function setupReference({scene, playback, onScenarioChange, message}) {
         'loading_min_per_pack', 'unloading_min_per_pack', 'assumed_packs_per_family', 'barangay',
         'affected_families_2021', 'candidate_id', 'snap_distance_m', 'road_node', 'reachable',
         'assumed_demand_packs', 'simulated_delivered_packs', 'simulated_unmet_packs',
-        'run_trips', 'run_round_trip_km', 'run_final_delivery_min'],
+        'run_trips', 'run_round_trip_km', 'run_fuel_l', 'run_final_delivery_min'],
       runs.flatMap(run => Object.entries(population).map(([barangay, history]) => {
         const candidate = receiving.find(site => site.barangay === barangay);
         const site = run.destinations.find(dest => dest.id === candidate?.id);
@@ -209,6 +210,7 @@ export function setupReference({scene, playback, onScenarioChange, message}) {
           assumptions.packs_per_affected_family, barangay, history.affected_families_2021, site?.id,
           candidate?.snap_distance_m, site?.node, site?.reachable,
           site?.demand, site?.delivered, site?.unmet, run.trips, km(run.distance_driven_m),
+          run.fuel_used_l ?? null,
           run.trips ? run.delivery_completed_min : null];
       })));
   };

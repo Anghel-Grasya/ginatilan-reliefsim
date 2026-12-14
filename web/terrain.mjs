@@ -71,22 +71,13 @@ export function drapePolygon(polygon, grid, height) {
   return result;
 }
 
-
 export function buildingHeight(tags) {
-  // Read building heights exported from QGIS.
-  const rawHeight = tags.height_m ?? tags.height;
-
-  if (/^\d+(\.\d+)?\s*(m)?$/.test(String(rawHeight ?? ''))) {
-    const height = parseFloat(rawHeight);
-    if (height > 0 && height < 200) {
-      return {height, basis: 'QGIS height (metres)'};
-    }
+  // Only plain metre values count as supplied heights; storeys are assumptions.
+  if (/^\d+(\.\d+)?\s*(m)?$/.test(tags.height || '')) {
+    const height = parseFloat(tags.height);
+    if (height > 0 && height < 200) return {height, basis: 'OSM height tag (unverified)'};
   }
-
   const levels = Number(tags['building:levels']);
-  if (levels > 0 && levels < 60) {
-    return {height: levels * 3, basis: 'OSM levels × assumed 3 m'};
-  }
-
-  return {height: 6, basis: 'Assumed 6 m; no usable height'};
+  if (levels > 0 && levels < 60) return {height: levels * 3, basis: 'OSM levels × assumed 3 m'};
+  return {height: 6, basis: 'Assumed 6 m; no usable OSM height'};
 }

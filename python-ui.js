@@ -38,6 +38,9 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     text('playPause', mode === 'paused' ? 'Resume' : 'Pause');
     for (const id of ['playReset', 'playSpeed']) $(id).disabled = !player;
     for (const id of ['followVehicle', 'viewFollow']) $(id).disabled = !player?.vehicles.size;
+    const following = scene.view === 'follow';
+    text('viewFollow', following ? 'Free orbit' : 'Follow');
+    $('viewFollow').setAttribute('aria-pressed', String(following));
   }
 
   function renderVehicleRoute() {
@@ -49,7 +52,9 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     routeShown = route;
     scene.showRoute(route?.nodes ?? []);
     text('distance', route ? `${(route.distance_m / 1000).toFixed(2)} km` : '—');
-    text('eta', route ? `${(route.distance_m / 1000 / player.result.speed_kph * 60).toFixed(1)} min` : '—');
+    const profile = player.result.route_profiles?.[site];
+    const minutes = profile ? profile.out_min : route ? route.distance_m / 1000 / player.result.speed_kph * 60 : null;
+    text('eta', minutes === null ? '—' : `${minutes.toFixed(1)} min`);
   }
 
   function render() {
@@ -58,14 +63,21 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     const poses = [];
     let cargo = 0;
     let loading = 0;
+    let watchedSpeed = 0;
+    let liveFuel = 0;
+    const watchedId = Number($('followVehicle')?.value);
     for (const vehicle of player.vehicles.values()) {
+      const speed = player.speedKph(vehicle);
+      const fuel = player.liveFuelL(vehicle);
       poses.push([vehicle.id, {...player.pose(vehicle), status: vehicle.status,
-        loading: vehicle.loading, cargo: vehicle.cargo}]);
+        loading: vehicle.loading, cargo: vehicle.cargo, speedKph: speed, fuelL: fuel}]);
       cargo += vehicle.cargo;
       loading += vehicle.loading;
       const row = vehicleRows.get(vehicle.id);
       const load = vehicle.loading ? `${format(vehicle.loading)} packs loading` : `${format(vehicle.cargo)} packs on board`;
-      const description = `${vehicle.status} · ${load}${vehicle.destination ? ` · ${vehicle.destination}` : ''}`;
+      liveFuel += fuel;
+      if (vehicle.id === watchedId) watchedSpeed = speed;
+      const description = `${vehicle.status} · ${speed.toFixed(1)} km/h · ${fuel.toFixed(2)} L · ${load}${vehicle.destination ? ` · ${vehicle.destination}` : ''}`;
       if (row.textContent !== description) row.textContent = description;
     }
     scene.updateVehicles(poses);
@@ -77,6 +89,8 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     text('liveSupply', format(player.supply));
     text('liveDemand', format(player.demand));
     text('liveTrips', format(player.completedTrips));
+    if ($('liveSpeed')) text('liveSpeed', `${watchedSpeed.toFixed(1)} km/h`);
+    if ($('liveFuel')) text('liveFuel', `${liveFuel.toFixed(2)} L`);
   }
 
   function reportEvents(events) {
@@ -148,11 +162,14 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
       const item = document.createElement('li');
       const label = document.createElement('b');
       const detail = document.createElement('span');
-      label.textContent = `V${vehicle.id} · ${vehicle.type}`;
+      const vehicleLabel = output.vehicle_label || vehicle.type;
+      const baseSpeed = output.vehicle_profile?.speed;
+      const speedText = Number.isFinite(baseSpeed) ? ` · ${baseSpeed} km/h base` : '';
+      label.textContent = `V${vehicle.id} · ${vehicleLabel}${speedText}`;
       label.style.color = scene.vehicles.get(vehicle.id).label.element.style.color;
       item.append(label, detail);
       $('vehicleRows').append(item);
-      const option = new Option(`V${vehicle.id} · ${vehicle.type}`, vehicle.id);
+      const option = new Option(`V${vehicle.id} · ${vehicleLabel}${speedText}`, vehicle.id);
       $('followVehicle').add(option);
       return [vehicle.id, detail];
     }));
@@ -213,11 +230,14 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
   };
   $('viewFollow').onclick = () => {
     selectSimulationView();
-    scene.followVehicle(Number($('followVehicle').value));
+    if (scene.view === 'follow') scene.freeOrbit();
+    else scene.followVehicle(Number($('followVehicle').value));
+    render();
   };
   $('followVehicle').onchange = () => {
     if (scene.view === 'follow') scene.followVehicle(Number($('followVehicle').value));
     renderVehicleRoute();
+    render();
   };
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && player?.mode === 'running') $('playPause').click();
@@ -267,6 +287,7 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     text('pyDeliveries', `${format(output.delivered)} packs / ${output.trips} ${output.trips === 1 ? 'trip' : 'trips'}`);
     text('pyUnmet', format(output.unmet));
     text('pyMakespan', output.trips ? `${output.delivery_completed_min.toFixed(2)} min` : 'No deliveries');
+    text('pyFuel', output.trips && Number.isFinite(output.fuel_used_l) ? `${output.fuel_used_l.toFixed(1)} L` : '—');
   }
 
   function showRun(output, speed_kph) {
@@ -275,5 +296,10 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     showSummary(output);
   }
 
-  return {clear: clearPlayback, showRun, showReference: showRun};
+  function followVehicle(id) {
+    scene.followVehicle(id);
+    render();
+  }
+
+  return {clear: clearPlayback, showRun, showReference: showRun, followVehicle};
 }

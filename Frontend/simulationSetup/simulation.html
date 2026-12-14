@@ -102,20 +102,15 @@
                     </div>
                     <fieldset class="field" aria-describedby="vehicleHelp">
                         <legend>Vehicle type</legend>
-                        <p class="hint" id="vehicleHelp">Choose one type for the whole fleet. Each vehicle can carry the amount shown below per trip.</p>
+                        <p class="hint" id="vehicleHelp">Choose a vehicle below in Simulation Setup. Each option shows its flat-road speed and fuel rate; the whole fleet uses that model, while Live 3D shows terrain-adjusted speed and fuel use.</p>
                         <div class="choice-grid fleet-options">
-                            <label class="choice vehicle">
-                                <input type="radio" name="vehicleType" value="Truck">
-                                <span><i data-lucide="truck" aria-hidden="true"></i><strong>Truck</strong><small>100 packs each</small></span>
-                            </label>
-                            <label class="choice vehicle">
-                                <input type="radio" name="vehicleType" value="Car">
-                                <span><i data-lucide="car" aria-hidden="true"></i><strong>Car</strong><small>30 packs each</small></span>
-                            </label>
-                            <label class="choice vehicle">
-                                <input type="radio" name="vehicleType" value="Motorcycle">
-                                <span><i data-lucide="bike" aria-hidden="true"></i><strong>Motorcycle</strong><small>10 packs each</small></span>
-                            </label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="Isuzu Elf Closed Van"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Isuzu Elf Closed Van</strong><small>140 packs · 40 km/h · 15 L/100 km</small></span></label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="Mitsubishi L300 FB"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Mitsubishi L300 FB</strong><small>60 packs · 45 km/h · 10.5 L/100 km</small></span></label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="Isuzu Elf Dropside"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Isuzu Elf Dropside</strong><small>120 packs · 40 km/h · 16 L/100 km</small></span></label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="Isuzu 6-Wheeler Cargo Truck"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Isuzu 6-Wheeler Cargo</strong><small>250 packs · 35 km/h · 23 L/100 km</small></span></label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="Toyota Hilux Pickup"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Toyota Hilux Pickup</strong><small>45 packs · 50 km/h · 9.5 L/100 km</small></span></label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="Toyota Innova"><span><i data-lucide="car" aria-hidden="true"></i><strong>Toyota Innova</strong><small>35 packs · 50 km/h · 8.5 L/100 km</small></span></label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="Toyota Vios"><span><i data-lucide="car" aria-hidden="true"></i><strong>Toyota Vios</strong><small>20 packs · 50 km/h · 7.5 L/100 km</small></span></label>
                         </div>
                     </fieldset>
                     <div class="field">
@@ -157,11 +152,11 @@
                         <div><dt>Strategy</dt><dd data-summary="strategy"></dd></div>
                         <div><dt>Selected closures</dt><dd data-summary="selectedClosures"></dd></div>
                         <div><dt>Warehouse</dt><dd><span data-summary="warehouse"></span><small class="node-detail" data-node="warehouse" hidden></small></dd></div>
-                        <div><dt>Receiving point</dt><dd><span data-summary="receiver"></span><small class="node-detail" data-node="receiver" hidden></small></dd></div>
+                        <div><dt>Receiving points</dt><dd><span data-summary="receiver"></span><small class="node-detail" data-node="receiver" hidden></small></dd></div>
                     </dl>
-                    <p class="hint review-note">The preview assigns <strong id="previewDemand"></strong> of assumed demand to your selected receiving point and routes vehicles over the GIS road network.</p>
+                    <p class="hint review-note">Selected GIS receivers have <strong id="previewDemand"></strong> of assumed demand. The preview uses these exact planning locations.</p>
                     <p class="hint closure-help" id="reviewClosureHelp" hidden>No roads blocked yet. Select road closures in GIS Road Network.</p>
-                    <p class="hint" id="reviewGISHelp">Select a warehouse and a different receiving point in GIS before running the preview.</p>
+                    <p class="hint" id="reviewGISHelp">Select one warehouse and at least one distinct receiving point in GIS before running the preview.</p>
                     <div class="actions">
                         <div class="review-action">
                             <button type="button" class="secondary" id="saveSetup" aria-describedby="saveSetupHelp"><i data-lucide="save" aria-hidden="true"></i>Save Setup</button>
@@ -224,7 +219,7 @@
                         <div><dt>Strategy</dt><dd id="summaryStrategy" data-summary="strategy"></dd></div>
                         <div><dt>Closures</dt><dd id="summaryClosures" data-summary="closures"></dd></div>
                         <div><dt>Warehouse</dt><dd><span id="summaryWarehouse" data-summary="warehouse"></span><small class="node-detail" data-node="warehouse" hidden></small></dd></div>
-                        <div><dt>Receiving point</dt><dd><span id="summaryReceiver" data-summary="receiver"></span><small class="node-detail" data-node="receiver" hidden></small></dd></div>
+                        <div><dt>Receiving points</dt><dd><span id="summaryReceiver" data-summary="receiver"></span><small class="node-detail" data-node="receiver" hidden></small></dd></div>
                     </dl>
                 </section>
             </div>

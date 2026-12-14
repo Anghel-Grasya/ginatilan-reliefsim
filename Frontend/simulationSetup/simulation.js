@@ -1,4 +1,5 @@
-import {loadWorld, routeFromPython, simulateFromPython} from "../../web/api.js";
+import {loadWorld} from "../../web/api.js";
+import {activeDepotName, previewRoutes, runGISPlan} from "../gis-planning.js";
 import {createRoutePreview} from "./route-preview.js";
 
 const byId = id => document.getElementById(id);
@@ -26,13 +27,13 @@ const conditionHelp = byId("conditionHelp");
 const defaultConditionHelp = conditionHelp.textContent;
 const reviewClosureHelp = byId("reviewClosureHelp");
 const reviewGISHelp = byId("reviewGISHelp");
-const previewDemand = 800;
-const capacities = {Truck: 100, Car: 30, Motorcycle: 10};
-const conditions = {Normal: "Open", Interrupted: "Interrupted", "Under Clearing": "Under Clearing"};
-const strategies = {
-    "Closest-first": { label: "Closest-first", policy: "nearest" },
-    "Highest-need-first": { label: "Highest-unmet-need-first", policy: "priority" },
+const capacities = {
+    "Isuzu Elf Closed Van": 140, "Mitsubishi L300 FB": 60,
+    "Isuzu Elf Dropside": 120, "Isuzu 6-Wheeler Cargo Truck": 250,
+    "Toyota Hilux Pickup": 45, "Toyota Innova": 35, "Toyota Vios": 20,
 };
+const conditions = {Normal: "Open", Interrupted: "Interrupted", "Under Clearing": "Under Clearing"};
+const strategyLabels = {"Closest-first": "Closest-first", "Highest-need-first": "Highest-unmet-need-first"};
 const fieldChecks = [
     { input: nameInput, isValid: () => Boolean(nameInput.value.trim()), message: "Enter a scenario name." },
     { input: packsInput, isValid: () => packsInput.validity.valid, message: "Enter a whole number from 0 to 100,000." },
@@ -118,33 +119,43 @@ function saveDraft() {
     return stateStore.updateScenario(patch);
 }
 
+function hasDistinctReceivers({start, destinations}) {
+    return start !== null && destinations.length > 0 && destinations.every(site => site.node !== start);
+}
+
 function renderSummary(state) {
-    const {start, end, blocked} = stateStore.getGISSelection(world);
+    const selection = stateStore.getGISSelection(world);
+    const {start, destinations, blocked} = selection;
     const packs = packsInput.valueAsNumber;
     const values = {
         name: state.scenarioName.trim() || "Unnamed scenario",
         condition: conditions[state.roadCondition],
         fleet: `${state.vehicleCount} × ${state.vehicleType} · ${state.capacityPerVehicle} packs each`,
         packs: packsInput.validity.valid ? `${packs.toLocaleString()} packs` : "Enter 0–100,000",
-        strategy: strategies[state.strategy].label,
-        warehouse: start === null ? "Choose in GIS" : "Selected in GIS",
-        receiver: end === null ? "Choose in GIS" : "Selected in GIS",
+        strategy: strategyLabels[state.strategy],
+        warehouse: start === null ? "Choose in GIS" : activeDepotName(selection),
+        receiver: destinations.length ? `${destinations.length} selected in GIS` : "Choose in GIS",
         closures: blocked.length.toLocaleString(),
         selectedClosures: blocked.length ? blocked.map(edge => `Link ${edge}`).join(", ") : "None selected",
     };
     for (const field of summaryFields) field.textContent = values[field.dataset.summary];
-    const nodes = {warehouse: start, receiver: end};
+    const receivers = destinations.map(site => site.node);
+    const nodes = {
+        warehouse: start === null ? "" : `Road node ${start}`,
+        receiver: receivers.length ? `Road node${receivers.length === 1 ? "" : "s"} ${receivers.join(", ")}` : "",
+    };
     for (const detail of nodeDetails) {
-        const node = nodes[detail.dataset.node];
-        detail.hidden = node === null;
-        detail.textContent = detail.hidden ? "" : `Road node ${node}`;
+        detail.textContent = nodes[detail.dataset.node];
+        detail.hidden = !detail.textContent;
     }
+    const demand = destinations.reduce((total, site) => total + site.demand, 0);
+    byId("previewDemand").textContent = `${demand.toLocaleString()} packs`;
     const missingClosures = Boolean(world) && state.roadCondition === "Interrupted" && blocked.length === 0;
     const conditionMessage = missingClosures ? reviewClosureHelp.textContent : defaultConditionHelp;
     if (conditionHelp.textContent !== conditionMessage) conditionHelp.textContent = conditionMessage;
     conditionHelp.classList.toggle("closure-help", missingClosures);
     reviewClosureHelp.hidden = !missingClosures;
-    reviewGISHelp.hidden = start !== null && end !== null && start !== end;
+    reviewGISHelp.hidden = hasDistinctReceivers(selection);
     byId("fleetQuantity").value = state.vehicleCount;
     byId("fleetCapacity").textContent = `${state.fleetCapacity.toLocaleString()} packs per dispatch wave`;
     decrease.disabled = busy || state.vehicleCount === 1;
@@ -221,53 +232,19 @@ form.addEventListener("submit", async event => {
         setStatus("The road network must finish loading before you can run a preview.", true);
         return;
     }
-    const {start, end, blocked} = stateStore.getGISSelection(world);
-    if (start === null || end === null || start === end) {
+    const selection = stateStore.getGISSelection(world);
+    if (!hasDistinctReceivers(selection)) {
         setStatus("Choose distinct warehouse and receiving points in GIS Road Network.", true);
         return;
     }
 
     const state = saveDraft();
-    const scenario = {
-        name: state.scenarioName.trim(),
-        description: state.scenarioDescription,
-        condition: conditions[state.roadCondition],
-    };
-    const graphHash = world.metadata.sha256["ginatilan_roads_clipped.geojson"];
-    const request = {
-        scenario_id: `setup-${graphHash.slice(0, 12)}-${start}-${end}-${state.availablePacks}-${state.vehicleCount}-${state.vehicleType.toLowerCase()}`,
-        seed: 0,
-        start,
-        blocked,
-        graph_sha256: graphHash,
-        stock: state.availablePacks,
-        demand: previewDemand,
-        vehicle: state.vehicleType.toLowerCase(),
-        fleet: state.vehicleCount,
-        strategy: strategies[state.strategy].policy,
-        include_playback: true,
-        destinations: [{id: "receiver", name: "Selected receiving point", node: end, demand: previewDemand}],
-    };
     setBusy(true);
     setStatus("Running the simulation in Python…");
 
     try {
-        const result = await simulateFromPython(request);
-        const timeline = result?.playback;
-        if (result?.graph_sha256 !== graphHash || result.scenario_id !== request.scenario_id ||
-            ["start", "stock", "demand", "vehicle", "fleet", "strategy"].some(key => result[key] !== request[key]) ||
-            !Array.isArray(result.blocked) || result.blocked.length !== blocked.length ||
-            blocked.some(edge => !result.blocked.includes(edge)) ||
-            !Array.isArray(result.destinations) || result.destinations.length !== 1 ||
-            result.destinations[0].id !== "receiver" || result.destinations[0].node !== end ||
-            result.destinations[0].demand !== previewDemand ||
-            timeline?.version !== 1 || !Number.isFinite(timeline.duration_min) ||
-            !Array.isArray(timeline.vehicles) || timeline.vehicles.length !== request.fleet ||
-            !Array.isArray(timeline.events) || !timeline.routes ||
-            result.destinations[0].reachable && !timeline.routes.receiver) {
-            throw new Error("Python returned an incomplete timeline or different scenario inputs.");
-        }
-        stateStore.savePreviewRun({scenario, result});
+        const run = await runGISPlan(selection, state);
+        stateStore.savePreviewRun(run);
         setStatus("Preview ready. Opening Live 3D Simulation…");
         window.location.assign("../Live%20Simulation/live-simulation.html");
     } catch (error) {
@@ -280,26 +257,22 @@ async function initializeMap() {
     try {
         world = await loadWorld();
         const state = stateStore.getState();
-        const {start, end, blocked} = stateStore.getGISSelection(world);
+        const selection = stateStore.getGISSelection(world);
         renderSummary(state);
         byId("mapShell").hidden = false;
         byId("mapLegend").hidden = false;
         byId("mapSources").hidden = false;
-        const preview = createRoutePreview(world, {start, end, blocked});
+        const map = createRoutePreview(world, selection);
         const roadCount = world.metadata.road_features.toLocaleString();
         mapStatus.textContent = `${roadCount} road features · Choose warehouse and receiving points in GIS Road Network.`;
-        if (start === null || end === null) return;
-        if (start === end) {
-            mapStatus.textContent = `${roadCount} road features · Choose distinct warehouse and receiving points.`;
-            return;
-        }
-        mapStatus.textContent = `${roadCount} road features · Checking the selected route…`;
+        if (!hasDistinctReceivers(selection)) return;
+        mapStatus.textContent = `${roadCount} road features · Checking the selected routes…`;
         try {
-            const {route} = await routeFromPython({start, end, blocked});
-            preview.showRoute(route?.nodes ?? []);
-            mapStatus.textContent = route
-                ? `${roadCount} road features · ${(route.distance_m / 1000).toFixed(2)} km selected route.`
-                : `${roadCount} road features · No connected route for the selected points and closures.`;
+            const result = await previewRoutes(selection, state);
+            const paths = Object.values(result.playback.routes);
+            map.showRoutes(paths.map(route => route.nodes));
+            const count = result.destinations.length - paths.length;
+            mapStatus.textContent = `${roadCount} road features · ${paths.length} selected routes available · ${count} unreachable.`;
         } catch (error) {
             mapStatus.textContent = `${roadCount} road features · Route unavailable. ${error.message}`;
         }
@@ -311,7 +284,6 @@ async function initializeMap() {
 window.addEventListener("pageshow", event => {
     if (event.persisted) window.location.reload();
 });
-byId("previewDemand").textContent = `${previewDemand.toLocaleString()} packs`;
 applyDraft(stateStore.getState());
 renderSummary(saveDraft());
 showStep(0, false);

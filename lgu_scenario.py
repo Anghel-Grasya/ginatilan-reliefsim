@@ -222,6 +222,9 @@ def reference_scenario(graph, boundary, folder, request):
     if type(assume_demand) is not bool:
         raise ValueError("assume_demand must be a boolean")
     max_snap_m = number(request.get("max_snap_m", DEFAULT_SNAP_M), "Snap limit in metres", 1, 1000)
+    terrain_model = request.get("terrain_model", True)
+    if type(terrain_model) is not bool:
+        raise ValueError("terrain_model must be a boolean")
     population, facilities, depot, receiving, config = load_kit(folder)
     components = {
         node: i for i, group in enumerate(component_sizes(graph), 1) for node in group
@@ -267,7 +270,7 @@ def reference_scenario(graph, boundary, folder, request):
                 {"scenario_id": request["scenario"], "seed": SEED},
                 capacity=config["capacity"], speed=config["speed_kph"],
                 pack_service=(config["loading_minutes_per_pack"], config["unloading_minutes_per_pack"]),
-                facility_source="local_lgu_2022_candidates",
+                facility_source="local_lgu_2022_candidates", terrain_model=terrain_model,
             )
             for strategy in ("nearest", "priority")
         ]

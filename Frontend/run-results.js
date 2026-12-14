@@ -111,30 +111,39 @@
     const {result, scenario, events} = readResult(run);
     const strategy = result.strategy === "nearest" ? "Closest-first" : result.strategy === "priority" ? "Highest-need-first" : result.strategy;
     $("summary").innerHTML = [
-      ["SCENARIO", scenario.name], ["VEHICLES", `${result.fleet} × ${result.vehicle}`],
+      ["SCENARIO", scenario.name], ["VEHICLES", `${result.fleet} × ${result.vehicle_label || result.vehicle}`],
       ["AVAILABLE SUPPLY", `${number(result.stock)} food packs`], ["DELIVERY STRATEGY", strategy],
+      ["ACTIVE DEPOT", scenario.depotName || `Illustrative warehouse · road node ${result.start}`],
     ].map(([label, value]) => `<div><div class="hint">${esc(label)}</div><b>${esc(value)}</b></div>`).join("") +
       `<span class="pill">✓ Run completed</span>`;
 
     const served = percent(result.delivered, result.demand);
+    const fuelUsed = Number.isFinite(result.fuel_consumed_l) ? result.fuel_consumed_l : result.fuel_used_l;
     const stats = [
       ["Food packs delivered", number(result.delivered), `${served} of demand satisfied`, ""],
       ["Unmet demand", number(result.unmet), `${percent(result.unmet, result.demand)} remaining`, "warn"],
       ["Delivery completion time", duration(result.delivery_completed_min), "Python modeled unloading completion", ""],
       ["Total trips", number(result.trips), "Python dispatch count", ""],
+      ...(Number.isFinite(fuelUsed) ? [["Estimated fuel consumed", `${fuelUsed.toFixed(2)} L`,
+        result.terrain_model?.enabled ? "Outbound and return · terrain-adjusted illustrative estimate" : "Outbound and return · flat-ground illustrative estimate", ""]] : []),
       ["Demand satisfied", served, "Delivered ÷ total demand", ""],
     ];
     $("stats").innerHTML = stats.map(([label, value, note, cls]) =>
       `<div class="stat ${cls}"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${esc(note)}</div></div>`).join("");
 
     $("centerHint").textContent = `${number(result.destinations.length)} receiving point(s) · unreachable sites remain unmet`;
-    const rows = [["Receiving center / location", "Demand", "Delivered", "Remaining", "Served"]];
+    const rows = [["Receiving center / location", "Demand", "Delivered", "Remaining", "Served",
+      "Route (one-way)", "Travel time", "Avg speed", "Outbound fuel"]];
     for (const site of result.destinations) {
       const remaining = site.demand - site.delivered;
       rows.push([`${site.name || site.id || `Node ${site.node}`}${site.reachable === false ? " (unreachable)" : ""}`,
-        number(site.demand), number(site.delivered), number(remaining), percent(site.delivered, site.demand)]);
+        number(site.demand), number(site.delivered), number(remaining), percent(site.delivered, site.demand),
+        Number.isFinite(site.distance_m) ? `${(site.distance_m / 1000).toFixed(2)} km` : "N/A",
+        Number.isFinite(site.travel_min) ? `${site.travel_min.toFixed(1)} min` : "N/A",
+        Number.isFinite(site.average_speed_kph) ? `${site.average_speed_kph.toFixed(1)} km/h` : "N/A",
+        Number.isFinite(site.fuel_l) ? `${site.fuel_l.toFixed(2)} L` : "N/A"]);
     }
-    rows.push(["Total", number(result.demand), number(result.delivered), number(result.unmet), served]);
+    rows.push(["Total", number(result.demand), number(result.delivered), number(result.unmet), served, "—", "—", "—", "—"]);
     $("centerTable").innerHTML = rows.map((row, index) => `<tr${index === rows.length - 1 ? ' class="total"' : ""}>${row.map((cell, col) =>
       index === 0 ? `<th>${esc(cell)}</th>` : `<td class="${col === 2 || col === 4 ? "teal" : col === 3 ? "amber" : ""}">${esc(cell)}</td>`).join("")}</tr>`).join("");
 

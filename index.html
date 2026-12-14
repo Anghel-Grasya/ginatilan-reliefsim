@@ -153,7 +153,7 @@
           <button id="downloadEvents">Event log CSV</button>
         </div>
         <div class="comparison-scroll"><table>
-          <thead><tr><th>Policy</th><th>Delivered</th><th>Unmet</th><th>Unreachable demand</th><th>Trips</th><th>Round-trip km</th><th>Final delivery (min)</th></tr></thead>
+          <thead><tr><th>Policy</th><th>Delivered</th><th>Unmet</th><th>Unreachable demand</th><th>Trips</th><th>Round-trip km</th><th>Fuel (L)</th><th>Final delivery (min)</th></tr></thead>
           <tbody id="pairedRows"></tbody>
         </table></div>
       </div>
@@ -187,11 +187,12 @@
     <ul id="vehicleRows" class="vehicle-rows" aria-label="Vehicle status"></ul>
     <h2>Python run summary</h2>
     <div class="metric"><small>Python route distance</small><b id="distance">—</b></div>
-    <div class="metric"><small>Driving estimate · assumed constant speed</small><b id="eta">—</b></div>
+    <div class="metric"><small>Driving estimate · outbound, terrain-adjusted once a run loads</small><b id="eta">—</b></div>
     <div class="metric"><small>Illustratively blocked links</small><b id="blocks">0</b></div>
     <div class="metric"><small>Final unmet demand · packs</small><b id="pyUnmet">—</b></div>
     <div class="metric"><small>Python DES · delivered packs / trips</small><b id="pyDeliveries">—</b></div>
     <div class="metric"><small>Final unloading completion</small><b id="pyMakespan">—</b></div>
+    <div class="metric"><small>Fuel used · litres (illustrative rates)</small><b id="pyFuel">—</b></div>
     <div class="section resultsection"><h2>Playback events</h2><ol id="playbackEvents" class="log playback-events"></ol><h2>Map and simulation log</h2><div id="log" class="log" aria-live="polite"></div></div>
     <div class="warning"><b>Research data status</b><p>GIS file counts, coordinates and graph IDs were checked. Physical road access and terrain accuracy remain unverified.</p><p>The local Odette reference uses LGU-supplied historical impact totals and a 2022 facility list. Truck movements, packs and times are modeled.</p></div>
   </aside>

@@ -23,6 +23,34 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(r['delivered'],200)
         self.assertEqual(r['unmet'],0)
         self.assertEqual(r['unused_stock'],700)
+    def test_vehicle_profiles_and_terrain_adjust_speed_and_fuel(self):
+        flat_speed, flat_time, flat_fuel = self.graph.edge_metrics(1000, 'residential', 0.0, 'l300')
+        uphill_speed, uphill_time, uphill_fuel = self.graph.edge_metrics(1000, 'residential', 0.08, 'l300')
+        self.assertLess(uphill_speed, flat_speed)
+        self.assertGreater(uphill_time, flat_time)
+        self.assertGreater(uphill_fuel, flat_fuel)
+        truck = self.graph.edge_metrics(1000, 'residential', 0.0, 'six_wheeler')
+        self.assertLess(truck[0], flat_speed)
+        self.assertGreater(truck[2], flat_fuel)
+
+    def test_expanded_vehicle_outputs_include_route_and_fuel_metrics(self):
+        destination = self.graph.synthetic_sites(self.start, None, set())[0]
+        result = simulate(self.graph, {
+            'scenario_id': 'expanded-vehicle-test',
+            'start': self.start,
+            'destinations': [{'id': 'receiver', 'node': destination, 'demand': 1}],
+            'stock': 1,
+            'fleet': 1,
+            'vehicle': 'six_wheeler',
+            'include_playback': True,
+        })
+        site = result['destinations'][0]
+        self.assertEqual(result['vehicle_label'], 'Isuzu 6-Wheeler Cargo Truck')
+        self.assertEqual(result['fuel_consumed_l'], result['fuel_used_l'])
+        self.assertGreater(site['travel_min'], 0)
+        self.assertGreater(site['average_speed_kph'], 0)
+        self.assertGreater(site['fuel_l'], 0)
+
     def test_bad_vehicle(self):
         with self.assertRaises(ValueError):simulate(self.graph,{'start':self.start,'vehicle':'aircraft'})
 

@@ -147,7 +147,7 @@ async function initialize() {
     };
     $('terrainMapLink').hidden = terrainMode;
     if (context) {
-      $('mapMethod').textContent = 'Roads and vehicles follow the display surface. Road widths are stylized. Terrain elevations do not change the distances, closures or travel times computed in Python.';
+      $('mapMethod').textContent = 'Vehicles follow the road network. DEM elevation and road class affect modeled speed, travel time and fuel use; the 3D surface is illustrative.';
     }
     selectMapMode(requestedView === 'roads' ? 'roads' : 'simulation', false);
     document.querySelectorAll('[data-scene-control]').forEach(button => { button.disabled = false; });

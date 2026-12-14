@@ -2,11 +2,11 @@ import {loadWorld} from "../../web/api.js";
 import {loadLandscape} from "../../web/landscape.js";
 import {GISScene} from "../../web/scene.js";
 import {setupPlayback} from "../../python-ui.js";
+import {VEHICLE_SPEED_KPH} from "../gis-planning.js";
 
 const byId = id => document.getElementById(id);
 const status = byId("sceneStatus");
 const liveRun = byId("liveRun");
-const speeds = {truck: 25, car: 35, motorcycle: 30};
 
 async function initializePlayback() {
     try {
@@ -24,39 +24,21 @@ async function initializePlayback() {
         const terrain = await loadLandscape(world, message => { status.textContent = message; });
         liveRun.hidden = false;
         const scene = new GISScene(byId("map"), byId("sceneLabels"), world, () => {}, terrain);
-        const mapStyleButtons = [...document.querySelectorAll("[data-scene-map-mode]")];
-        const liveMapLayers = {showRoads: true, showScenery: true, showVehicles: true};
-        let mapMode = "streetmap";
-        const setMapMode = mode => {
-            scene.setMapMode(mode, liveMapLayers);
-            if (scene.mapMode !== mode) return;
-            mapMode = mode;
-            mapStyleButtons.forEach(button => {
-                button.setAttribute("aria-pressed", String(button.dataset.sceneMapMode === mode));
-            });
-        };
-        const satelliteButton = mapStyleButtons.find(button => button.dataset.sceneMapMode === "satellite");
-        if (satelliteButton && !terrain?.texture) {
-            satelliteButton.disabled = true;
-            satelliteButton.title = "Satellite imagery is unavailable.";
-        }
-        mapStyleButtons.forEach(button => {
-            button.addEventListener("click", () => setMapMode(button.dataset.sceneMapMode));
-        });
-        setMapMode(mapMode);
         scene.showBlocks(result.blocked);
+        const depot = scenario.depotName || "Warehouse";
         scene.showSites([
-            {node: result.start, name: "Warehouse · illustrative", color: "#8fbcff"},
+            {node: result.start, name: `${depot} · active · illustrative`, shortName: "W", color: "#8fbcff"},
             ...result.destinations.map(site => ({
                 node: site.node,
                 name: site.reachable ? site.name : `${site.name} · unreachable`,
                 color: site.reachable ? "#ffd278" : "#ff7d92",
             })),
         ]);
-        const playback = setupPlayback({scene, world, selectSimulationView: () => setMapMode(mapMode)});
-        playback.showRun(result, speeds[result.vehicle]);
+        const playback = setupPlayback({scene, world, selectSimulationView: () => scene.setMapMode("simulation")});
+        playback.showRun(result, VEHICLE_SPEED_KPH[result.vehicle]);
         const strategy = result.strategy === "nearest" ? "Closest-first" : "Highest-need-first";
-        byId("runScenario").textContent = `${scenario.name} · ${scenario.condition} · ${strategy} · ${result.fleet} × ${result.vehicle}`;
+        byId("runScenario").textContent = `${scenario.name} · ${scenario.condition} · ${strategy} · ` +
+            `${result.fleet} × ${result.vehicle_label || result.vehicle} · Active depot: ${depot}`;
         byId("runDescription").textContent = scenario.description;
         byId("runDescription").hidden = !scenario.description.trim();
         byId("closures").textContent = result.blocked.length.toLocaleString();

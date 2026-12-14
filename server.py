@@ -13,6 +13,7 @@ ROOT=Path(__file__).resolve().parent
 GRAPH=RoadGraph()
 WORLD=world_data(GRAPH)
 DASHBOARD = '/Frontend/Dashboard/dashboard.html'
+SIMULATION_SETUP = '/Frontend/simulationSetup/simulation.html'
 PUBLIC_FILES = {
     '/index.html', '/style.css', '/app.js', '/python-ui.js', '/lgu-ui.js',
     '/ginatilan_boundary.geojson', '/ginatilan_roads_clipped.geojson',
@@ -30,6 +31,7 @@ PUBLIC_FILES = {
     '/Frontend/simulationSetup/simulation.html', '/Frontend/simulationSetup/simulation.css',
     '/Frontend/simulationSetup/simulation.js', '/Frontend/simulationSetup/route-preview.js',
     '/Frontend/GIS/gis.html', '/Frontend/GIS/gis.css', '/Frontend/GIS/gis-integration.js',
+    '/Frontend/gis-planning.js',
     '/Frontend/Live Simulation/live-simulation.html', '/Frontend/Live Simulation/live-simulation.css',
     '/Frontend/Live Simulation/live-simulation.js',
     '/assets/gis/imagery.json', '/assets/gis/sentinel-2-2021.png',
@@ -50,7 +52,14 @@ class Handler(SimpleHTTPRequestHandler):
                       '.geojson': 'application/geo+json'}
     def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(ROOT),**kwargs)
 
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
     def send_head(self):
+        # File timestamps can be preserved across updates, making browser 304s stale.
+        if 'If-Modified-Since' in self.headers:
+            del self.headers['If-Modified-Since']
         raw_path, _, query = self.path.partition('?')
         path = unquote(raw_path)
         if path == '/':
@@ -59,7 +68,7 @@ class Handler(SimpleHTTPRequestHandler):
                 path = '/index.html'
             else:
                 self.send_response(302)
-                self.send_header('Location', DASHBOARD)
+                self.send_header('Location', SIMULATION_SETUP)
                 self.send_header('Content-Length', '0')
                 self.end_headers()
                 return None
@@ -119,7 +128,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def respond(self,status,data):
         body=json.dumps(data).encode('utf-8')
-        self.send_response(status);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(body)
+        self.send_response(status);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
 
 if __name__=='__main__':
     print(f'Loaded {GRAPH.features} road features, {len(GRAPH.nodes)} nodes, {len(GRAPH.edges)} edges')

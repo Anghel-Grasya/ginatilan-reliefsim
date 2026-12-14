@@ -137,7 +137,8 @@ class APITests(unittest.TestCase):
         self.assertEqual(output['destinations'], [{
             'id': 'receiver-a', 'name': 'Synthetic receiving point at node 2924',
             'node': 2924, 'demand': 25, 'delivered': 0, 'unmet': 25,
-            'distance_m': None, 'reachable': False,
+            'distance_m': None, 'reachable': False, 'travel_min': None,
+            'average_speed_kph': None, 'fuel_l': None,
         }])
         status, _, data = self.request('/api/simulate', {**payload, 'blocked': []})
         self.assertEqual(status, 200)
@@ -187,12 +188,16 @@ class APITests(unittest.TestCase):
         self.assertIn(b'"three":"./vendor/three.module.js"', page)
         self.assertNotIn(b'<script src="data.js"', page)
 
-    def test_homepage_redirects_to_canonical_dashboard(self):
+    def test_homepage_redirects_to_simulation_setup(self):
         dashboard = '/Frontend/Dashboard/dashboard.html'
+        setup = '/Frontend/simulationSetup/simulation.html'
         for method in ('GET', 'HEAD'):
             with self.subTest(method=method):
                 self.assertEqual(self.request('/', method=method, response_header='Location'),
-                                 (302, dashboard, b''))
+                                 (302, setup, b''))
+        status, mime, page = self.request(setup)
+        self.assertEqual((status, mime), (200, 'text/html'))
+        self.assertIn(b'Choose a vehicle below in Simulation Setup', page)
         status, mime, page = self.request(dashboard)
         self.assertEqual((status, mime), (200, 'text/html'))
         self.assertIn(b'/Frontend/Dashboard/dashboard.css', page)
@@ -201,6 +206,17 @@ class APITests(unittest.TestCase):
             status, _, page = self.request(path)
             self.assertEqual(status, 200)
             self.assertIn(b'<canvas id="map"', page)
+
+    def test_static_pages_ignore_stale_browser_cache(self):
+        setup = '/Frontend/simulationSetup/simulation.html'
+        status, cache_control, page = self.request(
+            setup,
+            headers={'If-Modified-Since': 'Wed, 31 Dec 2099 23:59:59 GMT'},
+            response_header='Cache-Control',
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(cache_control, 'no-store')
+        self.assertIn(b'Toyota Hilux Pickup', page)
 
     def test_required_frontend_assets_are_served(self):
         styles = ('/Frontend/shared.css', '/Frontend/Dashboard/dashboard.css',
@@ -224,6 +240,7 @@ class APITests(unittest.TestCase):
             '/Frontend/simulationSetup/simulation.html',
             '/Frontend/simulationSetup/route-preview.js',
             '/Frontend/simulation-state.js',
+            '/Frontend/gis-planning.js',
             '/Frontend/GIS/gis.html',
             '/Frontend/GIS/gis-integration.js',
             '/Frontend/Live%20Simulation/live-simulation.html',
