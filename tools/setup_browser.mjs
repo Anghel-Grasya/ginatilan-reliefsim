@@ -343,7 +343,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
       await pageReady(path);
       const shell = await evaluate(`({
         active: document.querySelector('#sidebar [aria-current="page"]').pathname,
-        links: [...document.querySelectorAll('#sidebar a')].map(link => link.pathname),
+        links: [...document.querySelectorAll('#sidebar nav a')].map(link => link.pathname),
         theme: getComputedStyle(document.documentElement).colorScheme,
         motion: document.documentElement.dataset.motion,
         scrollsWide: document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -369,7 +369,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await click('[data-theme-option="dark"]');
   await click('#reducedMotion');
   await click('.menu-toggle');
-  await click('#sidebar a[href="/Frontend/Dashboard/dashboard.html"]');
+  await click('#sidebar .logo');
   await pageReady(dashboardPath);
   assert.equal(await evaluate('getComputedStyle(document.documentElement).colorScheme'), 'dark');
   assert.equal(await evaluate('document.documentElement.dataset.motion'), 'normal');

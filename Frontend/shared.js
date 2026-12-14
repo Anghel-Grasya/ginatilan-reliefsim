@@ -60,10 +60,10 @@
         const menuButton = document.querySelector(".menu-toggle");
         if (sidebar && menuButton) {
             sidebar.innerHTML = `
-                <div class="logo">
+                <a class="logo" href="/Frontend/Dashboard/dashboard.html" aria-label="Ginatilan ReliefSim 3D Dashboard">
                     <i data-lucide="map" aria-hidden="true"></i>
                     <div><h2>Ginatilan</h2><span>ReliefSim 3D</span></div>
-                </div>
+                </a>
                 <p class="menu-title">MAIN</p>${navigation(mainLinks, "Main")}
                 <p class="menu-title system">SYSTEM</p>${navigation(systemLinks, "System")}
             `;

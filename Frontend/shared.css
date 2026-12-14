@@ -110,6 +110,8 @@ a {
     gap: 12px;
     margin: 0 0 36px;
     padding: 0 8px;
+    color: var(--color-text);
+    text-decoration: none;
 }
 
 .logo > svg {
