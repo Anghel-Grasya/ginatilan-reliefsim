@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · Ginatilan ReliefSim 3D</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="shared.css">
+  <link rel="stylesheet" href="settings.css">
+  <script defer src="../vendor/lucide.min.js"></script>
+  <script defer src="shared.js"></script>
+  <script defer src="settings.js"></script>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <main class="content">
+    <header>
+      <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
+      <span class="page-name">Settings</span>
+    </header>
+
+    <section class="title">
+      <h1>Settings</h1>
+      <p>Choose how ReliefSim looks and behaves in this browser.</p>
+    </section>
+
+    <section class="settings-list" aria-label="Application settings">
+      <article class="panel setting-card appearance-card">
+        <div class="setting-copy"><span class="setting-icon"><i data-lucide="sun-moon" aria-hidden="true"></i></span><div><h2>Appearance</h2><p>Choose a color theme for the app and its controls.</p></div></div>
+        <fieldset class="theme-picker">
+          <legend>Color theme</legend>
+          <div class="theme-options">
+            <button class="theme-choice" type="button" data-theme-option="dark" aria-pressed="false">
+              <span class="theme-preview theme-preview-dark" aria-hidden="true"><span class="preview-sidebar"></span><span class="preview-main"><i></i><b></b><em></em><em></em></span></span>
+              <span class="theme-choice-copy"><strong>Dark</strong><small>Deep navy with teal accents</small></span>
+              <span class="theme-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+            <button class="theme-choice" type="button" data-theme-option="light" aria-pressed="false">
+              <span class="theme-preview theme-preview-light" aria-hidden="true"><span class="preview-sidebar"></span><span class="preview-main"><i></i><b></b><em></em><em></em></span></span>
+              <span class="theme-choice-copy"><strong>Light</strong><small>Soft neutral surfaces and teal accents</small></span>
+              <span class="theme-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+          </div>
+        </fieldset>
+      </article>
+
+      <article class="panel setting-card">
+        <div class="setting-copy"><span class="setting-icon"><i data-lucide="accessibility" aria-hidden="true"></i></span><div><h2>Motion</h2><p>Shorten interface transitions and decorative animation.</p></div></div>
+        <label class="switch-row" for="reducedMotion"><span><strong>Reduce motion</strong><small>Vehicle playback speed is controlled in Live 3D.</small></span><input id="reducedMotion" type="checkbox" role="switch"></label>
+      </article>
+
+      <article class="panel setting-card info-setting">
+        <div class="setting-copy"><span class="setting-icon"><i data-lucide="database" aria-hidden="true"></i></span><div><h2>Simulation data</h2><p>This browser stores your setup. Completed runs are available in the same tab for the current session.</p><a href="simulationSetup/simulation.html">Open Simulation Setup <i data-lucide="arrow-right" aria-hidden="true"></i></a></div></div>
+      </article>
+    </section>
+    <p class="settings-status" id="settingsStatus" role="status" aria-live="polite">Preferences save automatically in this browser.</p>
+  </main>
+</div>
+</body>
+</html>

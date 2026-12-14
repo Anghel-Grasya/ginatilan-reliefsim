@@ -206,11 +206,11 @@ class APITests(unittest.TestCase):
         styles = ('/Frontend/shared.css', '/Frontend/Dashboard/dashboard.css',
                   '/Frontend/simulationSetup/simulation.css', '/Frontend/GIS/gis.css',
                   '/Frontend/Live%20Simulation/live-simulation.css', '/Frontend/reliefsim-pages.css',
-                  '/Frontend/about-project.css')
+                  '/Frontend/about-project.css', '/Frontend/settings.css')
         scripts = ('/Frontend/shared.js', '/Frontend/simulation-state.js', '/Frontend/Dashboard/dashboard.js',
                    '/Frontend/simulationSetup/simulation.js', '/Frontend/simulationSetup/route-preview.js',
                    '/Frontend/GIS/gis-integration.js', '/Frontend/Live%20Simulation/live-simulation.js',
-                   '/Frontend/mock-data.js', '/vendor/lucide.min.js')
+                   '/Frontend/mock-data.js', '/Frontend/settings.js', '/vendor/lucide.min.js')
         for paths, mime in ((styles, 'text/css'), (scripts, 'text/javascript')):
             for path in paths:
                 with self.subTest(path=path):
@@ -218,6 +218,12 @@ class APITests(unittest.TestCase):
                     self.assertEqual((status, content_type), (200, mime))
                     self.assertTrue(body)
                     self.assertEqual(self.request(path, method='HEAD'), (200, mime, b''))
+
+    def test_settings_page_is_public(self):
+        status, content_type, page = self.request('/Frontend/settings.html')
+        self.assertEqual((status, content_type), (200, 'text/html'))
+        for marker in (b'id="sidebar"', b'src="shared.js"', b'src="settings.js"', b'id="reducedMotion"'):
+            self.assertIn(marker, page)
 
     def test_setup_workflow_pages_and_assets_are_served(self):
         for path in (
@@ -260,7 +266,7 @@ class APITests(unittest.TestCase):
         for marker in (b'About Ginatilan ReliefSim 3D', b'Project objectives',
                        b'How it works', b'Assumptions and limitations',
                        b'Project team', b'Scenario Comparison',
-                       b'aria-current="page"'):
+                       b'/Frontend/shared.js'):
             self.assertIn(marker, page)
 
         for path, mime in (
