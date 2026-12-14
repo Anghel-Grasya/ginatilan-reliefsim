@@ -2,11 +2,11 @@ import {loadWorld} from "../../web/api.js";
 import {loadLandscape} from "../../web/landscape.js";
 import {GISScene} from "../../web/scene.js";
 import {setupPlayback} from "../../python-ui.js";
+import {VEHICLE_SPEED_KPH} from "../gis-planning.js";
 
 const byId = id => document.getElementById(id);
 const status = byId("sceneStatus");
 const liveRun = byId("liveRun");
-const speeds = {truck: 25, car: 35, motorcycle: 30};
 
 async function initializePlayback() {
     try {
@@ -25,8 +25,9 @@ async function initializePlayback() {
         liveRun.hidden = false;
         const scene = new GISScene(byId("map"), byId("sceneLabels"), world, () => {}, terrain);
         scene.showBlocks(result.blocked);
+        const depot = scenario.depotName || "Warehouse";
         scene.showSites([
-            {node: result.start, name: "Warehouse · illustrative", color: "#8fbcff"},
+            {node: result.start, name: `${depot} · active · illustrative`, shortName: "W", color: "#8fbcff"},
             ...result.destinations.map(site => ({
                 node: site.node,
                 name: site.reachable ? site.name : `${site.name} · unreachable`,
@@ -34,9 +35,10 @@ async function initializePlayback() {
             })),
         ]);
         const playback = setupPlayback({scene, world, selectSimulationView: () => scene.setMapMode("simulation")});
-        playback.showRun(result, speeds[result.vehicle]);
+        playback.showRun(result, VEHICLE_SPEED_KPH[result.vehicle]);
         const strategy = result.strategy === "nearest" ? "Closest-first" : "Highest-need-first";
-        byId("runScenario").textContent = `${scenario.name} · ${scenario.condition} · ${strategy} · ${result.fleet} × ${result.vehicle}`;
+        byId("runScenario").textContent = `${scenario.name} · ${scenario.condition} · ${strategy} · ` +
+            `${result.fleet} × ${result.vehicle} · Active depot: ${depot}`;
         byId("runDescription").textContent = scenario.description;
         byId("runDescription").hidden = !scenario.description.trim();
         byId("closures").textContent = result.blocked.length.toLocaleString();

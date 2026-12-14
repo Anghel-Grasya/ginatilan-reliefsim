@@ -25,14 +25,14 @@ async function loadImagery(terrain) {
   return texture;
 }
 
-export async function loadLandscape(world, message) {
+export async function loadLandscape(world, message, {includeBuildings = true} = {}) {
   const [terrainResult, buildingsResult] = await Promise.allSettled([
     loadGIS('terrain.json').then(terrain => {
       const sample = terrainSampler(terrain);
       if (world.nodes.some(point => sample(point) === null)) throw new Error('Terrain does not cover the road network');
       return {terrain, sample};
     }),
-    loadGIS('buildings.geojson').then(data => {
+    includeBuildings ? loadGIS('buildings.geojson').then(data => {
       if (data.type !== 'FeatureCollection' || !Array.isArray(data.features)
           || data.features.some(feature => feature.geometry?.type !== 'Polygon'
             || !feature.geometry.coordinates?.length
@@ -41,7 +41,7 @@ export async function loadLandscape(world, message) {
         throw new Error('Invalid building footprints');
       }
       return data;
-    }),
+    }) : null,
   ]);
   if (terrainResult.status === 'rejected') {
     message(`Terrain assets unavailable (${terrainResult.reason.message}). Flat map active.`);

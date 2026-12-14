@@ -48,7 +48,7 @@
     $("sidebar").innerHTML = `<div class="brand">Ginatilan<br><span>ReliefSim</span> 3D</div>
       <div class="nav-label">MAIN</div><div class="nav">${items.map(([name, href]) =>
         `<a href="${href}" class="${name === "Results" ? "active" : ""}">${name}</a>`).join("")}</div>
-      <div class="nav-label">SYSTEM</div><div class="nav"><a href="#">About the Project</a><a href="#">Settings</a></div>`;
+      <div class="nav-label">SYSTEM</div><div class="nav"><a href="/Frontend/about.html">About the Project</a><a href="#">Settings</a></div>`;
   }
 
   function readResult(run) {
@@ -113,6 +113,7 @@
     $("summary").innerHTML = [
       ["SCENARIO", scenario.name], ["VEHICLES", `${result.fleet} × ${result.vehicle}`],
       ["AVAILABLE SUPPLY", `${number(result.stock)} food packs`], ["DELIVERY STRATEGY", strategy],
+      ["ACTIVE DEPOT", scenario.depotName || `Illustrative warehouse · road node ${result.start}`],
     ].map(([label, value]) => `<div><div class="hint">${esc(label)}</div><b>${esc(value)}</b></div>`).join("") +
       `<span class="pill">✓ Run completed</span>`;
 

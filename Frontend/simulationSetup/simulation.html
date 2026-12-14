@@ -157,11 +157,11 @@
                         <div><dt>Strategy</dt><dd data-summary="strategy"></dd></div>
                         <div><dt>Selected closures</dt><dd data-summary="selectedClosures"></dd></div>
                         <div><dt>Warehouse</dt><dd><span data-summary="warehouse"></span><small class="node-detail" data-node="warehouse" hidden></small></dd></div>
-                        <div><dt>Receiving point</dt><dd><span data-summary="receiver"></span><small class="node-detail" data-node="receiver" hidden></small></dd></div>
+                        <div><dt>Receiving points</dt><dd><span data-summary="receiver"></span><small class="node-detail" data-node="receiver" hidden></small></dd></div>
                     </dl>
-                    <p class="hint review-note">The preview assumes that receivers need <strong id="previewDemand"></strong> in total. It uses your selected receiving point and may add illustrative locations to distribute that demand.</p>
+                    <p class="hint review-note">Selected GIS receivers have <strong id="previewDemand"></strong> of assumed demand. The preview uses these exact planning locations.</p>
                     <p class="hint closure-help" id="reviewClosureHelp" hidden>No roads blocked yet. Select road closures in GIS Road Network.</p>
-                    <p class="hint" id="reviewGISHelp">Select a warehouse and a different receiving point in GIS before running the preview.</p>
+                    <p class="hint" id="reviewGISHelp">Select one warehouse and at least one distinct receiving point in GIS before running the preview.</p>
                     <div class="actions">
                         <div class="review-action">
                             <button type="button" class="secondary" id="saveSetup" aria-describedby="saveSetupHelp"><i data-lucide="save" aria-hidden="true"></i>Save Setup</button>
@@ -224,7 +224,7 @@
                         <div><dt>Strategy</dt><dd id="summaryStrategy" data-summary="strategy"></dd></div>
                         <div><dt>Closures</dt><dd id="summaryClosures" data-summary="closures"></dd></div>
                         <div><dt>Warehouse</dt><dd><span id="summaryWarehouse" data-summary="warehouse"></span><small class="node-detail" data-node="warehouse" hidden></small></dd></div>
-                        <div><dt>Receiving point</dt><dd><span id="summaryReceiver" data-summary="receiver"></span><small class="node-detail" data-node="receiver" hidden></small></dd></div>
+                        <div><dt>Receiving points</dt><dd><span id="summaryReceiver" data-summary="receiver"></span><small class="node-detail" data-node="receiver" hidden></small></dd></div>
                     </dl>
                 </section>
             </div>
