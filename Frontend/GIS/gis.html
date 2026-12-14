@@ -128,7 +128,7 @@ Project Team
 
 <section class="title gis-title">
     <h1>Ginatilan Road Network</h1>
-    <p>Plan relief routes in 2D. Terrain and vehicle playback open in Live 3D.</p>
+    <p>Plan relief routes in 2D. Select a depot or receiver marker to inspect it.</p>
 </section>
 
 <section class="gis-layout">
@@ -170,7 +170,7 @@ Project Team
             ESA WorldCover Sentinel-2 imagery.
             <a href="../../assets/gis/ATTRIBUTION.md">Full attribution</a>.</p>
     </div>
-    <div class="side-panel">
+    <aside class="side-panel" aria-label="Map information and route planning">
         <section class="panel" id="gisRoutePanel" aria-labelledby="gisRouteSummary">
             <h2 id="gisRouteSummary" tabindex="-1">Route summary</h2>
             <dl class="plan-totals">
@@ -194,6 +194,11 @@ Project Team
                 <button type="button" id="recalculateRoutes" data-map-control disabled>Recalculate routes</button>
                 <a href="../simulationSetup/simulation.html">Back to Simulation Setup</a>
             </div>
+        </section>
+        <section class="panel item-panel" id="gisItemPanel" aria-labelledby="gisItemHeading" hidden>
+            <h2 id="gisItemHeading" tabindex="-1"></h2>
+            <dl class="item-details" id="gisItemDetails"></dl>
+            <button type="button" id="gisItemAction" hidden></button>
         </section>
         <details class="panel planning-section">
             <summary id="gisDepotsSummary"><span>Dispatch depots</span><span id="gisDepotCount" class="section-count">0</span></summary>
@@ -227,7 +232,7 @@ Project Team
             <ul id="referenceList" class="receiver-list"></ul>
             <p><a href="../../index.html?scenario=odette">Open the fixed Odette reference simulation</a></p>
         </details>
-    </div>
+    </aside>
 </section>
 </main>
 </div>

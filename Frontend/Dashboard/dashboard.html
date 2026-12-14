@@ -1,335 +1,614 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ginatilan ReliefSim 3D - Dashboard</title>
-    <link rel="icon" href="data:,">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/Frontend/shared.css">
-    <link rel="stylesheet" href="/Frontend/Dashboard/dashboard.css">
+<title>Ginatilan ReliefSim 3D - Dashboard</title>
+<link rel="icon" href="data:,">
 
-    <script defer src="/vendor/lucide.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="/Frontend/shared.css">
+<link rel="stylesheet" href="/Frontend/Dashboard/dashboard.css">
+
+<script defer src="/vendor/lucide.min.js"></script>
 </head>
 
 <body>
 
 <div class="app">
 
-    <aside class="sidebar" id="sidebar">
+<aside class="sidebar" id="sidebar">
 
-        <div class="logo">
-            <i data-lucide="map"></i>
-            <div>
-                <h2>Ginatilan</h2>
-                <span>ReliefSim 3D</span>
-            </div>
-        </div>
+<div class="logo">
+<i data-lucide="map"></i>
 
+<div>
+<h2>Ginatilan</h2>
+<span>ReliefSim 3D</span>
+</div>
 
-        <p class="menu-title">MAIN</p>
+</div>
 
-        <nav>
 
+<p class="menu-title">MAIN</p>
 
-        <a href="dashboard.html" class="active" aria-current="page">
-           <i data-lucide="home"></i>
-            Dashboard
-        </a>
+<nav>
 
+<a href="/Frontend/Dashboard/dashboard.html" class="active" aria-current="page">
+<i data-lucide="home"></i>
+Dashboard
+</a>
 
-        <a href="../simulationSetup/simulation.html">
-           <i data-lucide="sliders-horizontal"></i>
-            Simulation Setup
-        </a>
 
+<a href="/Frontend/simulationSetup/simulation.html">
+<i data-lucide="sliders-horizontal"></i>
+Simulation Setup
+</a>
 
-        <a href="../GIS/gis.html">
-           <i data-lucide="map"></i>
-            GIS Road Network
-        </a>
 
+<a href="/Frontend/GIS/gis.html">
+<i data-lucide="map"></i>
+GIS Road Network
+</a>
 
-        <a href="../Live%20Simulation/live-simulation.html">
-         <i data-lucide="play-circle"></i>
-           Live 3D Simulation
-        </a>
 
+<a href="/Frontend/Live%20Simulation/live-simulation.html">
+<i data-lucide="play-circle"></i>
+Live 3D Simulation
+</a>
 
-        <a href="../results.html">
-           <i data-lucide="bar-chart"></i>
-            Results
-        </a>
 
+<a href="/Frontend/results.html">
+<i data-lucide="bar-chart"></i>
+Results
+</a>
 
-        <a href="../comparison.html">
-           <i data-lucide="layers"></i>
-            Scenario Comparison
-        </a>
 
+<a href="/Frontend/comparison.html">
+<i data-lucide="layers"></i>
+Scenario Comparison
+</a>
 
-        </nav>
+</nav>
 
-        <p class="menu-title system">SYSTEM</p>
 
-        <nav>
+<p class="menu-title system">SYSTEM</p>
 
-            <a href="/Frontend/about.html">
-                <i data-lucide="info"></i>
-                About the Project
-            </a>
 
-            <a>
-                <i data-lucide="settings"></i>
-                Settings
-            </a>
+<nav>
 
-        </nav>
+<a href="/Frontend/about.html">
+<i data-lucide="info" aria-hidden="true"></i>
+About the Project
+</a>
 
 
-    </aside>
+<a>
+<i data-lucide="settings"></i>
+Settings
+</a>
 
+</nav>
 
+</aside>
 
-    <main class="content">
 
 
-        <header>
+<main class="content">
 
-            <button class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
-                <i data-lucide="menu"></i>
-            </button>
 
-            <div class="page-name">
-                Dashboard
-            </div>
+<header>
 
+<button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar">
+<i data-lucide="menu"></i>
+</button>
 
-            <div class="profile">
 
-                <i data-lucide="bell"></i>
+<div class="page-name">
+Dashboard
+</div>
 
-                <div class="avatar"></div>
 
-                <span>
-                    Project Team
-                </span>
+<div class="profile">
 
-                <i data-lucide="chevron-down"></i>
+<i data-lucide="bell"></i>
 
-            </div>
+<div class="avatar"></div>
 
-        </header>
+<span>
+Project Team
+</span>
 
+<i data-lucide="chevron-down"></i>
 
+</div>
 
-        <section class="title">
 
-            <h1>Dashboard</h1>
+</header>
 
-            <p>
-                Overview of disaster relief simulations in Ginatilan, Cebu.
-            </p>
 
-        </section>
 
+<section class="title">
 
+<h1>
+Dashboard
+</h1>
 
-        <section class="hero">
+<p>
+Overview of disaster relief simulations in Ginatilan, Cebu.
+</p>
 
+</section>
 
-            <div class="hero-text">
 
-                <small>WELCOME TO</small>
 
-                <h2>
-                    Ginatilan
-                    <span>ReliefSim 3D</span>
-                </h2>
+<section class="hero">
 
 
-                <p>
-                    A GIS-based 3D disaster relief simulator for distribution,
-                    route planning, and scenario analysis in Ginatilan, Cebu.
-                </p>
+<div class="hero-content">
 
 
-                <button>
-                    + New Simulation
-                </button>
+<div class="hero-text">
 
-                <button class="secondary">
-                    Load Scenario
-                </button>
+<span class="welcome">
+WELCOME TO
+</span>
 
 
-            </div>
+<h2>
+Ginatilan <span>ReliefSim 3D</span>
+</h2>
 
+<p>
+A GIS-based 3D disaster relief simulator for distribution, route planning, and scenario analysis in Ginatilan, Cebu.
+</p>
 
-        </section>
 
 
+<div class="hero-buttons">
 
-        <section class="cards">
+<button id="newSimulationBtn">
+<i data-lucide="plus"></i>
+New Simulation
+</button>
 
 
-            <div class="card">
+<button id="loadScenarioBtn" type="button" class="outline-btn" hidden>
 
-                <span>Simulation runs</span>
+<i data-lucide="folder"></i>
 
-                <h2>3</h2>
+Resume Saved Setup
 
-                <small>
-                    2 completed • 1 draft
-                </small>
-
-            </div>
-
-
-            <div class="card">
-
-                <span>Configured vehicles</span>
-
-                <h2 data-simulation-field="vehicleCount">2</h2>
-
-                <small data-simulation-field="vehicleSummary">
-                    Relief trucks
-                </small>
-
-            </div>
-
-
-            <div class="card">
-
-                <span>Relief resources</span>
-
-                <h2 data-simulation-field="availablePacks">400</h2>
-
-                <small>
-                    Available packs
-                </small>
-
-            </div>
-
-
-            <div class="card">
-
-                <span>Receiving centers</span>
-
-                <h2>4</h2>
-
-                <small>
-                    Mock destinations
-                </small>
-
-            </div>
-
-
-        </section>
-
-
-
-
-        <section class="bottom">
-
-
-            <div class="panel gis">
-
-                <h3>
-                    Ginatilan GIS Preview
-                </h3>
-
-
-                <div id="map">
-
-                    MAP PLACEHOLDER
-
-                </div>
-
-
-                <p>
-                    Illustration only — not verified geographic information.
-                </p>
-
-
-            </div>
-
-
-
-            <div class="panel table">
-
-                <h3>
-                    Recent Simulations
-                </h3>
-
-
-                <table>
-
-                    <tr>
-                        <th>Scenario</th>
-                        <th>Strategy</th>
-                        <th>Status</th>
-                    </tr>
-
-
-                    <tr>
-                        <td>Baseline Normal</td>
-                        <td>Closest-first</td>
-                        <td>Completed</td>
-                    </tr>
-
-
-                    <tr>
-                        <td>Road Test</td>
-                        <td>Closest-first</td>
-                        <td>Completed</td>
-                    </tr>
-
-
-                    <tr>
-                        <td>Reopened Test</td>
-                        <td>Closest-first</td>
-                        <td>Draft</td>
-                    </tr>
-
-
-                </table>
-
-
-            </div>
-
-
-        </section>
-
-
-
-        <section class="overview">
-
-            <h3>
-                Project Overview
-            </h3>
-
-            <p>
-                Explore how resource limitations, road interruptions,
-                and delivery strategies affect disaster relief distribution.
-            </p>
-
-        </section>
-
-
-
-    </main>
+</button>
 
 
 </div>
+
+
+</div>
+
+
+</div>
+
+
+</section>
+
+
+
+<section class="summary-cards">
+
+
+<div class="summary-card">
+
+<i data-lucide="truck"></i>
+
+<div>
+
+<p>
+Recent runs
+</p>
+
+<h2 id="simulationRuns">
+Loading
+</h2>
+
+<span>
+Saved in this browser session (up to 5)
+</span>
+
+</div>
+
+</div>
+
+
+
+<div class="summary-card">
+
+<i data-lucide="truck"></i>
+
+<div>
+
+<p>
+Configured vehicles
+</p>
+
+<h2 id="vehicleCount">
+Loading
+</h2>
+
+<span id="vehicleSummary">
+Current setup
+</span>
+
+</div>
+
+</div>
+
+
+
+<div class="summary-card">
+
+<i data-lucide="package"></i>
+
+<div>
+
+<p>
+Scenario supply
+</p>
+
+<h2 id="resourceCount">
+Loading
+</h2>
+
+<span>
+Configured packs; not live inventory
+</span>
+
+</div>
+
+</div>
+
+
+
+<div class="summary-card">
+
+<i data-lucide="building-2"></i>
+
+<div>
+
+<p>
+Receiving points
+</p>
+
+<h2 id="centerCount">
+Loading
+</h2>
+
+<span id="centerCountDetail">
+No completed run in this session
+</span>
+
+</div>
+
+</div>
+
+
+</section>
+
+<section class="dashboard-grid">
+
+
+<div class="panel gis-panel">
+
+<div class="panel-header">
+
+<h3>
+Ginatilan GIS Preview (illustrative)
+</h3>
+
+</div>
+
+
+<div class="gis-preview">
+
+
+<div class="map-grid">
+
+<div class="north">
+N
+</div>
+
+
+<div class="map-shape">
+
+</div>
+
+
+<div class="map-legend">
+
+<p>
+<span class="line"></span>
+Road network (illustrative)
+</p>
+
+<p>
+<span class="box boundary"></span>
+Municipal boundary (schematic)
+</p>
+
+<p>
+<span class="box building"></span>
+Building footprints (schematic)
+</p>
+
+</div>
+
+
+</div>
+
+
+<button id="openGIS" type="button">
+Open GIS Road Network
+</button>
+
+
+</div>
+
+
+</div>
+
+
+
+
+<div class="panel simulations-panel">
+
+
+<div class="panel-header">
+
+<h3>
+Recent Simulations
+</h3>
+
+
+<a href="/Frontend/results.html">
+View All →
+</a>
+
+
+</div>
+
+
+
+<table>
+
+
+<thead>
+
+<tr>
+
+<th>
+Scenario
+</th>
+
+<th>
+Strategy
+</th>
+
+<th>
+Outcome
+</th>
+
+<th>
+Record
+</th>
+
+</tr>
+
+</thead>
+
+
+<tbody id="recentSimulationBody">
+
+
+<tr>
+
+<td colspan="4">
+No completed simulation runs in this browser session.
+</td>
+
+</tr>
+
+
+</tbody>
+
+
+</table>
+
+
+</div>
+
+
+</section>
+
+
+
+
+
+<section class="dashboard-bottom">
+
+
+<div class="panel quick-panel">
+
+
+<h3>
+Quick Actions
+</h3>
+
+
+
+<div class="quick-actions">
+
+
+<button type="button" data-link="/Frontend/simulationSetup/simulation.html">
+
+<i data-lucide="settings"></i>
+
+<span>
+Set Up<br>
+Simulation
+</span>
+
+</button>
+
+
+
+<button type="button" data-link="/Frontend/GIS/gis.html">
+
+<i data-lucide="map"></i>
+
+<span>
+Open<br>
+GIS Map
+</span>
+
+</button>
+
+
+
+<button type="button" data-link="/Frontend/Live%20Simulation/live-simulation.html">
+
+<i data-lucide="play-circle"></i>
+
+<span>
+Run<br>
+Live Simulation
+</span>
+
+</button>
+
+
+
+<button type="button" data-link="/Frontend/results.html">
+
+<i data-lucide="bar-chart-3"></i>
+
+<span>
+View<br>
+Results
+</span>
+
+</button>
+
+
+
+</div>
+
+
+</div>
+
+
+
+
+
+<div class="panel scenario-panel">
+
+
+<h3>
+Scenario Shortcuts
+</h3>
+
+
+
+<div class="scenario-list">
+
+
+<button id="odetteScenario" type="button" data-link="/index.html?scenario=odette">
+
+<div>
+
+<i data-lucide="wind"></i>
+
+</div>
+
+
+<span>
+
+<strong>
+Odette Scenario
+</strong>
+
+<small>
+LGU reference (Dec 2021)
+</small>
+
+</span>
+
+
+<i data-lucide="chevron-right"></i>
+
+
+</button>
+
+
+
+
+
+<button id="customScenario">
+
+
+<div>
+
+<i data-lucide="layers"></i>
+
+</div>
+
+
+<span>
+
+<strong>
+Custom Scenario
+</strong>
+
+<small>
+Create a new configuration
+</small>
+
+</span>
+
+
+<i data-lucide="chevron-right"></i>
+
+
+</button>
+
+
+</div>
+
+
+</div>
+
+
+
+</section>
+
+
+
+</main>
+
+</div>
+
 
 
 <script src="/Frontend/simulation-state.js"></script>
 <script src="/Frontend/shared.js"></script>
 <script src="/Frontend/Dashboard/dashboard.js"></script>
 
+
 </body>
+
 </html>
