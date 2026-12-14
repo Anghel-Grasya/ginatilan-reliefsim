@@ -62,23 +62,30 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
 
   await call('Page.navigate', {url: new URL('/', baseUrl).href});
   await waitFor(`location.pathname === '${dashboardPath}' && document.readyState === 'complete'`);
-  const dashboard = await evaluate(`({
-    background: getComputedStyle(document.body).backgroundColor,
-    accent: getComputedStyle(document.querySelector('.sidebar .active')).backgroundColor,
-    hero: getComputedStyle(document.querySelector('.hero')).backgroundImage,
-    icons: document.querySelectorAll('.sidebar svg').length,
-    scriptsReady: !!window.ReliefSimSimulationState,
-  })`);
-  assert.equal(dashboard.background, 'rgb(6, 21, 29)');
-  assert.equal(dashboard.accent, 'rgb(20, 201, 174)');
-  assert.match(dashboard.hero, /^linear-gradient/);
-  assert.ok(dashboard.icons > 0 && dashboard.scriptsReady);
+  assert.ok(await evaluate('!!window.ReliefSimSimulationState && document.querySelectorAll(".sidebar svg").length > 0'));
+  assert.equal(await read('simulationRuns'), '0');
+  assert.ok(await evaluate('document.getElementById("loadScenarioBtn").hidden'));
   await screenshot('dashboard-hotfix.png');
-  await click('.hero .secondary');
-  await waitFor("document.querySelector('.scenario-modal .close-modal')");
-  await click('.scenario-modal .close-modal');
 
-  await click('.sidebar a[href="../results.html"]');
+  await call('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
+  await waitFor('window.innerWidth === 390');
+  assert.ok(await evaluate('document.documentElement.scrollWidth === 390'));
+  await click('.menu-toggle');
+  assert.ok(await evaluate('document.body.classList.contains("nav-open")'));
+  await click('.nav-backdrop');
+  assert.ok(await evaluate('!document.body.classList.contains("nav-open")'));
+  await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
+
+  await evaluate('ReliefSimSimulationState.updateScenario({scenarioName: "Saved dashboard draft"})');
+  assert.ok(await evaluate('!document.getElementById("loadScenarioBtn").hidden'));
+  await click('#loadScenarioBtn');
+  await waitFor(`location.pathname === '${setupPath}' && (${setupReady})`);
+  assert.equal(await value('scenarioName'), 'Saved dashboard draft');
+  await call('Page.navigate', {url: new URL('/', baseUrl).href});
+  await waitFor(`location.pathname === '${dashboardPath}' && document.readyState === 'complete'`);
+  const dashboard = {savedDraftResumes: true, mobileNavigation: true, odetteLink: "/index.html?scenario=odette"};
+  assert.equal(await evaluate('document.getElementById("odetteScenario").dataset.link'), dashboard.odetteLink);
+  await click('.sidebar a[href="/Frontend/results.html"]');
   await waitFor("location.pathname === '/Frontend/results.html' && document.querySelector('#sidebar .nav a')");
   await click('.actions a[href="comparison.html"]');
   await waitFor("location.pathname === '/Frontend/comparison.html' && document.querySelector('#sidebar .nav a')");
@@ -306,5 +313,14 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
 
   const links = await evaluate("Promise.all([...document.querySelectorAll('.sidebar a')].map(async a => [(await fetch(a.href)).status, a.pathname]))");
   assert.ok(links.every(([status]) => status === 200), JSON.stringify(links));
+  await call('Page.navigate', {url: new URL('/', baseUrl).href});
+  await waitFor('location.pathname.endsWith("/dashboard.html") && document.readyState === "complete"');
+  assert.equal(await read('simulationRuns'), '2');
+  assert.equal(await evaluate('document.querySelectorAll("#recentSimulationBody tr").length'), 2);
+  assert.ok(await evaluate('!document.getElementById("loadScenarioBtn").hidden'));
+  await click('#loadScenarioBtn');
+  await waitFor('location.pathname.endsWith("/simulation.html") && document.getElementById("scenarioName")?.value === "Ginatilan road interruption"');
+  assert.equal(await value('scenarioName'), 'Ginatilan road interruption');
+  assert.equal(await evaluate('ReliefSimSimulationState.getPreviewRuns().length'), 2);
   return {dashboard, wizardSteps: panels, viewports: allWidths, gis: expected, runs, links};
 }

@@ -1,185 +1,322 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded",()=>{
 
-    // ==========================
-    // NEW SIMULATION BUTTON
-    // ==========================
+const store = window.ReliefSimSimulationState;
 
-    const buttons = document.querySelectorAll(".hero button");
 
 
-    const newSimulationButton = buttons[0];
+const getState=()=>{
 
 
-    if(newSimulationButton){
+return store ? store.getState() : null;
 
-        newSimulationButton.addEventListener("click", () => {
+};
 
-            window.location.href =
-            "../simulationSetup/simulation.html";
 
-        });
+const getRuns=()=>{
 
-    }
 
+const runs=store ? store.getPreviewRuns() : [];
 
+return Array.isArray(runs)
+? runs.filter(run=>
+    typeof run?.scenario?.name==="string" &&
+    Array.isArray(run?.result?.destinations)
+)
+: [];
 
+};
 
 
-    // ==========================
-    // LOAD SCENARIO BUTTON
-    // ==========================
+const strategyLabel=strategy=>{
 
+if(strategy==="nearest")return "Closest-first";
+if(strategy==="priority")return "Highest-need-first";
 
-    const loadButton = buttons[1];
+return strategy || "Not recorded";
 
+};
 
-    if(loadButton){
 
 
-        loadButton.addEventListener("click", () => {
 
+// NEW SIMULATION
 
-            createScenarioModal();
+const newBtn=
+document.getElementById("newSimulationBtn");
 
 
-        });
+if(newBtn){
 
+newBtn.onclick=()=>{
 
-    }
+window.location.href=
+"/Frontend/simulationSetup/simulation.html";
 
+};
 
+}
 
 
 
 
-    function createScenarioModal(){
+// OPEN GIS
 
+const gisBtn=
+document.getElementById("openGIS");
 
-        const modal = document.createElement("div");
 
+if(gisBtn){
 
-        modal.className = "scenario-modal";
+gisBtn.onclick=()=>{
 
+window.location.href=
+"/Frontend/GIS/gis.html";
 
+};
 
-        modal.innerHTML = `
+}
 
-        <div class="modal-box">
 
-            <h2>
-            Load Scenario
-            </h2>
 
 
-            <p>
-            Select an existing simulation scenario.
-            </p>
+// QUICK ACTIONS
 
+document
+.querySelectorAll("[data-link]")
+.forEach(btn=>{
 
-            <button class="scenario-option">
-            Baseline Scenario
-            </button>
+btn.addEventListener("click",()=>{
 
+window.location.href=
+btn.dataset.link;
 
-            <button class="scenario-option">
-            Road Interruption Scenario
-            </button>
+});
 
+});
 
-            <button class="scenario-option">
-            Emergency Scenario
-            </button>
 
 
-            <button class="close-modal">
-            Cancel
-            </button>
 
 
-        </div>
 
-        `;
+// Resume the single saved setup. Completed runs stay in the Results history.
+const loadScenario = document.getElementById("loadScenarioBtn");
+const updateResumeButton = () => {
+    loadScenario.hidden = !store?.hasSavedSetup();
+};
+loadScenario.onclick = () => {
+    window.location.href = "/Frontend/simulationSetup/simulation.html";
+};
+updateResumeButton();
+store?.subscribe(updateResumeButton);
 
+// SUMMARY CARDS
 
 
-        document.body.appendChild(modal);
+function updateCards(){
 
 
+const state=getState();
+const runs=getRuns();
+const latestResult=runs[0]?.result;
 
 
-        const close =
-        modal.querySelector(".close-modal");
 
 
+const simulationRuns =
+document.getElementById("simulationRuns");
 
-        close.addEventListener("click",()=>{
 
-            modal.remove();
+const vehicleCount =
+document.getElementById("vehicleCount");
 
-        });
 
+const resourceCount =
+document.getElementById("resourceCount");
 
 
-        const options =
-        modal.querySelectorAll(".scenario-option");
+const centerCount =
+document.getElementById("centerCount");
 
 
 
-        options.forEach(option=>{
+if(simulationRuns){
 
+simulationRuns.textContent =
+runs.length;
 
-            option.addEventListener("click",()=>{
+}
 
 
-                alert(
-                    option.textContent +
-                    " loaded"
-                );
 
+if(vehicleCount){
 
-                modal.remove();
+vehicleCount.textContent =
+Number.isInteger(state?.vehicleCount)
+? state.vehicleCount
+: "Not set";
 
+}
 
-            });
 
 
-        });
+if(resourceCount){
 
+resourceCount.textContent =
+Number.isInteger(state?.availablePacks)
+? state.availablePacks
+: "Not set";
 
+}
 
-    }
 
 
+if(centerCount){
 
+centerCount.textContent =
+Array.isArray(latestResult?.destinations)
+? latestResult.destinations.length
+: "—";
 
+}
 
+const vehicleSummary =
+document.getElementById("vehicleSummary");
 
+if(vehicleSummary && state){
 
-    // ==========================
-    // CARD INTERACTION
-    // ==========================
+vehicleSummary.textContent =
+`${state.vehicleCount} ${state.vehicleType}${state.vehicleCount===1?"":"s"} in current setup`;
 
+}
 
-    const cards =
-    document.querySelectorAll(".card");
+const centerCountDetail =
+document.getElementById("centerCountDetail");
 
+if(centerCountDetail && latestResult){
 
+centerCountDetail.textContent="From most recent Python run";
 
-    cards.forEach(card=>{
+}
 
 
-        card.addEventListener("click",()=>{
+}
 
 
-            card.classList.toggle("selected");
 
+updateCards();
 
-        });
 
 
-    });
 
 
+
+
+// RECENT SIMULATIONS
+
+
+function loadRecent(){
+
+
+const table=
+document.getElementById("recentSimulationBody");
+
+
+if(!table)return;
+
+
+
+const simulations=getRuns();
+
+
+
+
+if(simulations.length===0){
+
+
+table.innerHTML=`
+
+<tr>
+
+<td colspan="4">No completed simulation runs in this browser session.</td>
+
+</tr>
+
+`;
+
+return;
+
+}
+
+
+
+
+
+table.textContent="";
+
+
+
+simulations.forEach(sim=>{
+
+
+const row=
+document.createElement("tr");
+
+
+
+const values=[
+sim.scenario.name,
+strategyLabel(sim.result.strategy),
+"Completed by Python",
+"Current browser session",
+];
+
+values.forEach(value=>{
+
+const cell=document.createElement("td");
+cell.textContent=String(value);
+row.appendChild(cell);
+
+});
+
+
+
+table.appendChild(row);
+
+
+});
+
+
+
+}
+
+
+
+loadRecent();
+
+
+
+
+
+
+
+// CUSTOM SCENARIO
+
+
+const custom=
+document.getElementById("customScenario");
+
+
+if(custom){
+
+custom.onclick=()=>{
+
+window.location.href=
+"/Frontend/simulationSetup/simulation.html";
+
+};
+
+}
 
 
 

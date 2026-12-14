@@ -113,17 +113,17 @@
         };
     }
 
-    function readState() {
+    function readSavedState() {
         try {
-            const stored = localStorage.getItem(storageKey);
-            return stored ? normalize(JSON.parse(stored)) : normalize(defaults);
+            const stored = JSON.parse(localStorage.getItem(storageKey));
+            return stored && typeof stored === "object" && !Array.isArray(stored) ? normalize(stored) : null;
         } catch (error) {
             console.error("Could not read saved ReliefSim scenario state.", error);
-            return normalize(defaults);
+            return null;
         }
     }
 
-    let current = readState();
+    let current = readSavedState() ?? normalize(defaults);
 
     function renderBindings() {
         const values = {
@@ -186,6 +186,7 @@
 
     window.ReliefSimSimulationState = Object.freeze({
         getState: copyState,
+        hasSavedSetup: () => readSavedState() !== null,
         isPersisted() {
             try {
                 return localStorage.getItem(storageKey) === JSON.stringify(current);
