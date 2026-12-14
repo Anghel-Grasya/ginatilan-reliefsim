@@ -15,6 +15,16 @@ class QuietHandler(Handler):
         pass
 
 
+class BrokenLogHandler(Handler):
+    def log_message(self, *args):
+        raise BrokenPipeError('Console output is closed')
+
+
+class QuietErrorHTTPServer(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        self.logging_error_reported = True
+
+
 class APITests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -206,6 +216,24 @@ class APITests(unittest.TestCase):
             status, _, page = self.request(path)
             self.assertEqual(status, 200)
             self.assertIn(b'<canvas id="map"', page)
+
+    def test_closed_console_does_not_prevent_http_response(self):
+        server = QuietErrorHTTPServer(('127.0.0.1', 0), BrokenLogHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            connection = http.client.HTTPConnection(*server.server_address, timeout=5)
+            connection.request('GET', '/')
+            response = connection.getresponse()
+            body = response.read()
+            connection.close()
+            self.assertEqual((response.status, response.getheader('Location'), body),
+                             (302, '/Frontend/simulationSetup/simulation.html', b''))
+            self.assertTrue(getattr(server, 'logging_error_reported', False))
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
 
     def test_static_pages_ignore_stale_browser_cache(self):
         setup = '/Frontend/simulationSetup/simulation.html'

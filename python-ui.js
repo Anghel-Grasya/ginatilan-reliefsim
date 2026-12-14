@@ -230,7 +230,7 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
   };
   $('viewFollow').onclick = () => {
     selectSimulationView();
-    if (scene.view === 'follow') scene.freeOrbit();
+    if (scene.view === 'follow') scene.stopFollowing();
     else scene.followVehicle(Number($('followVehicle').value));
     render();
   };

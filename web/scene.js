@@ -211,6 +211,7 @@ export class GISScene {
     this.facilities = new THREE.Group();
     this.vehicleLayer = new THREE.Group();
     this.vehicles = new Map();
+    this.followSnapshot = null;
     this.scene.add(this.roadLayer, this.boundaryLayer, this.scenery, this.routeLayer, this.blockLayer,
       this.facilities, this.vehicleLayer);
     this.buildGround();
@@ -649,11 +650,17 @@ export class GISScene {
 
   followVehicle(id) {
     if (!this.vehicles.has(id)) return;
+    if (this.view !== 'follow') {
+      this.controls.update();
+      this.followSnapshot = {...this.cameraPose(), up: this.camera.up.clone(), view: this.view};
+      this.controls.saveState();
+    }
     this.cameraMotion = null;
     this.followed = id;
     this.view = 'follow';
     this.controls.enabled = false;
-    this.camera.zoom = Math.min(85, this.fittedHalfHeight / 148);
+    this.camera.up.set(0, 1, 0);
+    this.camera.zoom = Math.min(55, this.fittedHalfHeight / 300);
     this.camera.updateProjectionMatrix();
     this.chaseHeading = this.vehicles.get(id).heading;
     this.updateChaseCamera();
@@ -665,19 +672,48 @@ export class GISScene {
     const delta = heading - this.chaseHeading;
     this.chaseHeading += 0.16 * Math.atan2(Math.sin(delta), Math.cos(delta));
     const forward = new THREE.Vector3(Math.sin(this.chaseHeading), 0, Math.cos(this.chaseHeading));
-    const target = this.controls.target.copy(model.position).addScaledVector(forward, 40);
-    this.camera.position.copy(model.position).addScaledVector(forward, -157);
-    this.camera.position.x += Math.cos(this.chaseHeading) * 36;
-    this.camera.position.z -= Math.sin(this.chaseHeading) * 36;
-    this.camera.position.y = Math.max(model.position.y + 87,
-      this.sampleLocal(this.camera.position.x, this.camera.position.z) + 55);
+    const right = new THREE.Vector3(Math.cos(this.chaseHeading), 0, -Math.sin(this.chaseHeading));
+    const target = this.controls.target.copy(model.position);
+    target.y += 20;
+    this.camera.position.copy(model.position)
+      .addScaledVector(forward, -230)
+      .addScaledVector(right, 45);
+    this.camera.position.y = Math.max(model.position.y + 150,
+      this.sampleLocal(this.camera.position.x, this.camera.position.z) + 70);
     this.camera.lookAt(target);
+  }
+
+  stopFollowing() {
+    if (this.view !== 'follow') return;
+    const snapshot = this.followSnapshot;
+    this.followSnapshot = null;
+    this.followed = null;
+    this.controls.enabled = true;
+    if (snapshot) {
+      this.camera.position.copy(snapshot.position);
+      this.camera.up.copy(snapshot.up);
+      this.controls.target.copy(snapshot.target);
+      this.camera.zoom = snapshot.zoom;
+      this.camera.lookAt(this.controls.target);
+      this.camera.updateProjectionMatrix();
+      const damping = this.controls.enableDamping;
+      this.controls.enableDamping = false;
+      this.controls.update();
+      this.controls.enableDamping = damping;
+      this.controls.saveState();
+      this.view = snapshot.view;
+    } else {
+      this.view = 'orbit';
+      this.controls.update();
+    }
+    this.requestRender();
   }
 
   freeOrbit() {
     this.cameraMotion = null;
     this.view = 'orbit';
     this.followed = null;
+    this.followSnapshot = null;
     this.controls.enabled = true;
     this.controls.update();
     this.requestRender();
@@ -742,6 +778,7 @@ export class GISScene {
   setView(mode, smooth = false) {
     const from = smooth ? this.cameraPose() : null;
     this.cameraMotion = null;
+    this.followSnapshot = null;
     this.controls.enabled = true;
     this.followed = null;
     this.controls.reset();
