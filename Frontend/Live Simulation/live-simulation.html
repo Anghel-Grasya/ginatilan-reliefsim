@@ -6,14 +6,16 @@
     <title>Live 3D Simulation</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="../shared.css">
+    <link rel="stylesheet" href="../stage.css">
     <link rel="stylesheet" href="live-simulation.css">
     <script type="importmap">{"imports":{"three":"../../vendor/three.module.js"}}</script>
     <script defer src="../../vendor/lucide.min.js"></script>
     <script defer src="../simulation-state.js"></script>
     <script defer src="../shared.js"></script>
+    <script defer src="../stage.js"></script>
     <script type="module" src="live-simulation.js"></script>
 </head>
-<body>
+<body class="stage-page">
 <div class="app">
     <aside class="sidebar" id="sidebar">
         <div class="logo">
@@ -32,27 +34,51 @@
     </aside>
 
     <main class="content">
-        <header>
-            <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
-            <span class="page-name">Live 3D Simulation</span>
-            <div class="profile"><div class="avatar"></div><span>Project Team</span></div>
-        </header>
+        <div id="liveRun" class="live-stage" hidden>
+            <div class="simulation-area">
+                <canvas id="map" aria-label="Interactive 3D map of the selected Ginatilan relief run"></canvas>
+                <div id="sceneLabels" aria-hidden="true"></div>
+            </div>
 
-        <div class="title">
-            <h1>Live 3D Simulation</h1>
-            <p id="runScenario"></p>
-            <p id="runDescription" hidden></p>
-        </div>
-        <p id="sceneStatus" role="status">Checking for a Python preview run…</p>
-        <a class="setup-link" href="../simulationSetup/simulation.html">Back to Simulation Setup</a>
-
-        <div id="liveRun" class="live-grid" hidden>
-            <section class="panel replay" aria-labelledby="replayHeading">
-                <h2 id="replayHeading">Vehicle Playback</h2>
-                <div class="simulation-area">
-                    <canvas id="map" aria-label="Interactive 3D map of the selected Ginatilan relief run"></canvas>
-                    <div id="sceneLabels" aria-hidden="true"></div>
+            <div class="live-right">
+            <section class="glass stage-panel metrics" aria-labelledby="metricsHeading">
+                <div class="panel-head">
+                    <h2 id="metricsHeading">Run Summary</h2>
+                    <button type="button" class="panel-fold" aria-expanded="true" aria-controls="metricsBody" data-collapse-narrow>Hide</button>
                 </div>
+                <div class="stage-panel-body" id="metricsBody">
+                    <dl>
+                        <div><dt>Final deliveries</dt><dd id="pyDeliveries"></dd></div>
+                        <div><dt>Final unmet demand</dt><dd id="pyUnmet"></dd></div>
+                        <div><dt>Final unloading time</dt><dd id="pyMakespan"></dd></div>
+                        <div><dt>Watched route</dt><dd id="distance"></dd></div>
+                        <div><dt>Estimated drive</dt><dd id="eta"></dd></div>
+                        <div><dt>Closures</dt><dd id="closures"></dd></div>
+                    </dl>
+                    <p>Unreachable receivers · <span id="unreachableDestinations"></span></p>
+                    <h2>Live Status</h2>
+                    <dl>
+                        <div><dt>Packs loading</dt><dd id="liveLoading"></dd></div>
+                        <div><dt>Packs on board</dt><dd id="liveCargo"></dd></div>
+                        <div><dt>Packs delivered</dt><dd id="liveDelivered"></dd></div>
+                        <div><dt>Supply available</dt><dd id="liveSupply"></dd></div>
+                        <div><dt>Demand remaining</dt><dd id="liveDemand"></dd></div>
+                        <div><dt>Trips returned</dt><dd id="liveTrips"></dd></div>
+                    </dl>
+                    <ul id="vehicleRows" aria-label="Vehicle status"></ul>
+                </div>
+            </section>
+            <section class="glass stage-panel log is-collapsed" aria-labelledby="logHeading">
+                <div class="panel-head">
+                    <h2 id="logHeading">Playback Events</h2>
+                    <button type="button" class="panel-fold" aria-expanded="false" aria-controls="logBody">Show</button>
+                </div>
+                <div class="stage-panel-body" id="logBody"><ol id="playbackEvents"></ol></div>
+            </section>
+            </div>
+
+            <section class="glass playback-dock" aria-labelledby="replayHeading">
+                <h2 id="replayHeading" class="visually-hidden">Vehicle Playback</h2>
                 <div class="simulation-controls">
                     <button type="button" id="playStart" disabled>Start</button>
                     <button type="button" id="playPause" disabled>Pause</button>
@@ -66,34 +92,23 @@
                 <div class="playback-status"><output id="simClock" aria-label="Simulation time"></output><span id="playbackStatus" role="status"></span></div>
                 <p id="mapEvent" class="event"></p>
             </section>
+        </div>
 
-            <section class="panel metrics" aria-labelledby="metricsHeading">
-                <h2 id="metricsHeading">Run Summary</h2>
-                <dl>
-                    <div><dt>Final deliveries</dt><dd id="pyDeliveries"></dd></div>
-                    <div><dt>Final unmet demand</dt><dd id="pyUnmet"></dd></div>
-                    <div><dt>Final unloading time</dt><dd id="pyMakespan"></dd></div>
-                    <div><dt>Watched route</dt><dd id="distance"></dd></div>
-                    <div><dt>Estimated drive</dt><dd id="eta"></dd></div>
-                    <div><dt>Closures</dt><dd id="closures"></dd></div>
-                </dl>
-                <p>Unreachable receivers · <span id="unreachableDestinations"></span></p>
-                <h2>Live Status</h2>
-                <dl>
-                    <div><dt>Packs loading</dt><dd id="liveLoading"></dd></div>
-                    <div><dt>Packs on board</dt><dd id="liveCargo"></dd></div>
-                    <div><dt>Packs delivered</dt><dd id="liveDelivered"></dd></div>
-                    <div><dt>Supply available</dt><dd id="liveSupply"></dd></div>
-                    <div><dt>Demand remaining</dt><dd id="liveDemand"></dd></div>
-                    <div><dt>Trips returned</dt><dd id="liveTrips"></dd></div>
-                </dl>
-                <ul id="vehicleRows" aria-label="Vehicle status"></ul>
-            </section>
-
-            <section class="panel log" aria-labelledby="logHeading">
-                <h2 id="logHeading">Playback Events</h2>
-                <ol id="playbackEvents"></ol>
-            </section>
+        <div class="stage-top">
+            <div class="glass stage-title">
+                <button class="menu-toggle" type="button" aria-label="Show or hide navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
+                <div>
+                    <h1>Live 3D Simulation</h1>
+                    <p id="runScenario"></p>
+                    <p id="runDescription" hidden></p>
+                    <p id="sceneStatus" role="status">Checking for a Python preview run…</p>
+                </div>
+            </div>
+            <div class="stage-spacer"></div>
+            <div class="glass stage-group">
+                <a class="setup-link" href="../simulationSetup/simulation.html">Back to Simulation Setup</a>
+                <button type="button" id="stageFullscreen">Full screen</button>
+            </div>
         </div>
     </main>
 </div>

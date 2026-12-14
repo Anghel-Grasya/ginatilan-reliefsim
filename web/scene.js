@@ -506,7 +506,7 @@ export class GISScene {
     removeContents(this.facilities);
     for (const label of this.labels.filter(item => item.facility)) label.element.remove();
     this.labels = this.labels.filter(item => !item.facility);
-    for (const {node, point, name, color, onSelect, shortName} of sites) {
+    for (const {node, point, name, color, onSelect, onContext, shortName} of sites) {
       if (node === null && !point) continue;
       const [x, , z] = node === null ? this.project.toLocal(point) : this.points[node];
       const elevation = this.sampleLocal(x, z);
@@ -517,7 +517,7 @@ export class GISScene {
       const segments = perimeter.map((at, i) => [at, perimeter[(i + 1) % perimeter.length]]);
       // Keep the marker open so a parked truck can occupy the actual connected node.
       this.facilities.add(new THREE.Mesh(ribbonGeometry(segments, 7, this.grid), roadMaterial(color, 5)));
-      const label = this.addLabel(name, new THREE.Vector3(x, elevation + 72, z), 'facility-label', true, onSelect);
+      const label = this.addLabel(name, new THREE.Vector3(x, elevation + 72, z), 'facility-label', true, onSelect, onContext);
       label.element.style.setProperty('--facility-color', color);
       if (shortName) {
         label.element.dataset.shortName = shortName;
@@ -628,11 +628,18 @@ export class GISScene {
     this.requestRender();
   }
 
-  addLabel(text, position, className, facility = false, onSelect) {
+  addLabel(text, position, className, facility = false, onSelect, onContext) {
     const element = document.createElement(onSelect ? 'button' : 'span');
     if (onSelect) {
       element.type = 'button';
       element.addEventListener('click', onSelect);
+    }
+    if (onContext) {
+      element.addEventListener('contextmenu', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        onContext(event);
+      });
     }
     element.className = `scene-label ${className}`;
     element.textContent = text;

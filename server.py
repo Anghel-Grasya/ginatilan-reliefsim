@@ -26,6 +26,7 @@ PUBLIC_FILES = {
     '/Frontend/comparison.html', '/Frontend/comparison-results.js',
     '/Frontend/mock-data.js', '/Frontend/reliefsim-pages.css',
     '/Frontend/shared.css', '/Frontend/shared.js', '/Frontend/simulation-state.js',
+    '/Frontend/stage.css', '/Frontend/stage.js',
     DASHBOARD, '/Frontend/Dashboard/dashboard.css', '/Frontend/Dashboard/dashboard.js',
     '/Frontend/simulationSetup/simulation.html', '/Frontend/simulationSetup/simulation.css',
     '/Frontend/simulationSetup/simulation.js', '/Frontend/simulationSetup/route-preview.js',
