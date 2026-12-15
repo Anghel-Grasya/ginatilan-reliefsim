@@ -172,11 +172,15 @@ export class Playback {
   }
 
   pose(vehicle) {
-    if (!vehicle.leg) return {
-      ...vehicle.stationary,
-      speedKph: 0,
-      liveFuelL: vehicle.liveFuelSpentL ?? vehicle.liveFuelL ?? 0,
-    };
+    if (!vehicle.leg) {
+      const liveFuelL = vehicle.liveFuelSpentL ?? vehicle.liveFuelL ?? 0;
+      return {
+        ...vehicle.stationary,
+        speedKph: 0,
+        liveFuelL,
+        remainingFuelL: Math.max(0, (vehicle.tank_litres ?? 0) - liveFuelL),
+      };
+    }
     const {path, start, end} = vehicle.leg;
     const fraction = end === start ? 1 : Math.min(1, Math.max(0, (this.minute - start) / (end - start)));
     const pose = samplePath(path, fraction);
@@ -205,6 +209,7 @@ export class Playback {
     vehicle.liveFuelL = liveFuelL;
     vehicle.liveSpeedKph = speedKph;
     vehicle.liveFuelSpentL = liveFuelL;
-    return {...pose, speedKph, liveFuelL};
+    return {...pose, speedKph, liveFuelL,
+      remainingFuelL: Math.max(0, (vehicle.tank_litres ?? 0) - liveFuelL)};
   }
 }

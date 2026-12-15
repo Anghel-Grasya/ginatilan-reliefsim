@@ -564,7 +564,7 @@ export class GISScene {
   }
 
   updateVehicles(poses) {
-    for (const [id, {x, z, heading, status, loading, cargo, speedKph, liveFuelL}] of poses) {
+    for (const [id, {x, z, heading, status, loading, cargo, speedKph, liveFuelL, remainingFuelL}] of poses) {
       const vehicle = this.vehicles.get(id);
       const {model, label, phase} = vehicle;
       if (status === 'Outbound' || status === 'Returning') {
@@ -578,6 +578,7 @@ export class GISScene {
       const metrics = [];
       if (Number.isFinite(speedKph)) metrics.push(`${speedKph.toFixed(1)} km/h`);
       if (Number.isFinite(liveFuelL)) metrics.push(`${liveFuelL.toFixed(2)} L spent`);
+      if (Number.isFinite(remainingFuelL)) metrics.push(`${remainingFuelL.toFixed(2)} L remaining`);
       const badge = amount ? `${status} · ${amount} packs${metrics.length ? ` · ${metrics.join(' · ')}` : ''}`
         : `${status}${metrics.length ? ` · ${metrics.join(' · ')}` : ''}`;
       if (phase.textContent !== badge) {

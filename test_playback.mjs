@@ -135,11 +135,15 @@ test('concurrent vehicles keep trip fuel totals isolated', () => {
     {vehicle: 2, trip_id: 2, outbound_fuel_l: 2, return_fuel_l: 1, average_speed_kph: 25},
   ];
   const player = new Playback(result, points);
+  player.vehicles.get(1).tank_litres = 10;
+  player.vehicles.get(2).tank_litres = 20;
   player.start();
   player.advance(27);
   assert.deepEqual([...player.vehicles.values()].map(vehicle =>
     [vehicle.id, vehicle.cumulativeFuelL, vehicle.liveFuelSpentL]),
   [[1, 1.5, 1.5], [2, 3, 3]]);
+  assert.deepEqual([...player.vehicles.values()].map(vehicle =>
+    player.pose(vehicle).remainingFuelL), [8.5, 17]);
 });
 
 test('a timeline with no route has no movement, consumed stock or delivery', () => {

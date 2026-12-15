@@ -60,16 +60,23 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     const poses = [];
     let cargo = 0;
     let loading = 0;
+    let liveFuelUsed = 0;
+    let liveFuelRemaining = 0;
     for (const vehicle of player.vehicles.values()) {
-      poses.push([vehicle.id, {...player.pose(vehicle), status: vehicle.status,
+      const pose = player.pose(vehicle);
+      poses.push([vehicle.id, {...pose, status: vehicle.status,
         loading: vehicle.loading, cargo: vehicle.cargo}]);
+      liveFuelUsed += pose.liveFuelL;
+      liveFuelRemaining += pose.remainingFuelL;
       cargo += vehicle.cargo;
       loading += vehicle.loading;
       const row = vehicleRows.get(vehicle.id);
       const load = vehicle.loading ? `${format(vehicle.loading)} packs loading` : `${format(vehicle.cargo)} packs on board`;
       const vehicleLabel = vehicle.label ? ` · ${vehicle.label}` : '';
-      const fuel = Number.isFinite(vehicle.fuel_used_l)
-        ? ` · ${vehicle.fuel_used_l.toFixed(2)} L used · ${vehicle.remaining_fuel_l.toFixed(2)} L remaining${vehicle.fuel_feasible === false ? ' · insufficient fuel' : ''}`
+      const liveFuelL = vehicle.liveFuelSpentL ?? vehicle.liveFuelL ?? 0;
+      const liveRemainingL = Math.max(0, (vehicle.tank_litres ?? 0) - liveFuelL);
+      const fuel = Number.isFinite(vehicle.tank_litres)
+        ? ` · ${liveFuelL.toFixed(2)} L used · ${liveRemainingL.toFixed(2)} L remaining${vehicle.fuel_feasible === false ? ' · insufficient fuel' : ''}`
         : '';
       const distance = Number.isFinite(vehicle.distance_km) ? ` · ${vehicle.distance_km.toFixed(2)} km` : '';
       const description = `${vehicle.status} · ${load}${vehicle.destination ? ` · ${vehicle.destination}` : ''}${vehicleLabel}${fuel}${distance}`;
@@ -84,12 +91,10 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     text('liveSupply', format(player.supply));
     text('liveDemand', format(player.demand));
     text('liveTrips', format(player.completedTrips));
+    text('liveFuelUsed', `${liveFuelUsed.toFixed(2)} L`);
+    text('liveFuelRemaining', `${liveFuelRemaining.toFixed(2)} L`);
     if (player.result.travel) {
       const travel = player.result.travel;
-      text('liveFuelUsed', `${travel.fuel_l.toFixed(2)} L`);
-      const remaining = player.result.vehicles
-        .reduce((sum, vehicle) => sum + vehicle.remaining_fuel_l, 0);
-      text('liveFuelRemaining', `${remaining.toFixed(2)} L`);
       text('liveDistance', `${travel.distance_km.toFixed(2)} km`);
       text('liveAverageSpeed', travel.average_speed_kph === null
         ? 'No driving' : `${travel.average_speed_kph.toFixed(1)} km/h`);
