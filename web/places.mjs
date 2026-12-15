@@ -85,3 +85,95 @@ export async function loadPlaces() {
   ]);
   return makePlaces(areas.value ?? {features: []}, ways.value ?? []);
 }
+
+// Both maps use the current plan at search time. Names never become HTML.
+export function setupPlaceSearch(scene, places, sites, choose, restore) {
+  const trigger = document.getElementById('findPlace');
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.id = 'mapBack';
+  back.textContent = '←';
+  back.title = 'Return to previous view';
+  back.setAttribute('aria-label', back.title);
+  back.hidden = true;
+  trigger.after(back);
+  const panel = document.createElement('section');
+  panel.className = 'glass place-search';
+  panel.hidden = true;
+  panel.innerHTML = `<div><input type="search" id="placeQuery" placeholder="Find a barangay, landmark or site" aria-label="Search by place name">
+    <button type="button" aria-label="Close search">Close</button></div><div id="placeResults"></div>`;
+  scene.canvas.closest('.simulation-area, .content').append(panel);
+  const input = panel.querySelector('input'), results = panel.querySelector('#placeResults');
+  const mapped = [...places.areas, ...places.landmarks].map(place => ({
+    kind: place.id ? 'Landmark' : 'Barangay', name: place.name, place,
+  }));
+  const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  let previous;
+  function remember() {
+    previous ??= {...scene.cameraPose(), view: scene.view, followSnapshot: scene.followSnapshot};
+    back.hidden = false;
+  }
+  function close() {
+    panel.hidden = true;
+    scene.requestRender();
+    trigger.setAttribute('aria-expanded', 'false');
+  }
+  back.onclick = () => {
+    close();
+    restore(previous);
+    previous = null;
+    back.hidden = true;
+    trigger.focus({preventScroll: true});
+  };
+  function render() {
+    const query = normalize(input.value).replace(/^brgy\.?\s+/, 'barangay ').split(/\s+/);
+    results.replaceChildren();
+    results.scrollTop = 0;
+    for (const item of [...sites(), ...mapped]) {
+      const label = normalize(item.kind + ' ' + item.name + ' ' + (item.place?.code ?? ''));
+      if (!query.every(word => label.includes(word))) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      const kind = document.createElement('small');
+      kind.textContent = item.kind;
+      button.append(item.name, kind);
+      button.onclick = () => {
+        close();
+        remember();
+        choose(item);
+      };
+      results.append(button);
+    }
+    if (!results.childElementCount) results.textContent = 'No matching places';
+  }
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.onclick = () => {
+    if (!panel.hidden) return close();
+    input.value = '';
+    render();
+    panel.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    input.focus({preventScroll: true});
+    scene.requestRender();
+  };
+  input.oninput = render;
+  panel.querySelector('button').onclick = close;
+  panel.onkeydown = event => {
+    if (event.key === 'Escape') {
+      close();
+      trigger.focus({preventScroll: true});
+      event.stopPropagation();
+    }
+    if (event.key === 'Enter' && event.target === input) results.firstElementChild?.click();
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (event.target === input) results.firstElementChild?.focus();
+      else if (event.key === 'ArrowUp') (event.target.previousElementSibling ?? input).focus();
+      else event.target.nextElementSibling?.focus();
+    }
+  };
+  document.addEventListener('pointerdown', event => {
+    if (!panel.hidden && !panel.contains(event.target) && !trigger.contains(event.target)) close();
+  });
+  return remember;
+}

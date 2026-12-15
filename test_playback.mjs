@@ -156,3 +156,47 @@ test('a timeline with no route has no movement, consumed stock or delivery', () 
   const pose = player.pose(player.vehicles.get(1));
   assert.deepEqual([pose.x, pose.z, pose.heading, pose.speedKph, pose.liveFuelL], [0, 0, 0, 0, 0]);
 });
+
+test('navigation follows the active terrain segment and counts completed legs only once', () => {
+  const result = fixture(2);
+  Object.assign(result.playback.routes.receiver, {
+    distance_m: 100, outbound_cumulative_min: [0, 6, 10], return_cumulative_min: [0, 8, 10],
+  });
+  const player = new Playback(result, points);
+  const vehicle = player.vehicles.get(2);
+  const read = () => {
+    player.pose(vehicle);
+    return player.navigation(vehicle);
+  };
+  player.start();
+  assert.deepEqual(read(), {speed: 0, driven: 0, remaining: 100, progress: 0,
+    next: {type: 'LOAD_COMPLETE', minutes: 4}});
+  player.advance(10);
+  assert.equal(read().progress, .2);
+  assert.equal(read().remaining, 80);
+  assert.equal(read().driven, 20);
+  assert.deepEqual(read().next, {type: 'ARRIVE', minutes: 4});
+  player.advance(5);
+  assert.equal(read().driven, 100);
+  assert.equal(read().progress, 1);
+  assert.equal(read().speed, 0);
+  assert.deepEqual(read().next, {type: 'DELIVER', minutes: 2});
+  player.advance(10);
+  assert.equal(read().progress, .8);
+  assert.equal(read().driven, 180);
+  player.advance(2);
+  assert.deepEqual(read(), {speed: 0, driven: 200, remaining: null, progress: null, next: null});
+  player.reset();
+  assert.equal(player.navigation(player.vehicles.get(2)).driven, 0);
+});
+
+test('no distance is inferred without a Python route length', () => {
+  const player = new Playback(fixture(), points);
+  player.start();
+  player.advance(9);
+  const vehicle = player.vehicles.get(1);
+  player.pose(vehicle);
+  assert.equal(player.navigation(vehicle).driven, null);
+  assert.equal(player.navigation(vehicle).remaining, null);
+  assert.equal(player.navigation(vehicle).progress, null);
+});

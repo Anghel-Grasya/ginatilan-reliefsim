@@ -221,5 +221,50 @@
 @media (max-height: 810px) and (min-width: 1101px) {
     .left-stack .overlay summary { min-height: 32px; padding-block: 6px; }
     .left-stack { gap: 5px; }
-    #miniMap { height: 132px; }
+    #miniMap { height: clamp(90px, 100dvh - 664px, 132px); }
+}
+
+#cameraShortcuts > summary { display: none; }
+@media (max-width: 1100px), (max-height: 620px) {
+    #cameraShortcuts > summary { display: flex; min-height: 32px; font-size: 12px; gap: 6px; padding: 5px 0; }
+    #cameraShortcuts > summary::after { display: block; }
+    #cameraShortcuts:not([open]) > summary::after { transform: rotate(45deg); }
+    .left-stack:has(#locationPanel[open]) { width: min(310px, calc(100% - 78px)); }
+    #locationPanel[open] summary { min-height: 34px; padding-block: 6px; }
+    #locationPanel .info-body { padding-block: 6px 3px; }
+    .simulation-area:has(#featureDetails:not([hidden])) .compass { visibility: hidden; }
+}
+#sceneLabels .facility-label {
+    white-space: nowrap; overflow: visible;
+}
+#sceneLabels .facility-label span { overflow: hidden; text-overflow: ellipsis; }
+#sceneLabels button { pointer-events: auto; min-height: 24px; cursor: pointer; }
+#sceneLabels .area-label { background: transparent; padding: 3px 6px; }
+#sceneLabels button:is(:hover, :focus-visible, .place-selected) { background: #104751; color: white; }
+#sceneLabels :is(.area-label, .landmark-label) { border: none; }
+#sceneLabels .landmark-label.dot { min-width: 26px; }
+#featureDetails {
+    position: absolute; bottom: 44px; left: 50%; transform: translateX(-50%);
+    width: min(328px, 92%); padding: 12px 15px; font-size: 13px;
+    overflow-wrap: anywhere; max-height: 40%; overflow-y: auto; z-index: 3;
+}
+#featureDetails strong { color: var(--sea); }
+#featureInfo { text-wrap: pretty; margin: 5px 0 10px; font-size: 12px; line-height: 1.5; }
+#featureDetails button {
+    padding: 6px 12px; font-size: 12px; min-height: 32px; color: inherit;
+    border: 1px solid var(--line); background: #193742;
+}
+#featureDetails #focusFeature { background: var(--sea); color: #08232c; }
+#locationPanel .nav-metrics {
+    margin: 6px 0; display: grid; grid-template-columns: 1.1fr 1fr 1fr;
+    gap: 4px; font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.nav-metrics div { flex-direction: column; background: #92cce414; border-radius: 6px; padding: 5px 2px; }
+#locationPanel .nav-metrics div { gap: 1px; align-items: center; }
+.leg-row { display: flex; gap: 8px; align-items: center; color: var(--sea); font-size: 11px; }
+.leg-row progress { flex: 1; min-width: 0; height: 7px; accent-color: var(--sea); }
+#nextEvent { font-size: 11px; color: var(--soft); font-variant-numeric: tabular-nums; }
+#originName { color: var(--soft); }
+@media (max-width: 360px) {
+    .camera-tools button { min-width: 36px; padding-inline: 6px; }
 }

@@ -60,9 +60,11 @@ export async function reviewUI({call, evaluate, waitFor, baseUrl, out}) {
     assert.deepEqual(state.active, [path], path);
     assert.equal(state.icons, 9, path);
     assert.notEqual(state.activeColor, 'rgba(0, 0, 0, 0)', path);
-    assert.equal(state.menuShown, mobile, path);
+    // GIS also has a desktop toggle to give the map the full window width.
+    const desktopGIS = !mobile && path === pages[2];
+    assert.equal(state.menuShown, mobile || desktopGIS, path);
     assert.equal(state.menuIcon, true, path);
-    assert.equal(state.menuOpen, 'false', path);
+    assert.equal(state.menuOpen, String(desktopGIS), path);
     assert.ok(state.css, path);
     assert.ok(state.overflow <= 1, `${path} overflows by ${state.overflow}px`);
     if (mobile) {
@@ -73,6 +75,15 @@ export async function reviewUI({call, evaluate, waitFor, baseUrl, out}) {
       assert.equal(await evaluate("document.activeElement.getAttribute('aria-current')"), 'page');
     } else {
       assert.ok(await evaluate("document.getElementById('sidebar').getBoundingClientRect().right > 200"));
+      if (desktopGIS) {
+        const width = await evaluate("document.querySelector('#map canvas').clientWidth");
+        await click('.menu-toggle');
+        await waitFor("document.querySelector('#map canvas').clientWidth === innerWidth");
+        assert.equal(await evaluate("document.querySelector('.menu-toggle').getAttribute('aria-expanded')"), 'false');
+        await click('.menu-toggle');
+        await waitFor(`document.querySelector('#map canvas').clientWidth === ${width}`);
+        assert.equal(await evaluate("document.querySelector('#map canvas').clientHeight"), await evaluate('innerHeight'));
+      }
     }
   }
 
@@ -82,7 +93,11 @@ export async function reviewUI({call, evaluate, waitFor, baseUrl, out}) {
     for (const [index, path] of pages.entries()) {
       await go(path);
       await verifySidebar(path, mobile);
-      if (index < 6) {
+      // The mobile Results header reserves this space for the run stamp.
+      if (mobile && path === pages[4]) {
+        await click('.nav-backdrop');
+        assert.equal(await evaluate("document.querySelector('.results-top-meta .project-menu').getClientRects().length"), 0);
+      } else if (index < 6) {
         if (mobile) await click('.nav-backdrop');
         await evaluate("document.querySelector('.project-menu summary').focus()");
         await click('.project-menu summary');

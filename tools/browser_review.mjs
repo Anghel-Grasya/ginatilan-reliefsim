@@ -98,7 +98,11 @@ try {
   }
   await call('Network.setBlockedURLs', {urls: ['https://*']});
   await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
-  if (process.argv.includes('--orientation')) {
+  if (process.argv.includes('--navigation')) {
+    const {reviewNavigation} = await import('./navigation_browser.mjs');
+    await reviewNavigation({call, evaluate, waitFor, pause, baseUrl, out});
+    if (errors.length) throw new Error(JSON.stringify(errors));
+  } else if (process.argv.includes('--orientation')) {
     await reviewOrientation({call, evaluate, waitFor, pause, baseUrl, out});
     if (errors.length) throw new Error(JSON.stringify(errors));
   } else if (vehicleMode) {

@@ -487,3 +487,26 @@ html[data-motion="reduced"] *::after {
 @media (max-width: 600px) {
     .area-label { font-size: 11px; }
 }
+
+.place-search {
+    position: absolute; inset: 68px auto auto 50%; transform: translateX(-50%); z-index: 8;
+    width: min(360px, 94%); padding: 8px; max-height: calc(100% - 80px);
+    display: flex; flex-direction: column; background: var(--color-panel); color: var(--color-text);
+    font-size: 13px; border-radius: 12px;
+}
+.place-search[hidden], #mapBack[hidden] { display: none; }
+.place-search > div:first-child { display: flex; gap: 6px; }
+.place-search button { background: var(--color-field); color: var(--color-text); padding: 7px 10px; }
+#placeResults { overflow-y: auto; overscroll-behavior: contain; max-height: 34dvh; margin-top: 6px; }
+#placeResults button {
+    display: flex; justify-content: space-between; gap: 8px; width: 100%; align-items: center;
+    min-height: 38px; text-align: left; background: transparent; border: 0; overflow-wrap: anywhere;
+}
+#placeResults small { color: var(--color-muted); flex: none; }
+#placeResults button:is(:hover, :focus-visible) { background: var(--color-panel-raised); outline-offset: -2px; }
+#mapBack { font-size: 19px; line-height: 1; }
+.stage-title #findPlace { margin-left: auto; }
+@media (max-width: 720px) {
+    .stage-page .place-search { top: 60px; }
+    .stage-title :is(#findPlace, #mapBack) { padding: 4px 7px; }
+}

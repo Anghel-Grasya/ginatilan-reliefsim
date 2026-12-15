@@ -21,7 +21,7 @@ export function buildPath(points, nodes, cumulativeMinutes) {
   return {positions, lengths, cumulativeMinutes};
 }
 
-export function samplePath(path, fraction) {
+export function samplePath(path, fraction, leg) {
   const {positions, lengths, cumulativeMinutes} = path;
   const offsets = cumulativeMinutes ?? lengths;
   const total = offsets.at(-1);
@@ -38,6 +38,12 @@ export function samplePath(path, fraction) {
   const [nextX, , nextZ] = positions[left];
   const span = offsets[left] - offsets[left - 1];
   const t = span ? (progress - offsets[left - 1]) / span : 0;
+  // The timeline fraction is time-based on terrain. Use the same segment and
+  // interpolation as the vehicle to measure progress along the projected route.
+  if (leg) {
+    const covered = lengths[left - 1] + (lengths[left] - lengths[left - 1]) * t;
+    leg.distanceFraction = lengths.at(-1) ? covered / lengths.at(-1) : null;
+  }
   return {x: x + (nextX - x) * t, z: z + (nextZ - z) * t,
     heading: Math.atan2(nextX - x, nextZ - z)};
 }
@@ -56,7 +62,9 @@ export class Playback {
     this.arrivals = new Map();
     this.returns = new Map();
     this.tripStats = new Map((result.trip_stats ?? []).map(stats => [stats.trip_id, stats]));
+    this.schedules = new Map(this.timeline.vehicles.map(v => [v.id, []]));
     for (const event of this.timeline.events) {
+      if (event.type !== 'REQUEST') this.schedules.get(event.vehicle)?.push(event);
       if (event.type === 'ARRIVE') this.arrivals.set(event.trip_id, event.minute);
       if (event.type === 'RETURN_ARRIVE') this.returns.set(event.trip_id, event.minute);
     }
@@ -74,6 +82,7 @@ export class Playback {
     this.vehicles = new Map(this.timeline.vehicles.map(vehicle => {
       const [x, , z] = this.points[vehicle.start_node];
       return [vehicle.id, {...vehicle, status: 'Available', cargo: 0, loading: 0,
+        eventIndex: 0, completedMetres: 0,
         destination: null, destinationId: null, leg: null, trip: null, liveFuelL: 0,
         liveFuelSpentL: 0, cumulativeFuelL: 0,
         baseSpeedKph: this.result.vehicle_profiles?.[vehicle.type]?.base_speed_kph
@@ -117,6 +126,12 @@ export class Playback {
     if (event.type === 'REQUEST') return;
     const vehicle = this.vehicles.get(event.vehicle);
     const paths = this.paths.get(event.destination_id);
+    vehicle.eventIndex++;
+    if (event.type === 'ARRIVE' || event.type === 'RETURN_ARRIVE') {
+      const metres = this.timeline.routes[event.destination_id]?.distance_m;
+      vehicle.completedMetres = Number.isFinite(metres) && vehicle.completedMetres !== null
+        ? vehicle.completedMetres + metres : null;
+    }
     switch (event.type) {
       case 'LOAD':
         this.supply -= event.quantity;
@@ -172,6 +187,24 @@ export class Playback {
     }
   }
 
+  // Read after pose() so that terrain timing, speed and the visible marker agree.
+  navigation(vehicle) {
+    const next = this.schedules.get(vehicle.id)[vehicle.eventIndex];
+    const distance = this.timeline.routes[vehicle.destinationId]?.distance_m;
+    const fraction = vehicle.leg ? vehicle.leg.distanceFraction
+      : vehicle.status === 'Available' ? null : ['Loading', 'Loaded'].includes(vehicle.status) ? 0 : 1;
+    const known = Number.isFinite(distance) && Number.isFinite(fraction);
+    const covered = !vehicle.leg ? 0 : known ? distance * fraction : null;
+    return {
+      speed: vehicle.leg ? vehicle.liveSpeedKph : 0,
+      driven: covered === null || vehicle.completedMetres === null ? null : vehicle.completedMetres + covered,
+      remaining: known ? distance * (1 - fraction) : null,
+      progress: known && distance > 0 ? fraction : null,
+      next: Number.isFinite(next?.minute) && next.minute >= this.minute
+        ? {type: next.type, minutes: next.minute - this.minute} : null,
+    };
+  }
+
   pose(vehicle) {
     if (!vehicle.leg) {
       const liveFuelL = vehicle.liveFuelSpentL ?? vehicle.liveFuelL ?? 0;
@@ -184,7 +217,7 @@ export class Playback {
     }
     const {path, start, end} = vehicle.leg;
     const fraction = end === start ? 1 : Math.min(1, Math.max(0, (this.minute - start) / (end - start)));
-    const pose = samplePath(path, fraction);
+    const pose = samplePath(path, fraction, vehicle.leg);
     let speedKph = vehicle.trip?.average_speed_kph
       ?? vehicle.average_speed_kph ?? vehicle.baseSpeedKph ?? null;
     if (Array.isArray(path.cumulativeMinutes) && path.cumulativeMinutes.length === path.lengths.length) {

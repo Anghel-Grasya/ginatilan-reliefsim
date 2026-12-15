@@ -1,3 +1,5 @@
+import {setupPlaceSearch} from '../../web/places.mjs';
+import {candidateName, matchesPlan} from '../gis-planning.js';
 import {polygons} from '../../web/geo.mjs';
 
 const $ = id => document.getElementById(id);
@@ -53,34 +55,136 @@ function miniMap(scene, result) {
   };
 }
 
-export function setupLocation(scene, places, result, depot) {
-  scene.addPlaces(places);
-  const updateMap = miniMap(scene, result);
+function setupFeatures(scene, places, result, depot) {
+  const store = window.ReliefSimSimulationState;
+  const plan = store.getGISSelection(scene.world);
+  const alternatives = matchesPlan(store.getPreviewRun(), plan, store.getState())
+    ? plan.depotCandidates.flatMap((site, i) => site.node === result.start ? [] : [{
+      kind: 'Alternative depot', name: candidateName(i, site), node: site.node,
+      shortName: 'W' + (i + 1), color: '#b6b9ef',
+    }]) : [];
+  const sites = [
+    {kind: 'Depot', name: depot, node: result.start, shortName: 'W', color: '#94ceff'},
+    ...result.destinations.map((site, i) => ({
+      ...site, kind: 'Receiver', shortName: site.reachable ? 'R' + (i + 1) : '×',
+      color: site.reachable ? '#ffd887' : '#ff8295',
+    })),
+    ...alternatives,
+  ].filter(site => scene.points[site.node]);
+
+  const panel = $('featureDetails');
+  function close() {
+    panel.hidden = true;
+    scene.focusedPlace = null;
+    scene.selectedSite = null;
+    scene.requestRender();
+  }
+  function restore(pose) {
+    close();
+    if (pose.view === 'follow') {
+      scene.followVehicle(scene.selected);
+      scene.followSnapshot = pose.followSnapshot;
+    } else if (pose.view === 'free') {
+      scene.preset('overview', false);
+      scene.view = 'free';
+      scene.restorePose(pose);
+      scene.showCamera();
+    } else scene.preset(pose.view);
+  }
+  function inspect(item, focus = false) {
+    const {name, kind, place, node, demand, reachable} = item;
+    const point = place?.point ?? scene.world.nodes[node];
+    if (focus) {
+      remember();
+      scene.focusPoint(place ? scene.project.toLocal(point) : scene.points[node], place?.code ? 6 : 1);
+    }
+    scene.focusedPlace = place;
+    scene.selectedSite = node;
+    const info = [kind];
+    if (place?.code) info.push('PSGC ' + place.code, 'Indicative boundary · NAMRIA & PSA via OCHA');
+    else {
+      if (place) info.push('OSM way ' + place.id);
+      else {
+        info.push('Node ' + node);
+        if (Number.isFinite(demand)) info.push(demand.toLocaleString() + ' packs requested');
+        if (reachable === false) info.push('Unreachable');
+      }
+      info.push(places.locate(point).title + ' (indicative)',
+        'Approx. ' + point[1].toFixed(5) + '° N, ' + point[0].toFixed(5) + '° E');
+    }
+    text('featureName', name);
+    text('featureInfo', info.join(' · '));
+    panel.hidden = false;
+    $('focusFeature').onclick = () => inspect(item, true);
+    scene.requestRender();
+  }
+  const remember = setupPlaceSearch(scene, places, () => sites, item => inspect(item, true), restore);
+  $('closeFeature').onclick = close;
+  scene.closeFeature = close;
+  scene.showSites(sites.map(site => ({...site, onSelect: () => inspect(site)})));
+  const inspectPlace = (place, focus) => inspect({
+    place, name: place.name, kind: place.id ? 'Landmark' : 'Barangay',
+  }, focus);
+  scene.addPlaces(places, inspectPlace);
   const landmarks = $('landmarkFocus');
   for (const place of places.landmarks) landmarks.add(new Option(place.name, place.id));
   landmarks.disabled = !places.landmarks.length;
   landmarks.onchange = () => {
     const place = places.landmarks.find(item => item.id === Number(landmarks.value));
-    if (!place) return;
-    scene.focusPoint(scene.project.toLocal(place.point));
-    scene.focusedPlace = place;
+    if (place) inspectPlace(place, true);
     landmarks.value = '';
   };
   const receivers = $('focusSite');
-  result.destinations.forEach((site, i) => receivers.add(new Option('R' + (i + 1) + ' · ' + site.name, site.node)));
+  for (const site of sites.filter(s => s.kind === 'Receiver')) {
+    receivers.add(new Option(site.shortName + ' · ' + site.name, site.node));
+  }
   $('focusReceiver').disabled = !receivers.length;
-  $('focusDepot').onclick = () => scene.focusPoint(scene.points[result.start]);
-  $('focusReceiver').onclick = () => scene.focusPoint(scene.points[Number(receivers.value)]);
-  $('locateVehicle').onclick = () => scene.focusPoint(scene.vehicles.get(scene.selected).model.position.toArray());
-  $('placeNames').onchange = event => {
-    scene.placesVisible = event.target.checked;
-    scene.requestRender();
+  $('focusDepot').disabled = !scene.points[result.start];
+  $('focusDepot').onclick = () => inspect(sites.find(s => s.node === result.start), true);
+  $('focusReceiver').onclick = () => inspect(sites.find(s => s.node === Number(receivers.value)), true);
+  $('locateVehicle').onclick = () => {
+    remember();
+    scene.focusPoint(scene.vehicles.get(scene.selected).model.position.toArray());
   };
+  for (const key of ['areaNames', 'landmarkNames']) {
+    $(key).onchange = event => {
+      scene[key] = event.target.checked;
+      scene.requestRender();
+    };
+  }
+}
+
+const events = {
+  LOAD: 'Loading starts', LOAD_COMPLETE: 'Loading ends', DEPART: 'Departure',
+  ARRIVE: 'Arrival', DELIVER: 'Delivery', RETURN_DEPART: 'Return starts',
+  RETURN_ARRIVE: 'Depot arrival', AVAILABLE: 'Available',
+};
+function navigation({speed, driven, remaining, progress, next}) {
+  const km = metres => Number.isFinite(metres) ? (metres / 1000).toFixed(2) + ' km' : '—';
+  text('navSpeed', Number.isFinite(speed) ? speed.toFixed(1) + ' km/h' : '—');
+  text('navDriven', km(driven));
+  text('navRemaining', km(remaining));
+  $('legRow').hidden = progress === null;
+  if (progress !== null) {
+    $('legProgress').value = progress;
+    text('legPercent', Math.floor(progress * 100) + '%');
+  }
+  text('nextEvent', events[next?.type]
+    ? events[next.type] + ' in ' + (next.minutes < .1 ? '<0.1' : next.minutes.toFixed(1)) + ' sim min' : '');
+}
+
+export function setupLocation(scene, places, result, depot) {
+  setupFeatures(scene, places, result, depot);
+  text('originName', 'From ' + depot);
+  const updateMap = miniMap(scene, result);
   let last;
   return player => {
     const vehicle = player.vehicles.get(scene.selected);
     $('locateVehicle').disabled = !vehicle;
     if (!vehicle) return;
+    const metrics = player.navigation(vehicle);
+    if (player.mode === 'ready') metrics.next = null;
+    navigation(metrics);
     const position = scene.vehicles.get(vehicle.id).model.position.toArray();
     const key = [vehicle.id, vehicle.status, vehicle.destinationId, position[0], position[2]].join('/');
     if (last === key) return;

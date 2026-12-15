@@ -46,7 +46,7 @@ class LiveScene extends GISScene {
     }
 
     preset(mode, smooth = true) {
-        this.focusedPlace = null;
+        this.closeFeature?.();
         const from = this.cameraPose();
         // Flush residual drag momentum before calculating a repeatable preset.
         this.controls.autoRotate = false;
@@ -96,13 +96,13 @@ class LiveScene extends GISScene {
         this.requestRender();
     }
 
-    focusPoint([x, , z]) {
+    focusPoint([x, , z], scale = 1) {
         const from = this.cameraPose();
         this.preset("overview", false);
         this.view = "free";
         if (compact.matches) for (const panel of panels) panel.open = false;
         this.controls.target.set(x, this.sampleLocal(x, z) + 4, z);
-        this.camera.position.copy(this.controls.target).add(new THREE.Vector3(0, 175, 125));
+        this.camera.position.copy(this.controls.target).addScaledVector(new THREE.Vector3(0, 175, 125), scale);
         this.camera.lookAt(this.controls.target);
         this.controls.update();
         if (!this.reduced) this.startCameraMotion(from);
@@ -118,7 +118,7 @@ class LiveScene extends GISScene {
     }
 
     followVehicle(id) {
-        this.focusedPlace = null;
+        this.closeFeature?.();
         if (!this.vehicles.has(id)) return;
         const from = this.cameraPose();
         if (this.view !== "follow") this.followSnapshot = {...from, view: this.view};
@@ -254,17 +254,43 @@ class LiveScene extends GISScene {
         }
     }
 
+    labelObstructed(x, y, half) {
+        return this.exclusions.some(box => x + half > box.left && x - half < box.right
+            && y + 16 > box.top && y - 16 < box.bottom);
+    }
+
     updateLabels() {
+        const origin = this.canvas.getBoundingClientRect();
+        this.exclusions = [...document.querySelectorAll(
+            ".camera-tools, .overlay, .map-key, .compass, .map-credit, #featureDetails, .place-search"
+        )].flatMap(element => {
+            const box = element.getBoundingClientRect();
+            return box.width ? [{left: box.left - origin.left, right: box.right - origin.left,
+                top: box.top - origin.top, bottom: box.bottom - origin.top}] : [];
+        });
         super.updateLabels();
         // At enlarged symbol scale, models along a shared leg can intersect.
         // Prioritize the selected body and retain all real positions and badges.
         const drawn = [];
         const placed = [];
         const width = this.canvas.clientWidth;
+        // Reserve the selected place before stacking nearby facility badges.
+        const focus = this.focusedPlace && this.placeLabels.find(label => label.place === this.focusedPlace);
+        if (focus) {
+            const p = focus.position.clone().project(this.camera);
+            if (Math.abs(p.z) <= 1) placed.push({
+                x: (1 + p.x) * width / 2, y: (1 - p.y) * this.canvas.clientHeight / 2 + 22,
+                half: focus.place.name.length * 4 + 12,
+            });
+        }
         const rightOpen = !compact.matches && (byId("statusPanel").open || byId("summaryPanel").open);
         const leftOpen = !compact.matches && document.querySelector(".left-stack .overlay[open]");
-        const badges = [...this.labels].sort((a, b) =>
-            Number(b.vehicleId === this.selected) - Number(a.vehicleId === this.selected));
+        const priority = label => {
+            if (label.vehicleId === this.selected) return 3;
+            if (label.facility && label.node === this.selectedSite) return 2;
+            return label.facility ? 1 : 0;
+        };
+        const badges = [...this.labels].sort((a, b) => priority(b) - priority(a));
         for (const label of badges) {
             const el = label.element;
             if (el.classList.contains("north-label") || el.classList.contains("town-label")) {
@@ -289,7 +315,8 @@ class LiveScene extends GISScene {
             el.style.left = x + "px";
             el.style.setProperty("--pin-offset", (anchor - x) + "px");
             let lift = 0;
-            while (placed.some(p => Math.abs(p.x - x) < p.half + half && Math.abs(p.y - y + lift) < 31)) lift += 33;
+            while (lift <= 99 && (this.labelObstructed(x, y - lift - 22, half)
+                || placed.some(p => Math.abs(p.x - x) < p.half + half && Math.abs(p.y - y + lift) < 31))) lift += 33;
             if (lift > 99 || y - lift < 30) {
                 el.hidden = true;
                 continue;
@@ -304,6 +331,7 @@ class LiveScene extends GISScene {
 const panels = [...document.querySelectorAll(".overlay")];
 const compact = matchMedia("(max-width: 1100px), (max-height: 620px)");
 function layoutPanels() {
+    byId("cameraShortcuts").open = !compact.matches;
     for (const panel of panels) panel.open = !compact.matches && ["locationPanel", "miniPanel", "statusPanel"].includes(panel.id);
 }
 layoutPanels();
@@ -324,7 +352,10 @@ document.addEventListener("keydown", event => {
 });
 
 function configureRun(scene, scenario, result, places) {
-    for (const panel of panels) panel.addEventListener("toggle", () => scene.requestRender());
+    for (const panel of [...panels, byId("cameraShortcuts")]) {
+        panel.addEventListener("toggle", () => scene.requestRender());
+    }
+    document.querySelector(".left-stack").addEventListener("scroll", () => scene.requestRender());
     const depot = scenario.depotName || "Warehouse";
     const profile = result.vehicle_profiles?.[result.vehicle];
     const vehicleLabel = profile?.label ?? result.vehicles?.[0]?.label ?? result.vehicle;
@@ -362,14 +393,6 @@ function configureRun(scene, scenario, result, places) {
     byId("viewOrbit").disabled = !scene.selected;
     scene.routesEnabled = true;
     scene.showBlocks(result.blocked);
-    scene.showSites([
-        {node: result.start, name: depot, shortName: "W", color: "#94ceff"},
-        ...result.destinations.map((site, i) => ({
-            node: site.node, shortName: site.reachable ? "R" + (i + 1) : "×",
-            name: site.reachable ? site.name : `${site.name} · unreachable`,
-            color: site.reachable ? "#ffd887" : "#ff8295",
-        })),
-    ]);
     // Use only routes dispatched by Python. An inaccessible site has no path.
     const dispatched = new Set(result.playback.events.filter(e => e.type === "DEPART").map(e => e.destination_id));
     const links = [...dispatched].flatMap(id => {
