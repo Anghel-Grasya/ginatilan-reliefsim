@@ -379,6 +379,12 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.equal(await read('previewDemand'), '215 packs');
   assert.equal(await read('summaryWarehouse'), 'Coastal planning depot');
   assert.equal(await read('summaryClosures'), '1');
+  await waitFor("document.getElementById('planAccess').textContent === '2 reachable · 1 unreachable'");
+  assert.equal(await read('planShortfall'), '0 packs');
+  assert.match(await read('planRoutes'), /Upland planning stop.*70 packs.*Reachable/);
+  assert.match(await read('planRoutes'), /Planning receiver 3.*45 packs.*Unreachable/);
+  const openDistance = await evaluate(`(${open.distance_m}).toLocaleString()`);
+  assert.equal(await evaluate("document.querySelector('#planRoutes dd').textContent"), `Reachable · ${openDistance} m`);
   await shot('wizard-review-three-receivers.png');
   await go(gis);
   await waitFor("document.getElementById('runGISPlan')?.disabled === false");
