@@ -45,8 +45,9 @@
       <button class="menu-toggle" type="button" aria-label="Show or hide navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
       <div>
         <h1>Ginatilan Road Network</h1>
-        <p>Right-click a depot, receiver or road for details.</p>
+        <p>Right-click a site or road for details.</p>
       </div>
+      <button type="button" id="findPlace" aria-label="Search locations" title="Search locations" data-map-control disabled>Find</button>
     </div>
     <div class="glass stage-group map-views" role="group" aria-label="Map view">
       <button id="gisRoadView" type="button" data-gis-view="roads" aria-pressed="true" data-map-control disabled>2D Road Map</button>
@@ -122,7 +123,10 @@
     </section>
 
     <section class="glass stage-panel item-panel" id="gisItemPanel" aria-labelledby="gisItemHeading" hidden>
-      <h2 id="gisItemHeading" tabindex="-1"></h2>
+      <div class="panel-head">
+        <h2 id="gisItemHeading" tabindex="-1"></h2>
+        <button id="closeItem" type="button">Close</button>
+      </div>
       <dl class="item-details" id="gisItemDetails"></dl>
       <button type="button" id="gisItemAction" hidden></button>
     </section>

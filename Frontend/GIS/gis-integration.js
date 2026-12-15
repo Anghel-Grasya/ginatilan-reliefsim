@@ -1,4 +1,4 @@
-import {loadPlaces} from "../../web/places.mjs";
+import {loadPlaces, setupPlaceSearch} from "../../web/places.mjs";
 import {TOUCH} from "three";
 import {loadReference, loadWorld} from "../../web/api.js";
 import {ROAD_STYLES} from "../../web/geo.mjs";
@@ -68,7 +68,19 @@ function renderMapInstructions() {
     text("mapInstructions", `${modeHelp[mode]} Drag to pan and scroll to zoom.`);
 }
 
+const side = document.querySelector(".stage-side");
+
+function revealPanel(element) {
+    // Scope the scroll to the floating panel, even when the stage has overflow.
+    side.scrollTop += element.getBoundingClientRect().top - side.getBoundingClientRect().top;
+}
+
 function showContext(kind) {
+    side.scrollTop = 0;
+    if (scene) {
+        scene.selectedSite = null;
+        scene.requestRender();
+    }
     inspectedItem = null;
     $("gisContext").value = kind;
     $("gisItemPanel").hidden = true;
@@ -155,11 +167,17 @@ function renderItemDetails() {
         if (run) rows.push(["Last matching run", number(run.delivered) + " delivered · " + number(run.unused_stock) + " left in stock"]);
     }
     const name = kind === "depot" ? candidateName(index, site) : receiverName(index, site);
-    showItemDetails(name, rows, "Edit " + kind, () => inspectMapItem(kind, key));
+    showItemDetails(name, rows, "Edit " + kind, () => {
+        inspectMapItem(kind, key);
+        revealPanel(row);
+    });
 }
 
 function inspectMapItem(kind, key) {
+    closePopover();
+    $("placesPanel").open = false;
     showContext(kind);
+    if (kind === "depot" || kind === "receiver") scene.selectedSite = key;
     inspectedItem = {kind, key};
     renderItemDetails();
     const row = kind === "road" ? $("gisItemHeading") : $(kind + "-" + key);
@@ -167,8 +185,7 @@ function inspectMapItem(kind, key) {
     const editor = row.querySelector(".location-editor");
     if (editor) editor.open = true;
     row.focus({preventScroll: true});
-    row.scrollIntoView({block: "nearest"});
-    row.closest(".planning-section")?.scrollIntoView({block: "nearest"});
+    revealPanel($("gisItemPanel"));
 }
 
 function redrawMarkers() {
@@ -389,6 +406,8 @@ function renderPopover() {
 }
 
 function openPopover(kind, key, x, y) {
+    $("placesPanel").open = false;
+    if (inspectedItem && (kind !== inspectedItem.kind || key !== inspectedItem.key)) showContext("");
     popover = {kind, key, x, y};
     renderPopover();
     $("mapPopover").querySelector("input, button")?.focus({preventScroll: true});
@@ -823,6 +842,8 @@ function setupPlaces() {
             text("placeDetail", "Select a barangay or landmark to see details.");
             return;
         }
+        closePopover();
+        if (inspectedItem) showContext("");
         panel.open = true;
         select.value = String(place.id ?? place.code);
         text("placeDetail", place.id
@@ -837,20 +858,39 @@ function setupPlaces() {
             scene.requestRender();
         }
     };
-    $("gisFocus").onclick = () => {
-        const place = selected();
-        if (!place) return;
+    function focus([x, , z], zoom) {
         const from = scene.cameraPose();
-        const [x, , z] = scene.project.toLocal(place.point);
         scene.cameraMotion = null;
         scene.camera.position.x = scene.controls.target.x = x;
         scene.camera.position.z = scene.controls.target.z = z;
-        scene.camera.zoom = place.id ? 16 : 3;
-        if (matchMedia("(max-width: 1023px)").matches) panel.open = false;
+        scene.camera.zoom = zoom;
         scene.camera.updateProjectionMatrix();
         scene.startCameraMotion(from);
         scene.requestRender();
+    }
+    const focusPlace = place => focus(scene.project.toLocal(place.point), place.id ? 16 : 3);
+    $("gisFocus").onclick = () => {
+        if (!selected()) return;
+        focusPlace(selected());
+        if (matchMedia("(max-width: 1023px)").matches) panel.open = false;
     };
+    setupPlaceSearch(scene, places, () => [
+        ...selection.depotCandidates.map((site, i) => ({kind: "Depot", node: site.node, name: candidateName(i, site)})),
+        ...selection.destinations.map((site, i) => ({kind: "Receiver", node: site.node, name: receiverName(i, site)})),
+    ], ({place, kind, node}) => {
+        if (place) {
+            inspect(place);
+            focusPlace(place);
+        } else {
+            inspectMapItem(kind.toLowerCase(), node);
+            focus(scene.points[node], 8);
+        }
+    }, pose => {
+        closePopover();
+        panel.open = false;
+        showContext("");
+        scene.restorePose(pose);
+    });
     $("gisNames").onchange = event => {
         scene.placesVisible = event.target.checked;
         scene.requestRender();
@@ -917,10 +957,14 @@ $("loadGisExample").onclick = () => {
 $("recalculateRoutes").onclick = recalculate;
 $("runGISPlan").onclick = startRun;
 $("loadReferenceSites").onclick = inspectReference;
+$("closeItem").onclick = () => {
+    showContext("");
+    $("gisRouteSummary").focus({preventScroll: true});
+};
 $("gisContext").onchange = event => {
     const kind = event.currentTarget.value;
     showContext(kind);
-    document.querySelector(".planning-section:not([hidden])")?.scrollIntoView({block: "nearest"});
+    if (kind) revealPanel(document.querySelector(".planning-section:not([hidden])"));
 };
 $("scenarioCondition").onchange = event => store.updateRoadCondition(event.currentTarget.value);
 let travelState = store.getState();

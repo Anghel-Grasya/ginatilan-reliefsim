@@ -669,7 +669,15 @@ export class GISScene {
       const segments = perimeter.map((at, i) => [at, perimeter[(i + 1) % perimeter.length]]);
       // Keep the marker open so a parked truck can occupy the actual connected node.
       this.facilities.add(new THREE.Mesh(ribbonGeometry(segments, SITE_STROKE, this.grid), roadMaterial(color, 5)));
-      const label = this.addLabel(name, new THREE.Vector3(x, elevation + 72, z), 'facility-label', true, onSelect, onContext);
+      const anchor = new THREE.Vector3(x, elevation + (this.camera.isPerspectiveCamera ? 6 : 72), z);
+      const label = this.addLabel(name, anchor, 'facility-label', true, onSelect, onContext);
+      if (this.camera.isPerspectiveCamera && onSelect) {
+        const caption = document.createElement('span');
+        caption.textContent = name;
+        label.element.replaceChildren(caption);
+        label.element.title = name;
+      }
+      label.node = node;
       label.element.style.setProperty('--facility-color', color);
       if (shortName) {
         label.element.dataset.shortName = shortName;
@@ -833,9 +841,11 @@ export class GISScene {
     for (const label of this.labels) {
       const p = label.position.clone().project(this.camera);
       label.element.hidden = p.z < -1 || p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1
-        || label.facility && !this.facilities.visible
+        || label.facility && !this.facilities.visible && label.node !== this.selectedSite
         || label.vehicleId && !this.vehicleLayer.visible
         || label.element.classList.contains('town-label') && (this.camera.zoom > 4 || !this.boundaryLayer.visible);
+      if (label.facility) label.element.classList.toggle('place-selected',
+        this.selectedSite != null && label.node === this.selectedSite);
       if (label.element.hidden) continue;
       if (label.vehicleId) {
         label.element.classList.toggle('is-followed', label.vehicleId === this.followed);
@@ -863,7 +873,7 @@ export class GISScene {
       this.labelLayer.prepend(element);
       return {place, position, element};
     });
-    if (inspect) {
+    if (inspect && this.camera.isOrthographicCamera) {
       // One dashed line object in the flat GIS, outside picking and route layers.
       const lines = [];
       for (const area of places.areas) for (const polygon of polygons(area.geometry)) {
@@ -897,16 +907,21 @@ export class GISScene {
       Number(b.place === this.focusedPlace) - Number(a.place === this.focusedPlace)) : this.placeLabels;
     for (const {place, position, element} of labels) {
       element.hidden = true;
-      if (!this.placesVisible || (perspective && distance < 400 && !place.id)) continue;
-      if (perspective && distance < 1200 && position.distanceTo(this.camera.position) > distance + 350) continue;
+      const selected = this.focusedPlace === place;
+      element.classList.toggle('place-selected', selected);
+      if (!selected) {
+        if (!this.placesVisible || (place.id ? this.landmarkNames : this.areaNames) === false) continue;
+        if (perspective && distance < 400 && !place.id) continue;
+        if (perspective && distance < 1200 && position.distanceTo(this.camera.position) > distance + 350) continue;
+      }
       const p = position.clone().project(this.camera);
       const x = (1 + p.x) * width / 2, y = (1 - p.y) * height / 2;
       const dot = place.id && overview && this.focusedPlace !== place;
       const half = dot ? 13 : place.name.length * (place.id ? 3.5 : 3.8) + 12;
       if (Math.abs(p.z) > 1 || x < half || x > width - half || y < 18 || y > height - 18) continue;
-      if (placed.some(a => Math.abs(a.x - x) < a.half + half && Math.abs(a.y - y) < 31)) continue;
+      if (this.labelObstructed?.(x, y, half)) continue;
+      if (!selected && placed.some(a => Math.abs(a.x - x) < a.half + half && Math.abs(a.y - y) < 31)) continue;
       element.classList.toggle('dot', Boolean(dot));
-      element.classList.toggle('place-selected', this.focusedPlace === place);
       element.hidden = false;
       element.style.left = x + 'px';
       element.style.top = y + 'px';
@@ -916,6 +931,17 @@ export class GISScene {
 
   cameraPose() {
     return {position: this.camera.position.clone(), target: this.controls.target.clone(), zoom: this.camera.zoom};
+  }
+
+  restorePose({position, target, zoom}) {
+    this.cameraMotion = null;
+    this.controls.target.copy(target);
+    this.camera.position.copy(position);
+    this.camera.zoom = zoom;
+    this.camera.lookAt(target);
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
+    this.requestRender();
   }
 
   startCameraMotion(from) {

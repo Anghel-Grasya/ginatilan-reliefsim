@@ -60,15 +60,23 @@
             <section class="replay" aria-label="Live 3D Simulation">
                 <div class="simulation-area">
                     <canvas id="map" aria-label="Ginatilan terrain and Python delivery routes. Drag to orbit, pinch or scroll to zoom."></canvas>
-                    <div id="sceneLabels" aria-hidden="true"></div>
+                    <div id="sceneLabels"></div>
 
                     <div class="camera-tools glass" role="group" aria-label="Camera view">
+                        <button id="findPlace" title="Search locations" aria-label="Search locations"><i data-lucide="search"></i><span>Find</span></button>
                         <button id="viewOverview" data-camera="overview" title="Overview" aria-label="Overview"><i data-lucide="mountain"></i><span>Overview</span></button>
                         <button id="viewOrbit" data-camera="vehicleOrbit" title="Orbit selected vehicle" aria-label="Orbit selected vehicle"><i data-lucide="orbit"></i><span>Orbit</span></button>
                         <button id="viewTop" data-camera="top" title="Top view" aria-label="Top view"><i data-lucide="map"></i><span>Top view</span></button>
                         <button id="resetCamera" aria-label="Reset camera" title="Reset camera"><i data-lucide="rotate-ccw"></i></button>
                         <button id="expandPlayback" hidden>Expand playback</button>
                     </div>
+
+                    <section class="glass" id="featureDetails" aria-labelledby="featureName" hidden>
+                        <strong id="featureName"></strong>
+                        <div id="featureInfo"></div>
+                        <button id="focusFeature">Focus</button>
+                        <button id="closeFeature">Close</button>
+                    </section>
 
                     <div class="left-stack">
                         <details class="glass overlay" id="locationPanel">
@@ -78,13 +86,24 @@
                                 <p id="nearestPlace"></p>
                                 <strong id="locatedVehicle"></strong>
                                 <div id="legStatus"></div>
+                                <div id="originName"></div>
                                 <div id="coordinates"></div>
-                                <div class="focus-actions">
-                                    <button id="locateVehicle">Locate vehicle</button>
-                                    <button id="focusDepot">Focus depot</button>
-                                    <select id="focusSite" aria-label="Receiver to focus"></select>
-                                    <button id="focusReceiver">Focus receiver</button>
-                                </div>
+                                <dl class="nav-metrics">
+                                    <div><dt>Speed</dt><dd id="navSpeed"></dd></div>
+                                    <div><dt>Driven</dt><dd id="navDriven"></dd></div>
+                                    <div><dt>Leg left</dt><dd id="navRemaining"></dd></div>
+                                </dl>
+                                <div class="leg-row" id="legRow"><progress id="legProgress" max="1" aria-label="Current leg progress"></progress><span id="legPercent"></span></div>
+                                <div id="nextEvent"></div>
+                                <details id="cameraShortcuts">
+                                    <summary>Camera shortcuts</summary>
+                                    <div class="focus-actions">
+                                        <button id="locateVehicle">Locate vehicle</button>
+                                        <button id="focusDepot">Focus depot</button>
+                                        <select id="focusSite" aria-label="Receiver to focus"></select>
+                                        <button id="focusReceiver">Focus receiver</button>
+                                    </div>
+                                </details>
                             </div>
                         </details>
                         <details class="glass overlay" id="miniPanel">
@@ -112,7 +131,8 @@
                         <details class="glass overlay" id="layersPanel">
                             <summary><i data-lucide="layers"></i>Map layers</summary>
                             <div class="info-body">
-                                <label><input type="checkbox" id="placeNames" checked>Place names</label>
+                                <label><input type="checkbox" id="areaNames" checked>Barangay labels</label>
+                                <label><input type="checkbox" id="landmarkNames" checked>Landmark labels</label>
                                 <label><input type="checkbox" data-layer="terrainMesh" checked>Terrain</label>
                                 <label><input type="checkbox" data-layer="scenery" checked>Buildings &amp; trees</label>
                                 <label><input type="checkbox" data-layer="roadLayer" checked>Road network</label>
