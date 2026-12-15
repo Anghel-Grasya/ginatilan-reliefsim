@@ -259,32 +259,67 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
 
   // Check both hit targets: the name button and the canvas ring just below it.
   const beforeInspect = await stored();
+  const checkPopover = async () => {
+    assert.ok(await evaluate(`(() => {
+      const popup = document.getElementById('mapPopover');
+      const box = popup.getBoundingClientRect();
+      const map = document.getElementById('map').getBoundingClientRect();
+      return box.width === 250 && box.height > 0 && box.left >= map.left && box.top >= map.top &&
+        box.right <= map.right && box.bottom <= map.bottom &&
+        popup.contains(document.elementFromPoint(box.left + 15, box.top + 15)) &&
+        popup.querySelector('strong').textContent === document.getElementById('gisItemHeading').textContent;
+    })()`));
+  };
   const inspectRing = async node => {
     await focus(node);
     const [x, y] = await point(node);
     assert.equal(await evaluate(`document.elementFromPoint(${x}, ${y + 2})?.tagName`), 'CANVAS');
     await tap([x, y + 2], 'right');
+    await checkPopover();
     assert.ok(await evaluate(`(() => {
       const box = document.getElementById('gisItemPanel').getBoundingClientRect();
       return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight + 1;
     })()`));
   };
   await inspectRing(start);
+  assert.match(await read('mapPopover'), /Active depot/);
+  await shot('gis-depot-popover.png');
+  await click('#mapPopover .popover-close');
+  assert.ok(await evaluate("document.getElementById('mapPopover').hidden && !document.getElementById('gisItemPanel').hidden"));
   assert.equal(await read('gisItemHeading'), 'Planning depot 1');
   assert.match(await read('gisItemDetails'), /Active dispatch depot.*Assumed stock300 packs/);
   await focus(second);
   await tap(await markerPoint("#sceneLabels button[data-short-name='R2']"), 'right');
+  await checkPopover();
   assert.equal(await read('gisItemHeading'), 'Upland planning stop');
+  assert.equal(await evaluate("document.querySelector('#mapPopover input[type=number]').value"), "70");
+  await change('#mapPopover input[type=text]', 'Hill stop', 'change');
+  assert.equal(await read('gisItemHeading'), 'Hill stop');
+  assert.equal((await stored()).destinations[1].name, 'Hill stop');
+  await change('#mapPopover input[type=text]', 'Upland planning stop', 'change');
   assert.match(await read('gisItemDetails'), /Illustrative receiver.*Assumed packs70RouteReachable/);
   await inspectRing(disconnected);
+  assert.match(await read('mapPopover'), /Unreachable/);
   assert.equal(await read('gisItemHeading'), 'Planning receiver 3');
   assert.match(await read('gisItemDetails'), /Assumed packs45RouteUnreachable/);
   await inspectRing(end);
   assert.equal(await read('gisItemHeading'), 'Planning receiver 1');
   assert.match(await read('gisItemDetails'), /Assumed packs100RouteReachable.*14\.28 km/);
-  await change(demand(end), '119');
+  assert.match(await read('mapPopover'), /Reachable.*14\.28 km/);
+  await shot('gis-receiver-popover.png');
+  await change('#mapPopover input[type=number]', '1.5');
+  assert.match(await read('mapPopover'), /Enter a whole number/);
+  assert.match(await read('gisItemDetails'), /Invalid demand/);
+  assert.equal(await evaluate("document.getElementById('runGISPlan').disabled"), true);
+  await change('#mapPopover input[type=number]', '119');
+  assert.equal(await evaluate(`document.querySelector('#receiver-${end} input[type=number]').value`), '119');
+  assert.equal(await read('gisDemandCount'), '234');
   assert.match(await read('gisItemDetails'), /Assumed packs119RouteReachable/);
   await change(demand(end), '100');
+  assert.equal(await evaluate("document.querySelector('#mapPopover input[type=number]').value"), '100');
+  await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+  await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+  assert.ok(await evaluate("document.getElementById('mapPopover').hidden"));
   assert.deepEqual(await stored(), beforeInspect);
   assert.equal(await read('gisDemandCount'), '215');
   assert.match(await read('selectedRoute'), /2 reachable · 1 unreachable/);
@@ -297,7 +332,11 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.equal((await pathFor(end)).distance_m, open.distance_m);
   assert.match(await read('mapStatus'), /Alternative saved/);
   assert.deepEqual((await stored()).depotCandidates.map(({node}) => node), [start, backup]);
-  await click(`#depot-${backup} button[aria-label^="Set "]`);
+  await settleRoad(backup, backup);
+  await tap(await markerPoint("#sceneLabels button[data-short-name='W2']"), 'right');
+  await checkPopover();
+  assert.match(await read('mapPopover'), /Alternative depot.*Set activeRemove/);
+  await click('#mapPopover .popover-actions button');
   assert.equal((await stored()).start, backup);
   await waitFor(`window.ReliefSimGISIntegration.routePaths()['synthetic-node-${end}']?.nodes[0] === ${backup}`);
   const backupPath = await pathFor(end);
@@ -319,6 +358,8 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   const [a, b] = world.edges[edge];
   await focus(a, b);
   await tap(await midpoint(a, b), 'right');
+  await checkPopover();
+  assert.match(await read('mapPopover'), /Status · Open/);
   assert.equal(await read('gisItemHeading'), 'Road link 4654');
   assert.match(await read('gisItemDetails'), /StatusOpen/);
   assert.deepEqual((await stored()).blocked, []);
@@ -582,6 +623,6 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
     deliveries: result.destinations.map(({node, delivered, unmet, reachable}) => ({node, delivered, unmet, reachable})),
     isolated: {trips: isolated.trips, unmet: isolated.unmet}, invalidCoordinate: 'Rejected',
     details: {desktop: 'Right rail', mobile: 'Below map', rightClick: 'Depot and receiver labels and rings',
-      liveDemandUpdate: true, invalidDemandSurvivesRecalculate: true},
+      popover: 'Name, demand, route, depot actions, close and Escape', liveDemandUpdate: true, invalidDemandSurvivesRecalculate: true},
     livePlayback: {reset: true, expandedPlayback: true, mobileWidth: 390}, mobileWidth: 390, systemLinks};
 }

@@ -64,7 +64,7 @@ GIS Road Network
 
 <section class="title gis-title">
     <h1>Ginatilan Road Network</h1>
-    <p>Plan relief routes in 2D. Select a depot or receiver marker to inspect it.</p>
+    <p>Plan relief routes in 2D. Right-click a depot, receiver or road for details.</p>
 </section>
 
 <section class="gis-layout">
@@ -88,6 +88,7 @@ GIS Road Network
         <a class="map-next" href="#gisRouteSummary">Route summary and run ↓</a>
         <div id="map">
             <div class="gis-view" id="gisRoads"></div>
+            <div id="mapPopover" class="map-popover" role="dialog" aria-label="Map item details" hidden></div>
         </div>
         <p id="mapInstructions" class="map-caption">Loading map controls…</p>
         <p id="mapStatus" class="map-caption" role="status">Loading Ginatilan roads…</p>

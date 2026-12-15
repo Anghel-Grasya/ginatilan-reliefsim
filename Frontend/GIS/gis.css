@@ -69,6 +69,42 @@
     cursor: pointer;
 }
 .gis-labels .facility-label { border-color: var(--facility-color); color: var(--facility-color); }
+/* Right-click popover anchored next to the clicked item */
+.map-popover {
+    --glass-strong: rgba(7, 25, 34, .86);
+    --glass-border: rgba(150, 215, 225, .18);
+    --glass-field: rgba(255, 255, 255, .07);
+    --glass-field-hover: rgba(255, 255, 255, .15);
+    max-height: calc(100% - 16px); overflow: auto; overscroll-behavior: contain;
+    position: absolute; z-index: 6; width: 250px; max-width: calc(100% - 16px); padding: 10px;
+    display: grid; gap: 6px;
+    border: 1px solid var(--glass-border); border-radius: 10px;
+    background: var(--glass-strong);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    color: var(--color-text); box-shadow: 0 10px 28px rgba(0, 0, 0, .5); font-size: 13px;
+}
+.map-popover[hidden] { display: none; }
+.map-popover header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.map-popover header strong { overflow-wrap: anywhere; }
+.map-popover small, .map-popover label { color: var(--color-muted); font-size: 12px; overflow-wrap: anywhere; }
+.map-popover label { display: grid; gap: 2px; margin: 0; }
+.map-popover input { margin: 0; padding: 5px 6px; min-height: 34px; }
+.map-popover .popover-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.map-popover button {
+    min-height: 30px; margin: 0; padding: 4px 9px; font-size: 12px;
+    border: 1px solid var(--glass-border); background: var(--glass-field); color: var(--color-text);
+}
+.map-popover button:hover { background: var(--glass-field-hover); }
+.map-popover .popover-close { padding: 2px 8px; }
+.map-popover .reachable-route { color: var(--color-success); }
+.map-popover .unreachable-route, .map-popover .popover-error { color: var(--color-error); }
+html[data-theme="light"] .map-popover {
+    --glass-strong: rgba(255, 255, 255, .94);
+    --glass-border: var(--color-border-strong);
+    --glass-field: var(--color-panel-raised);
+    --glass-field-hover: var(--color-panel-hover);
+}
+
 .map-caption, .map-source, .map-next { margin: 6px 0; color: var(--color-muted); font-size: 12px; }
 .map-source a, .map-next, .side-panel a { color: var(--color-accent-bright); }
 .map-next { display: none; }

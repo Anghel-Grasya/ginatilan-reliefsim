@@ -88,11 +88,12 @@ function showItemDetails(title, rows, label, onClick) {
     button.textContent = label ?? "";
     button.onclick = onClick ?? null;
     $("gisItemPanel").hidden = false;
+    refreshPopover();
 }
 
 function renderItemDetails() {
     $("gisItemPanel").hidden = true;
-    if (!inspectedItem) return;
+    if (!inspectedItem) return closePopover();
     const {kind, key} = inspectedItem;
     if (kind === "road") {
         const blocked = selection.blocked.includes(key);
@@ -106,6 +107,7 @@ function renderItemDetails() {
     const row = $(kind + "-" + key);
     if (!row) {
         inspectedItem = null;
+        closePopover();
         return;
     }
     if (kind === "reference") {
@@ -141,30 +143,148 @@ function renderItemDetails() {
     showItemDetails(name, rows, "Edit " + kind, () => selectRow(row.id));
 }
 
-function inspectMapItem(kind, key) {
+function inspectMapItem(kind, key, event) {
+    closePopover();
     inspectedItem = {kind, key};
     renderItemDetails();
+    if (event && inspectedItem) {
+        const map = $("map").getBoundingClientRect();
+        inspectedItem.x = event.clientX - map.left - $("map").clientLeft;
+        inspectedItem.y = event.clientY - map.top - $("map").clientTop;
+        openPopover();
+        if ($("gisItemPanel").getBoundingClientRect().left >= map.right) {
+            $("gisItemPanel").scrollIntoView({block: "nearest"});
+        }
+        return;
+    }
     const heading = $("gisItemHeading");
     heading.focus({preventScroll: true});
     $("gisItemPanel").scrollIntoView({block: "nearest"});
+}
+
+// The map dialog and the side panel share one selection and the same planning fields.
+function closePopover() {
+    const holder = $("mapPopover");
+    if (holder.hidden) return;
+    if (holder.contains(document.activeElement)) document.activeElement.blur();
+    holder.hidden = true;
+    holder.replaceChildren();
+}
+
+function positionPopover() {
+    const holder = $("mapPopover");
+    const {x, y} = inspectedItem;
+    const map = $("map");
+    const pad = 8, gap = 14;
+    let left = x + gap, top = y + gap;
+    left = Math.max(pad, Math.min(left, map.clientWidth - holder.offsetWidth - pad));
+    if (top + holder.offsetHeight > map.clientHeight - pad) top = y - holder.offsetHeight - gap;
+    top = Math.max(pad, Math.min(top, map.clientHeight - holder.offsetHeight - pad));
+    holder.style.left = `${left}px`;
+    holder.style.top = `${top}px`;
+}
+
+function refreshPopover() {
+    const holder = $("mapPopover");
+    if (holder.hidden) return;
+    const {kind, key} = inspectedItem;
+    holder.querySelector("strong").textContent = $("gisItemHeading").textContent;
+    if (kind === "receiver" || kind === "depot") {
+        const row = $(kind + "-" + key);
+        for (const input of holder.querySelectorAll("input")) {
+            const field = row.querySelector(`input[type=${input.type}]`);
+            if (input !== document.activeElement && input.value !== field.value) input.value = field.value;
+        }
+        if (kind === "receiver") {
+            const route = row.querySelector(".receiver-route");
+            const note = holder.querySelector(".popover-route");
+            note.textContent = route.textContent;
+            note.className = "popover-route " + route.className;
+            holder.querySelector(".popover-last").textContent = row.querySelector(".receiver-result").textContent;
+            holder.querySelector(".popover-error").textContent = row.querySelector(".demand-error").textContent;
+            holder.querySelector("input[type=number]").setAttribute("aria-invalid", String(invalidDemandDrafts.has(key)));
+        }
+    }
+    positionPopover();
+}
+
+function openPopover() {
+    const {kind, key} = inspectedItem;
+    const holder = $("mapPopover");
+    const box = makeElement("div", undefined, "popover-body");
+    const head = makeElement("header");
+    const close = action("×", "Close details", closePopover);
+    close.className = "popover-close";
+    head.append(makeElement("strong", $("gisItemHeading").textContent), close);
+    box.append(head);
+    const actions = makeElement("div", undefined, "popover-actions");
+    const row = $(kind + "-" + key);
+    if (kind === "road") {
+        const blocked = selection.blocked.includes(key);
+        box.append(makeElement("small", `Class · ${world.edges[key][3]}`),
+            makeElement("small", blocked ? "Status · Hypothetical closure" : "Status · Open"));
+        const label = blocked ? "Reopen road" : "Block road";
+        actions.append(action(label, label, () => {
+            closePopover();
+            toggleClosure(key);
+        }));
+    } else if (kind === "reference") {
+        box.append(makeElement("small", "2022 LGU reference"));
+        for (const note of row.querySelectorAll("small")) box.append(note.cloneNode(true));
+    } else {
+        const type = key === selection.start ? "Active depot" : "Alternative depot";
+        const coords = coordinate(world.nodes[key]);
+        box.append(makeElement("small", kind === "depot" ? `${type} · ${coords}` :
+            `Receiving center · ${coords} · Illustrative site`));
+        // Forward edits to the existing validators, including invalid demand drafts.
+        for (const label of row.querySelectorAll(".location-fields label")) {
+            const copy = label.cloneNode(true);
+            const input = copy.querySelector("input");
+            const event = input.type === "number" ? "input" : "change";
+            input.addEventListener(event, () => {
+                const field = row.querySelector(`input[type=${input.type}]`);
+                field.value = input.value;
+                field.dispatchEvent(new Event(event));
+                if (event === "change") input.value = field.value;
+            });
+            box.append(copy);
+        }
+        if (kind === "receiver") {
+            const error = makeElement("small", "", "popover-error");
+            error.id = "popoverDemandError";
+            box.querySelector("input[type=number]").setAttribute("aria-describedby", error.id);
+            box.append(error, makeElement("small", "", "popover-route"), makeElement("small", "", "popover-last"));
+        }
+        for (const button of row.querySelectorAll(".location-actions button")) {
+            actions.append(action(button.textContent, button.getAttribute("aria-label"), () => {
+                closePopover();
+                button.click();
+            }));
+        }
+    }
+    if (kind !== "reference") box.append(actions);
+    holder.replaceChildren(box);
+    holder.hidden = false;
+    refreshPopover();
+    close.focus({preventScroll: true});
 }
 
 function redrawMarkers() {
     const depots = selection.depotCandidates.map((site, index) => ({
         node: site.node, name: candidateName(index, site), shortName: site.node === selection.start ? "W" : `W${index + 1}`,
         color: site.node === selection.start ? color.depot : color.candidate,
-        onSelect: () => inspectMapItem("depot", site.node), onContext: () => inspectMapItem("depot", site.node),
+        onSelect: () => inspectMapItem("depot", site.node), onContext: event => inspectMapItem("depot", site.node, event),
     }));
     const routes = routeByNode();
     const receivers = selection.destinations.map((site, index) => ({
         node: site.node, name: receiverName(index, site), shortName: `R${index + 1}`,
         color: routes.get(site.node)?.reachable === false ? color.disconnected : color.receiver,
-        onSelect: () => inspectMapItem("receiver", site.node), onContext: () => inspectMapItem("receiver", site.node),
+        onSelect: () => inspectMapItem("receiver", site.node), onContext: event => inspectMapItem("receiver", site.node, event),
     }));
     const references = referenceSites.flatMap((site, index) => site.point ? [{
         node: site.node, point: site.point, name: `2022 · ${site.name}`, shortName: `L${index + 1}`,
         color: color.reference, onSelect: () => inspectMapItem("reference", index),
-        onContext: () => inspectMapItem("reference", index),
+        onContext: event => inspectMapItem("reference", index, event),
     }] : []);
     scene.showSites([...depots, ...receivers, ...references]);
 }
@@ -390,6 +510,7 @@ function renderClosures() {
 }
 
 async function recalculate() {
+    closePopover();
     const ticket = ++revision;
     preview = null;
     requestFailed = false;
@@ -573,7 +694,7 @@ async function initialize() {
         selection = store.getGISSelection(world);
         scene = createScene();
         scene.reportEmptyPicks = true;
-        scene.onContextPick = hit => inspectMapItem("road", hit.edge);
+        scene.onContextPick = (hit, event) => inspectMapItem("road", hit.edge, event);
         scene.controls.enableRotate = false;
         scene.controls.mouseButtons.LEFT = scene.controls.mouseButtons.RIGHT;
         scene.controls.touches.ONE = TOUCH.PAN;
@@ -596,6 +717,13 @@ async function initialize() {
         text("mapStatus", `Road network unavailable. ${error.message}`);
     }
 }
+
+document.addEventListener("keydown", event => { if (event.key === "Escape") closePopover(); });
+document.addEventListener("pointerdown", event => {
+    if (!$("mapPopover").hidden && !event.target.closest("#mapPopover, .scene-label")) closePopover();
+});
+$("gisRoads").addEventListener("wheel", closePopover, {passive: true});
+window.addEventListener("resize", () => { if (!$("mapPopover").hidden) positionPopover(); });
 
 for (const button of modes) button.onclick = () => setMode(button.dataset.mapMode);
 document.querySelector(".map-next").onclick = () => $("gisRouteSummary").focus({preventScroll: true});

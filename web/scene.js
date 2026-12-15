@@ -191,11 +191,11 @@ export class GISScene {
       if (!pickOnRelease) return;
       if (event.button === 2) {
         const marker = this.pickSite(event.clientX, event.clientY);
-        if (marker) return marker.onContext();
+        if (marker) return marker.onContext(event);
       }
       const selection = this.pick(event.clientX, event.clientY);
       if (event.button === 2) {
-        if (selection) this.onContextPick(selection);
+        if (selection) this.onContextPick(selection, event);
       } else if (selection || this.reportEmptyPicks) {
         onPick(selection);
       }
@@ -670,7 +670,7 @@ export class GISScene {
     if (onContext) {
       element.addEventListener('contextmenu', event => {
         event.preventDefault();
-        onContext();
+        onContext(event);
       });
     }
     element.className = `scene-label ${className}`;
