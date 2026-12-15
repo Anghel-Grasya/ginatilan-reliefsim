@@ -1,4 +1,9 @@
 // Derived from the local projection of Python's ordered graph-node sequence.
+const BASE_SPEED_KPH = {
+  truck: 25, elf_van: 40, l300: 45, elf_dropside: 40, six_wheeler: 35,
+  hilux: 50, innova: 50, vios: 50, car: 35, motorcycle: 30,
+};
+
 export function buildPath(points, nodes, cumulativeMinutes) {
   const positions = nodes.map(node => points[node]);
   const lengths = [0];
@@ -50,6 +55,7 @@ export class Playback {
     }]));
     this.arrivals = new Map();
     this.returns = new Map();
+    this.tripStats = new Map((result.trip_stats ?? []).map(stats => [stats.trip_id, stats]));
     for (const event of this.timeline.events) {
       if (event.type === 'ARRIVE') this.arrivals.set(event.trip_id, event.minute);
       if (event.type === 'RETURN_ARRIVE') this.returns.set(event.trip_id, event.minute);
@@ -68,7 +74,10 @@ export class Playback {
     this.vehicles = new Map(this.timeline.vehicles.map(vehicle => {
       const [x, , z] = this.points[vehicle.start_node];
       return [vehicle.id, {...vehicle, status: 'Available', cargo: 0, loading: 0,
-        destination: null, destinationId: null, leg: null, stationary: {x, z, heading: 0}}];
+        destination: null, destinationId: null, leg: null, trip: null, liveFuelL: 0,
+        liveFuelSpentL: 0, cumulativeFuelL: 0,
+        baseSpeedKph: BASE_SPEED_KPH[vehicle.type] ?? null,
+        stationary: {x, z, heading: 0}}];
     }));
   }
 
@@ -124,6 +133,8 @@ export class Playback {
       case 'DEPART':
         vehicle.status = 'Outbound';
         vehicle.leg = {path: paths.outbound, start: event.minute, end: this.arrivals.get(event.trip_id)};
+        vehicle.trip = this.tripStats.get(event.trip_id) ?? null;
+        vehicle.liveFuelL = vehicle.cumulativeFuelL ?? 0;
         break;
       case 'ARRIVE':
         vehicle.status = 'Unloading';
@@ -139,11 +150,19 @@ export class Playback {
       case 'RETURN_DEPART':
         vehicle.status = 'Returning';
         vehicle.leg = {path: paths.returning, start: event.minute, end: this.returns.get(event.trip_id)};
+        vehicle.liveFuelL = (vehicle.cumulativeFuelL ?? 0)
+          + (vehicle.trip?.outbound_fuel_l ?? 0);
         break;
       case 'RETURN_ARRIVE':
         this.completedTrips++;
         vehicle.stationary = samplePath(paths.returning, 1);
         vehicle.leg = null;
+        if (vehicle.trip) {
+          vehicle.cumulativeFuelL = (vehicle.cumulativeFuelL ?? 0)
+            + (vehicle.trip.outbound_fuel_l ?? 0) + (vehicle.trip.return_fuel_l ?? 0);
+          vehicle.liveFuelL = vehicle.cumulativeFuelL;
+          vehicle.liveFuelSpentL = vehicle.cumulativeFuelL;
+        }
         break;
       case 'AVAILABLE':
         vehicle.status = 'Available';
@@ -153,8 +172,40 @@ export class Playback {
   }
 
   pose(vehicle) {
-    if (!vehicle.leg) return vehicle.stationary;
+    if (!vehicle.leg) return {
+      ...vehicle.stationary,
+      speedKph: vehicle.liveSpeedKph ?? vehicle.trip?.average_speed_kph
+        ?? vehicle.average_speed_kph ?? 0,
+      liveFuelL: vehicle.liveFuelSpentL ?? vehicle.liveFuelL ?? 0,
+    };
     const {path, start, end} = vehicle.leg;
-    return samplePath(path, end === start ? 1 : (this.minute - start) / (end - start));
+    const fraction = end === start ? 1 : Math.min(1, Math.max(0, (this.minute - start) / (end - start)));
+    const pose = samplePath(path, fraction);
+    let speedKph = vehicle.trip?.average_speed_kph
+      ?? vehicle.average_speed_kph ?? vehicle.baseSpeedKph ?? null;
+    if (Array.isArray(path.cumulativeMinutes) && path.cumulativeMinutes.length === path.lengths.length) {
+      const progress = fraction * path.cumulativeMinutes.at(-1);
+      let left = 1;
+      while (left < path.cumulativeMinutes.length - 1 && path.cumulativeMinutes[left] < progress) left++;
+      const minutes = path.cumulativeMinutes[left] - path.cumulativeMinutes[left - 1];
+      const kilometres = (path.lengths[left] - path.lengths[left - 1]) / 1000;
+      if (minutes > 0) speedKph = kilometres * 60 / minutes;
+    }
+    const trip = vehicle.trip;
+    let liveFuelL = vehicle.liveFuelL ?? 0;
+    if (trip) {
+      if (vehicle.status === 'Outbound') {
+        liveFuelL = (vehicle.cumulativeFuelL ?? 0)
+          + (trip.outbound_fuel_l ?? 0) * fraction;
+      } else if (vehicle.status === 'Returning') {
+        liveFuelL = (vehicle.cumulativeFuelL ?? 0)
+          + (trip.outbound_fuel_l ?? 0)
+          + (trip.return_fuel_l ?? 0) * fraction;
+      }
+    }
+    vehicle.liveFuelL = liveFuelL;
+    vehicle.liveSpeedKph = speedKph;
+    vehicle.liveFuelSpentL = liveFuelL;
+    return {...pose, speedKph, liveFuelL};
   }
 }

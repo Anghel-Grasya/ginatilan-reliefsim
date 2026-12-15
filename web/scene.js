@@ -44,7 +44,8 @@ function makeVehicle(type, color) {
   const model = new THREE.Group();
   const trim = '#233443', glass = '#3a5d71';
   const body = [box(trim, 9.7, 1.8, 26, 0, 3, 0)];
-  if (type === 'truck') {
+  const truckTypes = new Set(['truck', 'elf_van', 'l300', 'elf_dropside', 'six_wheeler', 'hilux']);
+  if (truckTypes.has(type)) {
     body.push(
       box('#e4e8e7', 11, 8.8, 15, 0, 8, -4.9),
       box(color, 11.15, 1.6, 15.1, 0, 7.6, -4.9),
@@ -563,7 +564,7 @@ export class GISScene {
   }
 
   updateVehicles(poses) {
-    for (const [id, {x, z, heading, status, loading, cargo}] of poses) {
+    for (const [id, {x, z, heading, status, loading, cargo, speedKph, liveFuelL}] of poses) {
       const vehicle = this.vehicles.get(id);
       const {model, label, phase} = vehicle;
       if (status === 'Outbound' || status === 'Returning') {
@@ -574,7 +575,11 @@ export class GISScene {
       }
       vehicle.status = status;
       const amount = status === 'Loading' ? loading : cargo;
-      const badge = amount ? `${status} · ${amount} packs` : status;
+      const metrics = [];
+      if (Number.isFinite(speedKph)) metrics.push(`${speedKph.toFixed(1)} km/h`);
+      if (Number.isFinite(liveFuelL)) metrics.push(`${liveFuelL.toFixed(2)} L spent`);
+      const badge = amount ? `${status} · ${amount} packs${metrics.length ? ` · ${metrics.join(' · ')}` : ''}`
+        : `${status}${metrics.length ? ` · ${metrics.join(' · ')}` : ''}`;
       if (phase.textContent !== badge) {
         phase.textContent = badge;
         label.element.dataset.phase = status.toLowerCase();

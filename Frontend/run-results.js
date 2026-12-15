@@ -131,6 +131,25 @@
       $("travelMetrics").hidden = false;
     }
 
+    if (Array.isArray(result.vehicles) && result.vehicles.length) {
+      const rows = [["Vehicle", "Capacity", "Trips", "Distance", "Average speed", "Fuel used", "Fuel remaining"]];
+      for (const vehicle of result.vehicles) {
+        rows.push([
+          `V${vehicle.id} · ${vehicle.label || vehicle.type}`,
+          `${number(vehicle.capacity_packs)} packs`,
+          number(vehicle.trips),
+          `${vehicle.distance_km.toFixed(2)} km`,
+          vehicle.average_speed_kph === null ? "—" : `${vehicle.average_speed_kph.toFixed(1)} km/h`,
+          `${vehicle.fuel_used_l.toFixed(2)} L`,
+          `${vehicle.remaining_fuel_l.toFixed(2)} L`,
+        ]);
+      }
+      $("vehicleTable").innerHTML = rows.map((row, index) =>
+        `<tr>${row.map((cell, col) =>
+          index === 0 ? `<th>${esc(cell)}</th>` : `<td>${esc(cell)}</td>`).join("")}</tr>`).join("");
+      $("vehicleMetrics").hidden = false;
+    }
+
     $("centerHint").textContent = `${number(result.destinations.length)} receiving point(s) · unreachable sites remain unmet`;
     const rows = [["Receiving center / location", "Demand", "Delivered", "Remaining", "Served"]];
     for (const site of result.destinations) {

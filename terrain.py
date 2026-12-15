@@ -6,6 +6,8 @@ import json
 import math
 from pathlib import Path
 
+from vehicle_data import FUEL_L_PER_100KM, VEHICLE_PROFILES
+
 TERRAIN_FILE = Path(__file__).resolve().parent / 'assets' / 'gis' / 'terrain.json'
 GRADE_WINDOW_M = 300.0
 MAX_GRADE = 0.20
@@ -19,6 +21,12 @@ SPEED_FACTORS = {
 }
 # Full-load flat-road litres per 100 km, empty/full rate ratio, uphill multiplier slope.
 FUEL_ASSUMPTIONS = {'truck': (28, .70, 7), 'car': (9, .90, 5), 'motorcycle': (3, .90, 4)}
+FUEL_ASSUMPTIONS = {
+    key: (FUEL_L_PER_100KM[key],
+          VEHICLE_PROFILES[key].get('empty_load_ratio', .70 if key in ('truck', 'elf_van', 'l300', 'elf_dropside', 'six_wheeler') else .90),
+          7 if key in ('truck', 'elf_van', 'elf_dropside', 'six_wheeler') else 5)
+    for key in FUEL_L_PER_100KM
+}
 ROAD_FACTORS = {
     **dict.fromkeys(('track', 'path', 'footway', 'bridleway'), (.72, 1.18)),
     **dict.fromkeys(('unclassified', 'residential', 'service', 'tertiary'), (.86, 1.08)),
@@ -71,7 +79,7 @@ class TerrainGrid:
             return z[nw] * (1 - fx - fy) + z[nw + 1] * fx + z[sw] * fy
         return z[sw + 1] * (fx + fy - 1) + z[nw + 1] * (1 - fy) + z[sw] * (1 - fx)
 
-    def profile(self, graph, route, vehicle, base_speed):
+    def profile(self, graph, route, vehicle, base_speed, packs=0, capacity=None, pack_kg=10):
         elevations = [self.elevation(*graph.nodes[node][:2]) for node in route['nodes']]
         links = [graph.edges[index] for index in route['edges']]
         distances = [0.0]
@@ -91,24 +99,40 @@ class TerrainGrid:
             grade = (elevation_at(high) - elevation_at(low)) / (high - low)
             segments.append((length / 1000, road_class, max(-MAX_GRADE, min(MAX_GRADE, grade))))
 
-        def accumulate(segments, direction):
+        if capacity is None:
+            capacity = VEHICLE_PROFILES.get(vehicle, {}).get('capacity_packs', packs)
+        load_fraction = min(1.0, max(0.0, packs / capacity)) if capacity else 0.0
+        cargo_penalty = {
+            'truck': .18, 'elf_van': .16, 'l300': .12, 'elf_dropside': .17,
+            'six_wheeler': .20, 'hilux': .10, 'innova': .08, 'vios': .07,
+            'car': .08, 'motorcycle': .05,
+        }.get(vehicle, .12)
+        outbound_load_factor = 1 - cargo_penalty * load_fraction
+        # Pack mass is retained in the output so reports and dispatch metrics
+        # show the same cargo assumptions used by the speed calculation.
+        cargo_kg = packs * pack_kg
+
+        def accumulate(segments, direction, load_factor):
             minutes = [0.0]
             fuel_km = 0.0
             for km, road_class, grade in segments:
                 grade *= direction
                 road_speed, road_fuel = ROAD_FACTORS.get(road_class, (.90, 1.0))
-                speed = base_speed * speed_factor(vehicle, grade) * road_speed
+                vehicle_factor = 'truck' if vehicle in ('truck', 'elf_van', 'elf_dropside', 'l300', 'six_wheeler') else (
+                    'motorcycle' if vehicle == 'motorcycle' else 'car')
+                speed = base_speed * speed_factor(vehicle_factor, grade) * road_speed * load_factor
                 _, _, uphill = FUEL_ASSUMPTIONS[vehicle]
                 grade_fuel = 1 + uphill * grade if grade >= 0 else max(.55, 1 + 2.5 * grade)
                 minutes.append(minutes[-1] + km / speed * 60)
                 fuel_km += km * road_fuel * grade_fuel
             return minutes, fuel_km
 
-        outbound, outbound_fuel = accumulate(segments, 1)
-        returning, return_fuel = accumulate(reversed(segments), -1)
+        outbound, outbound_fuel = accumulate(segments, 1, outbound_load_factor)
+        returning, return_fuel = accumulate(reversed(segments), -1, 1.0)
         return {'distance_km': distances[-1] / 1000,
                 'outbound_cumulative_min': outbound, 'return_cumulative_min': returning,
-                'outbound_fuel_km': outbound_fuel, 'return_fuel_km': return_fuel}
+                'outbound_fuel_km': outbound_fuel, 'return_fuel_km': return_fuel,
+                'cargo_kg': cargo_kg, 'load_fraction': load_fraction}
 
 
 @lru_cache(maxsize=1)

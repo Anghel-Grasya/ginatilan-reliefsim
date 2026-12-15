@@ -54,7 +54,12 @@
 }
 
 .vehicle-label { translate: var(--vehicle-offset, 0) 12px; z-index: 1; }
-.vehicle-phase { display: none; }
+.vehicle-phase {
+    display: block;
+    white-space: nowrap;
+    min-width: max-content;
+    font-variant-numeric: tabular-nums;
+}
 .vehicle-label.show-phase .vehicle-phase { display: block; }
 .vehicle-label.is-followed { translate: 0 -8px; }
 

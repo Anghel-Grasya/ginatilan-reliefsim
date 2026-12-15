@@ -45,7 +45,7 @@ class TerrainSpeedFuelTests(unittest.TestCase):
         partial = simulate(self.graph, {**request, 'stock': 50, 'terrain_model': True})['travel']
         self.assertLess(partial['outbound_fuel_l'], travel['outbound_fuel_l'])
         self.assertEqual(partial['return_fuel_l'], travel['return_fuel_l'])
-        self.assertEqual(partial['driving_min'], travel['driving_min'])
+        self.assertLess(partial['driving_min'], travel['driving_min'])
 
     def test_hand_calculation_for_one_kilometre_and_a_four_percent_grade(self):
         grid = TerrainGrid({'bounds': {'west': 0, 'east': 1, 'south': 0, 'north': 1},

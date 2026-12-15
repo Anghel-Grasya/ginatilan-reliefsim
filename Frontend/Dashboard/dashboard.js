@@ -199,6 +199,16 @@ centerCountDetail.textContent="From most recent Python run";
 
 }
 
+if(latestResult){
+    const fuel=document.getElementById("dashboardFuel");
+    const speed=document.getElementById("dashboardSpeed");
+    const distance=document.getElementById("dashboardDistance");
+    const completion=document.getElementById("dashboardCompletion");
+    if(fuel) fuel.textContent=latestResult.travel ? `${latestResult.travel.fuel_l.toFixed(2)} L` : "N/A";
+    if(speed) speed.textContent=latestResult.travel?.average_speed_kph == null ? "—" : `${latestResult.travel.average_speed_kph.toFixed(1)} km/h`;
+    if(distance) distance.textContent=latestResult.travel ? `${latestResult.travel.distance_km.toFixed(2)} km` : "N/A";
+    if(completion) completion.textContent=`${latestResult.demand ? (latestResult.delivered / latestResult.demand * 100).toFixed(1) : "0.0"}%`;
+}
 
 }
 
