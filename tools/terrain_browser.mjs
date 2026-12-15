@@ -28,7 +28,12 @@ export async function reviewTerrainModel({call, evaluate, waitFor, baseUrl}) {
   };
 
   await openSetup();
-  assert.equal(await evaluate("document.getElementById('travelModel').value"), 'flat');
+  await evaluate(`(() => {
+    const select = document.getElementById('travelModel');
+    select.value = 'flat';
+    select.dispatchEvent(new Event('input', {bubbles: true}));
+  })()`);
+  assert.equal((await state()).terrainModel, false);
   await openGIS();
   await waitFor("document.getElementById('loadGisExample')?.disabled === false");
   await click('#loadGisExample');

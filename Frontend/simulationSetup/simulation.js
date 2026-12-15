@@ -35,9 +35,9 @@ const capacities = {
 const conditions = {Normal: "Open", Interrupted: "Interrupted", "Under Clearing": "Under Clearing"};
 const strategyLabels = {"Closest-first": "Closest-first", "Highest-need-first": "Highest-unmet-need-first"};
 const fieldChecks = [
-    { input: nameInput, isValid: () => Boolean(nameInput.value.trim()), message: "Enter a scenario name." },
-    { input: packsInput, isValid: () => packsInput.validity.valid, message: "Enter a whole number from 0 to 100,000." },
-    { input: packKgInput, isValid: () => packKgInput.validity.valid, message: "Enter pack mass from 0.1 to 100 kg." },
+    { step: 0, input: nameInput, isValid: () => Boolean(nameInput.value.trim()), message: "Enter a scenario name." },
+    { step: 1, input: packsInput, isValid: () => packsInput.validity.valid, message: "Enter a whole number from 0 to 100,000." },
+    { step: 1, input: packKgInput, isValid: () => packKgInput.validity.valid, message: "Enter pack mass from 0.1 to 100 kg." },
 ];
 let {vehicleCount} = stateStore.getState();
 let activeStep = 0;
@@ -45,7 +45,12 @@ let world;
 let busy = false;
 
 function renderProgress() {
-    const valid = [...fieldChecks.map(check => check.isValid()), Boolean(form.elements.strategy.value), false];
+    const valid = [
+        fieldChecks.filter(check => check.step === 0).every(check => check.isValid()),
+        fieldChecks.filter(check => check.step === 1).every(check => check.isValid()),
+        Boolean(form.elements.strategy.value),
+        false,
+    ];
     stepButtons.forEach((button, index) => {
         const active = index === activeStep;
         const completed = !active && confirmedSteps.has(index) && valid[index];
@@ -81,15 +86,15 @@ function showFieldError(check, show) {
 }
 
 function focusInvalidField(check) {
-    showStep(fieldChecks.indexOf(check), false);
+    showStep(check.step, false);
     showFieldError(check, true);
     check.input.focus();
 }
 
 function advanceStep() {
-    const check = fieldChecks[activeStep];
-    if (check && !check.isValid()) {
-        focusInvalidField(check);
+    const invalid = fieldChecks.find(check => check.step === activeStep && !check.isValid());
+    if (invalid) {
+        focusInvalidField(invalid);
         return;
     }
     confirmedSteps.add(activeStep);
