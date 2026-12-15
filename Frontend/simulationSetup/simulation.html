@@ -251,17 +251,22 @@
                 <section class="panel summary" aria-labelledby="summaryHeading">
                     <h2 id="summaryHeading" tabindex="-1"><i data-lucide="clipboard-check" aria-hidden="true"></i>Before Disaster · Preparedness</h2>
                     <p class="hint">Locations, demand and resources are planning assumptions. Routes here exclude all simulated closures.</p>
-                    <dl class="summary-list review-note">
-                        <div><dt>Hypothetical depot</dt><dd><span id="summaryWarehouse" data-summary="warehouse"></span><small class="node-detail" data-node="warehouse" hidden></small></dd></div>
-                        <div><dt>Receiving points</dt><dd><span id="summaryReceiver" data-summary="receiver"></span><small class="node-detail" data-node="receiver" hidden></small></dd></div>
+                    <dl class="summary-list preparedness-highlights" aria-label="Preparedness snapshot">
                         <div><dt>Available supply</dt><dd id="summaryPacks" data-summary="packs"></dd></div>
                         <div><dt>Receiver demand</dt><dd id="planDemand"></dd></div>
-                        <div><dt>Fleet</dt><dd class="fleet-summary-value"><i id="summaryVehicleIcon" data-lucide="truck" aria-hidden="true"></i><span id="summaryFleet" data-summary="fleet"></span></dd></div>
                         <div><dt>Capacity per dispatch wave</dt><dd id="planCapacity"></dd></div>
                         <div><dt>Supply shortfall</dt><dd id="planShortfall" aria-live="polite"></dd></div>
-                        <div><dt>Open-road access</dt><dd id="planAccess" role="status">Loading road network…</dd></div>
                     </dl>
-                    <dl class="summary-list" id="planRoutes" aria-label="Open routes by receiver"></dl>
+                    <details class="preparedness-details">
+                        <summary>Sites, fleet &amp; open-route details</summary>
+                        <dl class="summary-list">
+                            <div><dt>Hypothetical depot</dt><dd><span id="summaryWarehouse" data-summary="warehouse"></span><small class="node-detail" data-node="warehouse" hidden></small></dd></div>
+                            <div><dt>Receiving points</dt><dd><span id="summaryReceiver" data-summary="receiver"></span><small class="node-detail" data-node="receiver" hidden></small></dd></div>
+                            <div><dt>Fleet</dt><dd class="fleet-summary-value"><i id="summaryVehicleIcon" data-lucide="truck" aria-hidden="true"></i><span id="summaryFleet" data-summary="fleet"></span></dd></div>
+                            <div><dt>Open-road access</dt><dd id="planAccess" role="status">Loading road network…</dd></div>
+                        </dl>
+                        <dl class="summary-list" id="planRoutes" aria-label="Open routes by receiver"></dl>
+                    </details>
                     <div class="step-controls">
                         <a class="secondary" href="../GIS/gis.html">Choose sites in GIS</a>
                         <button type="button" id="reviewDisaster">Review disaster scenario</button>
@@ -271,7 +276,7 @@
                 <section class="panel preview" aria-labelledby="previewHeading">
                     <div class="panel-heading">
                         <h2 id="previewHeading"><i data-lucide="map" aria-hidden="true"></i>During/After Disaster · Delivery routes</h2>
-                        <a href="../GIS/gis.html" class="icon-link" aria-label="Open GIS Road Network" title="Open GIS Road Network"><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+                        <a href="../GIS/gis.html" class="secondary map-open-link"><i data-lucide="arrow-up-right" aria-hidden="true"></i>Open full GIS map</a>
                     </div>
                     <dl class="summary-list">
                         <div><dt>Scenario</dt><dd id="summaryName" data-summary="name"></dd></div>

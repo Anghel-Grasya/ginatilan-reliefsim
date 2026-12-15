@@ -146,9 +146,17 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   assert.equal(await read('summaryPacks'), '0 packs');
   await set('availablePacks', '56');
   assert.equal(await read('summaryPacks'), '56 packs');
+  await set('packKg', '0');
+  await click('#nextStep');
+  await assertStep(1, false);
+  assert.equal(await evaluate('document.activeElement.id'), 'packKg');
+  assert.match(await read('packKgError'), /Enter pack mass from 0.1 to 100 kg/);
+  await set('packKg', '12.5');
+  await click('.vehicle-category[data-category="motorcycle"]');
   await click('[name=vehicleType][value=Motorcycle]');
   assert.match(await read('summaryFleet'), /2 × Motorcycle · 10 packs each/);
   assert.equal(await read('fleetCapacity'), '20 packs per dispatch wave');
+  await click('.vehicle-category[data-category="car"]');
   await click('[name=vehicleType][value=Car]');
   assert.match(await read('summaryFleet'), /2 × Car · 30 packs each/);
   await click('#increaseFleet');
@@ -285,7 +293,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   assert.equal(await read('summaryCondition'), 'Interrupted');
   assert.notEqual(await read('conditionHelp'), missingClosures);
 
-  await viewport(1440, 900);
+  await viewport(1366, 768);
   for (const [step, name] of wizardShots.entries()) {
     await selectStep(step);
     await screenshot(`wizard-step-${step + 1}-${name}.png`);
@@ -298,16 +306,36 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   assert.ok(await evaluate("document.getElementById('reviewClosureHelp').hidden"));
   assert.ok(await evaluate("document.getElementById('reviewGISHelp').hidden"));
 
-  for (const [width, height] of [[1920, 1080], [1280, 720], [768, 1024], [430, 932], [375, 812]]) {
+  for (const [width, height] of [[1920, 1080], [1280, 720], [768, 1024], [390, 844], [430, 932], [375, 812]]) {
     const mobile = width <= 430;
     await viewport(width, height, mobile);
     if (width === 1920) await screenshot('simulation-setup-desktop.png');
-    if (width === 375) {
+    if (width === 390) {
       for (const step of [1, 2, 3, 0]) await selectStep(step);
       await screenshot('simulation-setup-mobile.png', true);
     }
   }
   await viewport(1366, 768);
+  await selectStep(1);
+  const actionLayout = await evaluate(`(() => {
+    const step = document.getElementById('reliefResources');
+    const actions = document.querySelector('.wizard > .step-controls');
+    return {contentHeight: step.scrollHeight, contentViewport: step.clientHeight,
+      contentBottom: step.getBoundingClientRect().bottom, actionsTop: actions.getBoundingClientRect().top,
+      actionsBottom: actions.getBoundingClientRect().bottom};
+  })()`);
+  assert.ok(actionLayout.contentHeight > actionLayout.contentViewport);
+  assert.ok(actionLayout.contentBottom <= actionLayout.actionsTop);
+  assert.ok(actionLayout.actionsBottom <= 768);
+  await screenshot('simulation-setup-step2-1366.png');
+  await evaluate("ReliefSimPreferences.save({theme: 'light', accent: 'lavender'})");
+  await call('Page.reload');
+  await waitFor(`location.pathname === '${setupPath}' && (${setupReady})`);
+  assert.deepEqual(await evaluate('[document.documentElement.dataset.theme, document.documentElement.dataset.accent]'),
+    ['light', 'lavender']);
+  await selectStep(1);
+  await screenshot('simulation-setup-light-lavender.png');
+  await evaluate("ReliefSimPreferences.save({theme: 'dark', accent: 'teal'})");
   await selectStep(3);
   await call('Network.setBlockedURLs', {urls: ['https://*', new URL('/api/simulate', baseUrl).href]});
   await click('#runSimulation');
@@ -321,6 +349,8 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
     await click(`[name=strategy][value="${label}"]`);
     await click('#nextStep');
     await assertStep(3);
+    const packKg = Number(await value('packKg'));
+    const terrainModel = await value('travelModel') === 'terrain';
     await click('#runSimulation');
     await waitFor(`location.pathname === '${livePath}' && document.getElementById('playbackStatus')?.dataset.mode === 'ready'`, 90000);
     const run = await evaluate('window.ReliefSimSimulationState.getPreviewRun()');
@@ -329,7 +359,8 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
       body: JSON.stringify({scenario_id: 'gis-planning', graph_sha256: expected.graphId, start: expected.start,
         blocked: expected.blocked, destinations: expected.destinations.map(site => ({
           ...site, id: `synthetic-node-${site.node}`,
-        })), stock: 56, fleet: 2, vehicle: 'car', strategy, pack_kg: 10, terrain_model: true, include_playback: true}),
+        })), stock: 56, pack_kg: packKg, fleet: 2, vehicle: 'car', strategy,
+        include_playback: true, ...(terrainModel ? {terrain_model: true} : {})}),
     });
     assert.equal(python.status, 200);
     assert.deepEqual(run.result, await python.json());

@@ -63,11 +63,12 @@ let world;
 let busy = false;
 
 function renderProgress() {
-    const valid = [0, 1, 2, 3].map(step => {
-        if (step === 2) return Boolean(form.elements.strategy.value);
-        if (step === 3) return false;
-        return fieldChecks.filter(check => check.step === step).every(check => check.isValid());
-    });
+    const valid = [
+        fieldChecks.filter(check => check.step === 0).every(check => check.isValid()),
+        fieldChecks.filter(check => check.step === 1).every(check => check.isValid()),
+        Boolean(form.elements.strategy.value),
+        false,
+    ];
     stepButtons.forEach((button, index) => {
         const active = index === activeStep;
         const completed = !active && confirmedSteps.has(index) && valid[index];
@@ -109,9 +110,9 @@ function focusInvalidField(check) {
 }
 
 function advanceStep() {
-    const check = fieldChecks.find(item => item.step === activeStep && !item.isValid());
-    if (check) {
-        focusInvalidField(check);
+    const invalid = fieldChecks.find(check => check.step === activeStep && !check.isValid());
+    if (invalid) {
+        focusInvalidField(invalid);
         return;
     }
     confirmedSteps.add(activeStep);
