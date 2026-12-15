@@ -48,8 +48,13 @@ def payload_fraction(packs, capacity, pack_kg=REFERENCE_PACK_KG):
     return min(1.0, max(0.0, packs * pack_kg / (capacity * REFERENCE_PACK_KG)))
 
 
-def fuel_litres(vehicle, capacity, packs, route, pack_kg=REFERENCE_PACK_KG):
-    rate, empty_ratio, _ = FUEL_ASSUMPTIONS[vehicle]
+def fuel_litres(vehicle, capacity, packs, route, pack_kg=REFERENCE_PACK_KG,
+                fuel_rate=None, vehicle_category=None):
+    if fuel_rate is None:
+        rate, empty_ratio, _ = FUEL_ASSUMPTIONS[vehicle]
+    else:
+        rate = fuel_rate
+        empty_ratio = .70 if vehicle_category == 'truck' else .90
     load_factor = empty_ratio + (1 - empty_ratio) * payload_fraction(packs, capacity, pack_kg)
     return (rate / 100 * load_factor * route['outbound_fuel_km'],
             rate / 100 * empty_ratio * route['return_fuel_km'])
@@ -86,7 +91,8 @@ class TerrainGrid:
             return z[nw] * (1 - fx - fy) + z[nw + 1] * fx + z[sw] * fy
         return z[sw + 1] * (fx + fy - 1) + z[nw + 1] * (1 - fy) + z[sw] * (1 - fx)
 
-    def profile(self, graph, route, vehicle, base_speed, packs=0, capacity=None, pack_kg=10):
+    def profile(self, graph, route, vehicle, base_speed, packs=0, capacity=None, pack_kg=10,
+               vehicle_category=None):
         elevations = [self.elevation(*graph.nodes[node][:2]) for node in route['nodes']]
         links = [graph.edges[index] for index in route['edges']]
         distances = [0.0]
@@ -109,11 +115,15 @@ class TerrainGrid:
         if capacity is None:
             capacity = VEHICLE_PROFILES.get(vehicle, {}).get('capacity_packs', packs)
         load_fraction = payload_fraction(packs, capacity, pack_kg)
+        category = vehicle_category or (
+            'truck' if vehicle in ('truck', 'elf_van', 'elf_dropside', 'l300', 'six_wheeler')
+            else 'motorcycle' if vehicle == 'motorcycle' else 'car'
+        )
         cargo_penalty = {
             'truck': .18, 'elf_van': .16, 'l300': .12, 'elf_dropside': .17,
             'six_wheeler': .20, 'hilux': .10, 'innova': .08, 'vios': .07,
             'car': .08, 'motorcycle': .05,
-        }.get(vehicle, .12)
+        }.get(vehicle, {'truck': .18, 'car': .08, 'motorcycle': .05}[category])
         outbound_load_factor = 1 - cargo_penalty * load_fraction
         cargo_kg = packs * pack_kg
 
@@ -123,10 +133,9 @@ class TerrainGrid:
             for km, road_class, grade in segments:
                 grade *= direction
                 road_speed, road_fuel = ROAD_FACTORS.get(road_class, (.90, 1.0))
-                vehicle_factor = 'truck' if vehicle in ('truck', 'elf_van', 'elf_dropside', 'l300', 'six_wheeler') else (
-                    'motorcycle' if vehicle == 'motorcycle' else 'car')
+                vehicle_factor = category
                 speed = base_speed * speed_factor(vehicle_factor, grade) * road_speed * load_factor
-                _, _, uphill = FUEL_ASSUMPTIONS[vehicle]
+                uphill = (7 if category == 'truck' else 5 if category == 'car' else 4)
                 grade_fuel = 1 + uphill * grade if grade >= 0 else max(.55, 1 + 2.5 * grade)
                 minutes.append(minutes[-1] + km / speed * 60)
                 fuel_km += km * road_fuel * grade_fuel

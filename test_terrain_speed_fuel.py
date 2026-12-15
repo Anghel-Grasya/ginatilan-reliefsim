@@ -99,6 +99,30 @@ class TerrainSpeedFuelTests(unittest.TestCase):
                 self.assertGreater(result['travel']['average_speed_kph'], 0)
                 self.assertGreater(result['travel']['fuel_l'], 0)
 
+    def test_custom_vehicle_profiles_work_for_every_category(self):
+        for category, vehicle in [('truck', 'custom_truck'), ('car', 'custom_car'),
+                                  ('motorcycle', 'custom_motorcycle')]:
+            with self.subTest(category=category):
+                request = self.request(
+                    vehicle=vehicle,
+                    vehicle_profile={
+                        'label': f'Custom {category}',
+                        'capacity_packs': 10,
+                        'base_speed_kph': 30,
+                        'fuel_l_per_100km': 12,
+                        'tank_litres': 50,
+                        'category': category,
+                    },
+                    stock=10,
+                    destinations=[{'id': 'open', 'node': 2924, 'demand': 10}],
+                    terrain_model=True,
+                )
+                result = simulate(self.graph, request)
+                self.assertEqual(result['delivered'], 10)
+                self.assertEqual(result['vehicle_profiles'][vehicle]['capacity_packs'], 10)
+                self.assertEqual(result['vehicle_profiles'][vehicle]['base_speed_kph'], 30)
+                self.assertGreater(result['travel']['fuel_l'], 0)
+
     def test_fuel_feasibility_is_false_when_tank_capacity_is_exceeded(self):
         request = self.request(stock=2000,
                                destinations=[{'id': 'open', 'node': 2924, 'demand': 2000}],

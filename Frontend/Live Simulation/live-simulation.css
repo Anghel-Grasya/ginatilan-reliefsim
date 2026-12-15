@@ -1,5 +1,8 @@
 #liveRun[hidden], .scene-label[hidden] { display: none; }
 
+.run-scenario { display:flex; align-items:center; gap:8px; }
+.run-scenario svg { width:20px; height:20px; flex:0 0 auto; color:var(--color-accent-bright); }
+
 .setup-link { display: inline-block; margin-bottom: 14px; color: var(--color-accent-bright); }
 #sceneStatus, #runDescription { color: var(--color-muted); }
 #runDescription { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -9,6 +9,9 @@ const nameInput = byId("scenarioName");
 const descriptionInput = byId("scenarioDescription");
 const packsInput = byId("availablePacks");
 const packKgInput = byId("packKg");
+const customPayloadKgInput = byId("customPayloadKg");
+const customSpeedKphInput = byId("customSpeedKph");
+const customFuelLPer100KmInput = byId("customFuelLPer100Km");
 const runButton = byId("runSimulation");
 const decrease = byId("decreaseFleet");
 const increase = byId("increaseFleet");
@@ -28,16 +31,26 @@ const conditionHelp = byId("conditionHelp");
 const defaultConditionHelp = conditionHelp.textContent;
 const reviewClosureHelp = byId("reviewClosureHelp");
 const reviewGISHelp = byId("reviewGISHelp");
-const capacities = {
-    Truck: 100, Elf_van: 140, L300: 60, Elf_dropside: 120, Six_wheeler: 250,
-    Hilux: 45, Innova: 35, Vios: 20, Car: 30, Motorcycle: 10,
-};
 const conditions = {Normal: "Open", Interrupted: "Interrupted", "Under Clearing": "Under Clearing"};
 const strategyLabels = {"Closest-first": "Closest-first", "Highest-need-first": "Highest-unmet-need-first"};
+const customCategory = vehicleType => ({
+    Custom_truck: "truck", Custom_car: "car", Custom_motorcycle: "motorcycle",
+}[vehicleType]);
+const customSelected = () => Boolean(customCategory(form.elements.vehicleType.value));
 const fieldChecks = [
-    { input: nameInput, isValid: () => Boolean(nameInput.value.trim()), message: "Enter a scenario name." },
-    { input: packsInput, isValid: () => packsInput.validity.valid, message: "Enter a whole number from 0 to 100,000." },
-    { input: packKgInput, isValid: () => packKgInput.validity.valid, message: "Enter pack mass from 0.1 to 100 kg." },
+    { step: 0, input: nameInput, isValid: () => Boolean(nameInput.value.trim()), message: "Enter a scenario name." },
+    { step: 1, input: packsInput, isValid: () => packsInput.validity.valid, message: "Enter a whole number from 0 to 100,000." },
+    { step: 1, input: packKgInput, isValid: () => packKgInput.validity.valid, message: "Enter pack mass from 0.1 to 100 kg." },
+    { step: 1, input: customPayloadKgInput, errorId: "customVehicleSpecsError",
+        isValid: () => !customSelected() || (customPayloadKgInput.validity.valid
+            && customPayloadKgInput.valueAsNumber >= packKgInput.valueAsNumber),
+        message: "Enter a usable payload at least as large as one pack." },
+    { step: 1, input: customSpeedKphInput, errorId: "customVehicleSpecsError",
+        isValid: () => !customSelected() || customSpeedKphInput.validity.valid,
+        message: "Enter a custom speed from 1 to 150 km/h." },
+    { step: 1, input: customFuelLPer100KmInput, errorId: "customVehicleSpecsError",
+        isValid: () => !customSelected() || customFuelLPer100KmInput.validity.valid,
+        message: "Enter fuel use from 0.1 to 100 L/100 km." },
 ];
 let {vehicleCount} = stateStore.getState();
 let activeStep = 0;
@@ -45,7 +58,11 @@ let world;
 let busy = false;
 
 function renderProgress() {
-    const valid = [...fieldChecks.map(check => check.isValid()), Boolean(form.elements.strategy.value), false];
+    const valid = [0, 1, 2, 3].map(step => {
+        if (step === 2) return Boolean(form.elements.strategy.value);
+        if (step === 3) return false;
+        return fieldChecks.filter(check => check.step === step).every(check => check.isValid());
+    });
     stepButtons.forEach((button, index) => {
         const active = index === activeStep;
         const completed = !active && confirmedSteps.has(index) && valid[index];
@@ -77,17 +94,17 @@ function showStep(index, focusSection = true) {
 function showFieldError(check, show) {
     if (show) check.input.setAttribute("aria-invalid", "true");
     else check.input.removeAttribute("aria-invalid");
-    byId(`${check.input.id}Error`).textContent = show ? check.message : "";
+    byId(check.errorId ?? `${check.input.id}Error`).textContent = show ? check.message : "";
 }
 
 function focusInvalidField(check) {
-    showStep(fieldChecks.indexOf(check), false);
+    showStep(check.step, false);
     showFieldError(check, true);
     check.input.focus();
 }
 
 function advanceStep() {
-    const check = fieldChecks[activeStep];
+    const check = fieldChecks.find(item => item.step === activeStep && !item.isValid());
     if (check && !check.isValid()) {
         focusInvalidField(check);
         return;
@@ -108,13 +125,31 @@ function setStatus(message, error = false) {
 
 function saveDraft() {
     const vehicleType = form.elements.vehicleType.value;
+    const current = stateStore.getState();
+    const customVehicleSpecs = {...current.customVehicleSpecs};
+    const category = customCategory(vehicleType);
+    if (category) {
+        customVehicleSpecs[category] = {
+            payloadKg: customPayloadKgInput.valueAsNumber,
+            speedKph: customSpeedKphInput.valueAsNumber,
+            fuelLPer100Km: customFuelLPer100KmInput.valueAsNumber,
+        };
+    }
+    const packKg = packKgInput.validity.valid ? packKgInput.valueAsNumber : 10;
+    const profile = stateStore.getVehicleProfile({
+        ...current,
+        vehicleType,
+        packKg,
+        customVehicleSpecs,
+    });
     const patch = {
         scenarioName: nameInput.value,
         scenarioDescription: descriptionInput.value,
         vehicleType,
         vehicleCount,
-        capacityPerVehicle: capacities[vehicleType],
-        packKg: packKgInput.validity.valid ? packKgInput.valueAsNumber : 10,
+        capacityPerVehicle: profile.capacityPacks,
+        customVehicleSpecs,
+        packKg,
         roadCondition: form.elements.roadCondition.value,
         strategy: form.elements.strategy.value,
         terrainModel: form.elements.travelModel.value === "terrain",
@@ -134,7 +169,8 @@ function renderSummary(state) {
     const values = {
         name: state.scenarioName.trim() || "Unnamed scenario",
         condition: conditions[state.roadCondition],
-        fleet: `${state.vehicleCount} × ${state.vehicleType} · ${state.capacityPerVehicle} packs each`,
+        fleet: `${state.vehicleCount} × ${stateStore.getVehicleProfile(state).label} · ` +
+            `${state.capacityPerVehicle} packs each`,
         packs: packsInput.validity.valid ? `${packs.toLocaleString()} packs` : "Enter 0–100,000",
         strategy: strategyLabels[state.strategy],
         travelModel: travelModelLabel(state.terrainModel),
@@ -153,6 +189,7 @@ function renderSummary(state) {
         detail.textContent = nodes[detail.dataset.node];
         detail.hidden = !detail.textContent;
     }
+
     const demand = destinations.reduce((total, site) => total + site.demand, 0);
     const demandLabel = `${demand.toLocaleString()} packs`;
     byId("previewDemand").textContent = demandLabel;
@@ -175,10 +212,57 @@ function renderSummary(state) {
     increase.disabled = busy || state.vehicleCount === 10;
 }
 
+function setVehicleIcon(id, iconName) {
+    const icon = byId(id);
+    icon.setAttribute("data-lucide", iconName);
+    window.lucide?.createIcons?.();
+}
+
+function setCustomInputs(spec) {
+    customPayloadKgInput.value = spec.payloadKg;
+    customSpeedKphInput.value = spec.speedKph;
+    customFuelLPer100KmInput.value = spec.fuelLPer100Km;
+}
+
+function renderVehicleDetails(state) {
+    const profile = stateStore.getVehicleProfile(state);
+    const customSpec = state.customVehicleSpecs[profile.category];
+    setCustomInputs(customSpec);
+    byId("customVehicleSpecs").hidden = !profile.custom;
+    byId("selectedVehicleName").textContent = profile.label;
+    byId("selectedVehicleTag").textContent = profile.custom ? "Editable custom" : "Catalog assumption";
+    byId("selectedPayload").textContent =
+        `${profile.capacityPacks.toLocaleString()} packs · ${profile.payloadKg.toLocaleString()} kg`;
+    byId("selectedSpeed").textContent = `${profile.speedKph.toLocaleString()} km/h`;
+    byId("selectedFuel").textContent = `${profile.fuelLPer100Km.toLocaleString()} L/100 km`;
+    byId("derivedPacks").textContent = profile.capacityPacks.toLocaleString();
+    byId("derivedFleet").textContent = state.fleetCapacity.toLocaleString();
+    const waves = state.availablePacks === 0 ? 0 : Math.ceil(state.availablePacks / state.fleetCapacity);
+    byId("derivedWaves").textContent = waves.toLocaleString();
+    const loadFraction = Math.min(1, state.packKg / 10);
+    const cargoPenalty = {truck: .18, car: .08, motorcycle: .05}[profile.category];
+    const payloadAwareSpeed = profile.speedKph * (1 - cargoPenalty * loadFraction);
+    byId("derivedSpeed").textContent = `${payloadAwareSpeed.toFixed(1)} km/h`;
+    const fuel = profile.fuelLPer100Km * .5 * waves;
+    byId("derivedFuel").textContent = `${fuel.toFixed(1)} L`;
+    document.querySelectorAll(".vehicle-category").forEach(button => {
+        const active = button.dataset.category === profile.category;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+    });
+    document.querySelectorAll(".vehicle-models .vehicle").forEach(label => {
+        label.hidden = label.dataset.category !== profile.category;
+    });
+    setVehicleIcon("selectedVehicleIcon", profile.icon);
+    setVehicleIcon("summaryVehicleIcon", profile.icon);
+}
+
 function syncDraft() {
     confirmedSteps.delete(activeStep);
     setStatus("");
-    renderSummary(saveDraft());
+    const state = saveDraft();
+    renderSummary(state);
+    renderVehicleDetails(state);
     renderProgress();
 }
 
@@ -195,10 +279,28 @@ function applyDraft(state) {
 }
 
 form.addEventListener("input", event => {
+    if (event.target.name === "vehicleType") return;
     const check = fieldChecks.find(field => field.input === event.target);
     if (check?.input.hasAttribute("aria-invalid")) showFieldError(check, !check.isValid());
     syncDraft();
 });
+
+form.querySelectorAll('input[name="vehicleType"]').forEach(input => input.addEventListener("change", () => {
+    const category = customCategory(input.value);
+    if (category) setCustomInputs(stateStore.getState().customVehicleSpecs[category]);
+    syncDraft();
+}));
+
+document.querySelectorAll(".vehicle-category").forEach(button => button.addEventListener("click", () => {
+    const first = [...document.querySelectorAll(`.vehicle[data-category="${button.dataset.category}"] input`)]
+        .find(input => !input.disabled);
+    if (first) {
+        first.checked = true;
+        const category = customCategory(first.value);
+        if (category) setCustomInputs(stateStore.getState().customVehicleSpecs[category]);
+        syncDraft();
+    }
+}));
 
 decrease.addEventListener("click", () => {
     vehicleCount--;
@@ -333,6 +435,8 @@ window.addEventListener("pageshow", event => {
     if (event.persisted) window.location.reload();
 });
 applyDraft(stateStore.getState());
-renderSummary(saveDraft());
+const initialState = saveDraft();
+renderSummary(initialState);
+renderVehicleDetails(initialState);
 showStep(0, false);
 initializeMap();
