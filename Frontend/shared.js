@@ -1,7 +1,10 @@
 (() => {
     const key = "reliefsim.preferences";
+    const accents = ["teal", "ocean", "lavender", "amber"];
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     const normalize = value => ({
         theme: value?.theme === "light" ? "light" : "dark",
+        accent: accents.includes(value?.accent) ? value.accent : "teal",
         reducedMotion: value?.reducedMotion === true,
     });
     let preferences = normalize();
@@ -13,10 +16,12 @@
 
     function applyPreferences() {
         document.documentElement.dataset.theme = preferences.theme;
-        document.documentElement.dataset.motion = preferences.reducedMotion ? "reduced" : "normal";
+        document.documentElement.dataset.accent = preferences.accent;
+        document.documentElement.dataset.motion = preferences.reducedMotion || reducedMotion.matches ? "reduced" : "normal";
     }
 
     applyPreferences();
+    reducedMotion.addEventListener("change", applyPreferences);
     window.ReliefSimPreferences = Object.freeze({
         read: () => ({ ...preferences }),
         save(value) {
@@ -66,6 +71,20 @@
             });
             mobile.addEventListener("change", () => setOpen(false));
             document.body.classList.add("nav-enhanced");
+        }
+        const project = document.querySelector(".project-menu");
+        if (project) {
+            const closeOutside = event => {
+                if (!project.contains(event.target)) project.open = false;
+            };
+            document.addEventListener("pointerdown", closeOutside);
+            document.addEventListener("focusin", closeOutside);
+            document.addEventListener("keydown", event => {
+                if (event.key === "Escape" && project.open) {
+                    project.open = false;
+                    project.querySelector("summary").focus();
+                }
+            });
         }
         window.lucide?.createIcons();
     });

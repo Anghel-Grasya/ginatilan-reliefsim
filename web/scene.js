@@ -600,8 +600,13 @@ export class GISScene {
   followVehicle(id) {
     if (!this.vehicles.has(id)) return;
     this.cameraMotion = null;
+    if (this.view !== 'follow') {
+      this.controls.update();
+      this.followSnapshot = {...this.cameraPose(), view: this.view};
+    }
     this.followed = id;
     this.view = 'follow';
+    this.onFollowChange?.(true);
     this.controls.enabled = false;
     this.camera.zoom = Math.min(85, this.fittedHalfHeight / 148);
     this.camera.updateProjectionMatrix();
@@ -624,7 +629,25 @@ export class GISScene {
     this.camera.lookAt(target);
   }
 
+  stopFollowing() {
+    if (this.view !== 'follow') return;
+    const snapshot = this.followSnapshot;
+    this.followSnapshot = null;
+    this.followed = null;
+    this.controls.enabled = true;
+    this.view = snapshot.view;
+    this.camera.position.copy(snapshot.position);
+    this.controls.target.copy(snapshot.target);
+    this.camera.zoom = snapshot.zoom;
+    this.camera.updateProjectionMatrix();
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
+    this.onFollowChange?.(false);
+    this.requestRender();
+  }
+
   freeOrbit() {
+    this.stopFollowing();
     this.cameraMotion = null;
     this.view = 'orbit';
     this.followed = null;
@@ -700,6 +723,8 @@ export class GISScene {
     this.cameraMotion = null;
     this.controls.enabled = true;
     this.followed = null;
+    this.followSnapshot = null;
+    this.onFollowChange?.(false);
     this.controls.reset();
     this.controls.target.copy(this.center);
     const offset = mode === 'top' ? new THREE.Vector3(0, 2, 0.000001)

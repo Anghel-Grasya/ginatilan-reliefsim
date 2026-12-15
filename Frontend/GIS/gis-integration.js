@@ -129,6 +129,13 @@ function renderItemDetails() {
             ["Route", row.querySelector(".receiver-route").textContent]);
         const result = row.querySelector(".receiver-result").textContent;
         if (result) rows.push(["Deliveries", result]);
+    } else if (site.node === selection.start) {
+        const state = store.getState();
+        rows.push(["Assumed stock", number(state.availablePacks) + " packs"],
+            ["Fleet capacity", number(state.fleetCapacity) + " packs per wave"],
+            ["Receivers", selection.destinations.map((dest, i) => receiverName(i, dest)).join(", ") || "None selected"]);
+        const run = recentResult();
+        if (run) rows.push(["Last matching run", number(run.delivered) + " delivered · " + number(run.unused_stock) + " left in stock"]);
     }
     const name = kind === "depot" ? candidateName(index, site) : receiverName(index, site);
     showItemDetails(name, rows, "Edit " + kind, () => selectRow(row.id));

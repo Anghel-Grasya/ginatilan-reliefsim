@@ -33,3 +33,61 @@
 .switch-row input { width: 42px; min-height: 24px; height: 24px; flex: 0 0 42px; margin: 0; accent-color: var(--color-accent); cursor: pointer; }
 .settings-status { max-width: 820px; margin: 14px 2px; color: var(--color-muted); font-size: 12px; }
 @media (max-width: 650px) { .setting-card { grid-template-columns: 1fr; gap: 12px; padding: 16px; } .theme-options { grid-template-columns: 1fr; } .theme-preview { height: 92px; } }
+.accent-picker { min-width: 0; margin: 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--color-border); }
+.accent-picker legend { margin-bottom: 3px; color: var(--color-text); font-size: 14px; font-weight: 600; }
+.field-help { margin: 0 0 10px; color: var(--color-muted); font-size: 12px; }
+.accent-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.accent-choice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-field); color: var(--color-text); cursor: pointer; font: inherit; text-align: left; transition: border-color .18s ease, background-color .18s ease, transform .18s ease; }
+.accent-choice:hover { transform: translateY(-1px); border-color: var(--color-border-strong); background: var(--color-panel-raised); }
+.accent-choice:focus-visible { outline: 2px solid var(--color-accent-bright); outline-offset: 3px; }
+.accent-choice.selected { border-color: var(--option-accent); background: color-mix(in srgb, var(--option-accent) 8%, var(--color-field)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--option-accent) 28%, transparent); }
+.accent-choice[data-accent-option="teal"] { --option-accent: #20e6c3; }
+.accent-choice[data-accent-option="ocean"] { --option-accent: #82b8e6; }
+.accent-choice[data-accent-option="lavender"] { --option-accent: #b4a7e0; }
+.accent-choice[data-accent-option="amber"] { --option-accent: #dfbd7b; }
+.accent-swatch { width: 28px; height: 28px; border-radius: 8px; background: var(--option-accent); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%), 0 2px 8px color-mix(in srgb, var(--option-accent) 25%, transparent); }
+.accent-choice-copy { display: grid; min-width: 0; gap: 2px; }
+.accent-choice-copy strong { color: var(--color-text); font-size: 13px; }
+.accent-choice-copy small { overflow: hidden; color: var(--color-muted); font-size: 11px; font-weight: 400; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.accent-check { display: grid; width: 20px; height: 20px; place-items: center; border: 1px solid var(--color-border-strong); border-radius: 50%; color: transparent; }
+.accent-check svg { width: 12px; height: 12px; }
+.accent-choice.selected .accent-check { border-color: var(--option-accent); background: var(--option-accent); color: var(--color-accent-ink); }
+.info-setting { grid-template-columns: 1fr; }
+.info-setting a { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; color: var(--color-accent-bright); font-weight: 600; text-decoration: none; }
+.info-setting a svg { width: 15px; height: 15px; }
+.info-setting a:hover { text-decoration: underline; }
+.setting-actions { display: grid; justify-items: start; gap: 8px; }
+.setting-actions p { margin: 0; color: var(--color-muted); font-size: 11px; line-height: 1.45; }
+.reset-button { display: inline-flex; align-items: center; gap: 8px; border-color: color-mix(in srgb, #e87979 45%, var(--color-border)); background: color-mix(in srgb, #e87979 10%, var(--color-field)); color: #f2a5a5; }
+.reset-button:hover { border-color: #e87979; background: color-mix(in srgb, #e87979 18%, var(--color-field)); color: #ffc2c2; }
+.reset-button:focus-visible { outline-color: #e87979; }
+.reset-button svg { width: 16px; height: 16px; }
+.reset-dialog { width: min(460px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--color-border-strong); border-radius: 16px; background: var(--color-panel); color: var(--color-text); box-shadow: 0 24px 80px rgb(0 0 0 / 45%); }
+.reset-dialog::backdrop { background: rgb(1 8 12 / 76%); backdrop-filter: blur(3px); }
+.reset-dialog-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; padding: 24px; }
+.reset-dialog-icon { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid rgb(232 121 121 / 35%); border-radius: 12px; background: rgb(232 121 121 / 10%); color: #f2a5a5; }
+.reset-dialog-icon svg { width: 21px; height: 21px; }
+.reset-dialog-copy { min-width: 0; }
+.reset-dialog-eyebrow { margin: 1px 0 4px; color: #f2a5a5; font-size: 10px; font-weight: 700; letter-spacing: .1em; }
+.reset-dialog h2 { margin: 0; font-size: 19px; line-height: 1.3; }
+.reset-dialog-copy > p:not(.reset-dialog-eyebrow):not(.reset-dialog-note) { margin: 10px 0 0; color: var(--color-muted); font-size: 13px; line-height: 1.5; }
+.reset-dialog ul { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; color: var(--color-text); font-size: 12px; list-style: none; }
+.reset-dialog li { position: relative; padding-left: 17px; }
+.reset-dialog li::before { position: absolute; top: .55em; left: 2px; width: 5px; height: 5px; border-radius: 50%; background: #e87979; content: ""; }
+.reset-dialog-note { margin: 12px 0 0; color: var(--color-subtle); font-size: 11px; }
+.reset-dialog-actions { display: flex; grid-column: 1 / -1; justify-content: flex-end; gap: 10px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--color-border); }
+.dialog-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 92px; }
+.dialog-button svg { width: 15px; height: 15px; }
+.dialog-button-secondary { border-color: var(--color-border-strong); background: transparent; color: var(--color-text); }
+.dialog-button-secondary:hover { background: var(--color-panel-raised); }
+.dialog-button-danger { border-color: #e87979; background: #c95f68; color: #fff7f7; }
+.dialog-button-danger:hover { border-color: #f29a9a; background: #dc7078; }
+.reset-button, .reset-button:hover { color: var(--color-error); }
+.reset-dialog { margin: auto; }
+.reset-dialog-note, .reset-dialog-copy p { color: var(--color-muted); }
+.reset-dialog-copy h2 { color: var(--color-text); }
+@media (max-width: 540px) {
+    .accent-options { grid-template-columns: 1fr; }
+    .reset-dialog-card { display: block; padding: 16px; }
+    .reset-dialog-actions { flex-wrap: wrap; margin-top: 14px; }
+}

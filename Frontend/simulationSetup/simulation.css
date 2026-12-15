@@ -260,7 +260,11 @@
 .swatch { display: inline-block; width: 13px; height: 3px; border-radius: 5px; }
 .swatch.road { background: #ced9ca; }
 .swatch.boundary { background: #85bd78; }
-.swatch.route, .swatch.warehouse { background: #20e6c3; }
+.swatch.route, .swatch.warehouse { background: var(--color-accent-bright); }
+html[data-theme="light"] .swatch.road { background: #758c83; }
+html[data-theme="light"] .swatch.boundary { background: #52866c; }
+html[data-theme="light"] .swatch.blocked { background: #c8432b; }
+html[data-theme="light"] .swatch.receiver { background: #ad4963; }
 .swatch.blocked { background: #ff8b65; }
 .swatch.receiver { background: #fba0b6; }
 .swatch.warehouse, .swatch.receiver { width: 8px; height: 8px; }

@@ -82,6 +82,16 @@ export async function reviewUI({call, evaluate, waitFor, baseUrl, out}) {
     for (const [index, path] of pages.entries()) {
       await go(path);
       await verifySidebar(path, mobile);
+      if (index < 6) {
+        if (mobile) await click('.nav-backdrop');
+        await evaluate("document.querySelector('.project-menu summary').focus()");
+        await click('.project-menu summary');
+        assert.ok(await evaluate("document.querySelector('.project-menu').open"));
+        await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+        await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+        const afterEscape = await evaluate("({open: document.querySelector('.project-menu').open, focused: document.activeElement.matches('.project-menu summary')})");
+        assert.deepEqual(afterEscape, {open: false, focused: true}, path + ' at ' + width);
+      }
       await reload(path);
       await verifySidebar(path, mobile);
       if (path === pages[0] || path === pages[7]) await shot(`ui-${index}-${width}.png`);
@@ -98,6 +108,7 @@ export async function reviewUI({call, evaluate, waitFor, baseUrl, out}) {
   }
 
   await go(pages[7]);
+  await click('[data-accent-option=lavender]');
   await click('[data-theme-option=light]');
   await click('#reducedMotion');
   assert.equal(await evaluate("document.getElementById('settingsStatus').textContent"), 'Preferences saved.');
@@ -105,6 +116,7 @@ export async function reviewUI({call, evaluate, waitFor, baseUrl, out}) {
   assert.ok(await evaluate("document.querySelector('[data-theme-option=light][aria-pressed=true]') && document.getElementById('reducedMotion').checked"));
   for (const path of pages) {
     await go(path);
+    await waitFor("document.documentElement.dataset.accent === 'lavender' && getComputedStyle(document.body).backgroundColor === 'rgb(243, 247, 248)'");
     const style = await evaluate(`({
       scheme: getComputedStyle(document.documentElement).colorScheme,
       body: getComputedStyle(document.body).backgroundColor,
@@ -119,7 +131,7 @@ export async function reviewUI({call, evaluate, waitFor, baseUrl, out}) {
   await shot('ui-settings-light-mobile.png');
   await click('[data-theme-option=dark]');
   await click('#reducedMotion');
-  assert.deepEqual(await evaluate('window.ReliefSimPreferences.read()'), {theme: 'dark', reducedMotion: false});
+  assert.deepEqual(await evaluate('window.ReliefSimPreferences.read()'), {theme: 'dark', accent: 'lavender', reducedMotion: false});
 
   await click('.menu-toggle');
   await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});

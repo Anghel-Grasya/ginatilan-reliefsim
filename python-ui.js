@@ -213,9 +213,14 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     player.setSpeed(Number($('playSpeed').value));
     render();
   };
+  const followLabel = $('viewFollow').textContent;
+  scene.onFollowChange = active => {
+    text('viewFollow', active ? 'Stop following' : followLabel);
+  };
   $('viewFollow').onclick = () => {
     selectSimulationView();
-    scene.followVehicle(Number($('followVehicle').value));
+    if (scene.view === 'follow') scene.stopFollowing();
+    else scene.followVehicle(Number($('followVehicle').value));
   };
   $('followVehicle').onchange = () => {
     if (scene.view === 'follow') scene.followVehicle(Number($('followVehicle').value));

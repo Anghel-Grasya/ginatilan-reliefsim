@@ -367,5 +367,25 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await waitFor('location.pathname.endsWith("/simulation.html") && document.getElementById("scenarioName")?.value === "Ginatilan road interruption"');
   assert.equal(await value('scenarioName'), 'Ginatilan road interruption');
   assert.equal(await evaluate('ReliefSimSimulationState.getPreviewRuns().length'), 2);
+  await call('Page.navigate', {url: new URL('/', baseUrl).href});
+  await waitFor("document.querySelectorAll('#recentSimulationBody a').length === 2");
+  assert.match(await read('latestRunNote'), /56 of 125 packs delivered.*69 unmet/);
+  assert.ok(await evaluate("ReliefSimSimulationState.getPreviewRuns().every(run => Number.isFinite(Date.parse(run.savedAt)))"));
+  await click('#recentSimulationBody tr:last-child a');
+  await waitFor("document.getElementById('comparisonContent')?.hidden === false");
+  assert.equal(await value('selB'), '1');
+  await click('.sidebar a[href="/Frontend/settings.html"]');
+  await waitFor("document.getElementById('resetAll') && document.readyState === 'complete'");
+  await click('[data-accent-option=ocean]');
+  await click('#resetAll');
+  await click('#cancelReset');
+  assert.equal(await evaluate('ReliefSimSimulationState.getPreviewRuns().length'), 2);
+  await click('#resetAll');
+  await click('#confirmReset');
+  assert.ok(await evaluate(`!ReliefSimSimulationState.hasSavedSetup() && !ReliefSimSimulationState.getPreviewRun()
+    && !ReliefSimSimulationState.getPreviewRuns().length && ReliefSimPreferences.read().accent === 'ocean'`));
+  await call('Page.navigate', {url: new URL('/', baseUrl).href});
+  await waitFor("document.getElementById('simulationRuns')?.textContent === '0'");
+  assert.ok(await evaluate("document.getElementById('loadScenarioBtn').hidden && document.documentElement.dataset.accent === 'ocean'"));
   return {dashboard, wizardSteps: panels, viewports: allWidths, gis: expected, runs, links};
 }

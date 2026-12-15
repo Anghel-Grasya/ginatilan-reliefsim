@@ -226,6 +226,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await tap(await markerPoint("#sceneLabels button[data-short-name='W']"), 'right');
   await waitFor("document.getElementById('gisItemDetails').textContent.includes('Active dispatch depot')");
   assert.match(await read('gisItemDetails'), new RegExp('Road node' + start));
+  assert.match(await read('gisItemDetails'), /Assumed stock300 packs.*Fleet capacity200 packs per wave/);
 
   const change = (selector, value, event = 'input') => evaluate(`(() => {
     const input = document.querySelector(${JSON.stringify(selector)});

@@ -38,6 +38,11 @@ class APITests(unittest.TestCase):
         connection.close()
         return status, header, data
 
+    def test_frontend_assets_revalidate_after_updates(self):
+        for path in ('/Frontend/settings.html', '/Frontend/shared.css', '/Frontend/gis-planning.js', '/web/playback.mjs'):
+            status, cache, _ = self.request(path, response_header='Cache-Control')
+            self.assertEqual((status, cache), (200, 'no-cache'))
+
     def test_world_contract(self):
         status, _, data = self.request('/api/world')
         world = json.loads(data)

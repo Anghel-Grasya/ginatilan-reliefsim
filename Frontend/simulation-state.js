@@ -213,7 +213,8 @@
             };
         },
         savePreviewRun(run) {
-            sessionStorage.setItem(runKey, JSON.stringify(run));
+            const savedRun = {...run, savedAt: new Date().toISOString()};
+            sessionStorage.setItem(runKey, JSON.stringify(savedRun));
             const comparisonRecord = saved => ({
                 ...saved,
                 result: {
@@ -224,7 +225,7 @@
                     },
                 },
             });
-            const runs = [run, ...this.getPreviewRuns()]
+            const runs = [savedRun, ...this.getPreviewRuns()]
                 .filter(saved => Array.isArray(saved?.result?.playback?.events))
                 .slice(0, 5)
                 .map(comparisonRecord);
@@ -242,6 +243,19 @@
             }
         },
         updateScenario,
+        resetAll() {
+            let cleared = true;
+            for (const [storage, key] of [["localStorage", storageKey], ["sessionStorage", runKey], ["sessionStorage", runsKey]]) {
+                try {
+                    window[storage].removeItem(key);
+                } catch {
+                    cleared = false;
+                }
+            }
+            current = normalize(defaults);
+            emit();
+            return cleared;
+        },
         updateVehicleCount: vehicleCount => updateScenario({ vehicleCount }),
         updateRoadCondition: roadCondition => updateScenario({ roadCondition }),
         updateSelectedRoute: selectedRoute => updateScenario({ selectedRoute }),
