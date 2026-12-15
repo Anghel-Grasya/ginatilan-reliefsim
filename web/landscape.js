@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {terrainSampler} from './terrain.mjs';
+import {drapePolygon, terrainSampler} from './terrain.mjs';
 
 async function loadGIS(file) {
   const response = await fetch(new URL('../assets/gis/' + file, import.meta.url));
@@ -60,7 +60,150 @@ export async function loadLandscape(world, message, {includeBuildings = true} = 
   return {terrain, sample, texture, buildings: buildingsResult.value ?? {features: []}};
 }
 
-export function buildVegetation(grid, image, points, edges, footprints, sample, town) {
+// A hipped metal roof stays inside the mapped ring. Keep the ridge at the
+// assumed total height, even where the foundation crosses sloping terrain.
+export function addHouse(ring, base, roofY, height, index, tags, vertices, colors) {
+  const corners = ring.slice(0, -1).map(([x, , z]) => new THREE.Vector3(x, 0, z));
+  const turns = corners.map((p, i) => {
+    const a = corners[(i + 1) % 4], b = corners[(i + 2) % 4];
+    return (a.x - p.x) * (b.z - a.z) - (a.z - p.z) * (b.x - a.x);
+  });
+  if (!turns.every(turn => turn * turns[0] > 0)) return false;
+  if (turns[0] > 0) corners.reverse();
+  if (corners[0].distanceTo(corners[1]) < corners[1].distanceTo(corners[2])) {
+    corners.push(corners.shift());
+  }
+  const [a, b, c, d] = corners;
+  const length = a.distanceTo(b), width = a.distanceTo(d);
+  const eave = roofY - Math.min(width * .23, height * .36, 3.2);
+  const inset = Math.min(.42, width * .35 / length);
+  const west = a.clone().lerp(d, .5), east = b.clone().lerp(c, .5);
+  const left = west.clone().lerp(east, inset).setY(roofY);
+  const right = east.clone().lerp(west, inset).setY(roofY);
+  const metal = ['#ae5440', '#778f95', '#537988', '#b0ada1', '#827d73', '#904640', '#598277'];
+  const wall = new THREE.Color(['#e5d8b9', '#d6d5c9', '#c2d3be', '#d3b79a'][index % 4]);
+  const roof = new THREE.Color(metal[index % metal.length]);
+  const trim = new THREE.Color('#594d40'), window = new THREE.Color('#31494e');
+  const sill = new THREE.Color('#e8ddc1');
+  const face = (color, p, q, r, s) => {
+    for (const point of s ? [p,q,r,p,r,s] : [p,q,r]) {
+      vertices.push(point.x, point.y, point.z);
+      colors.push(color.r, color.g, color.b);
+    }
+  };
+  for (const p of corners) p.y = eave;
+  face(roof, a, b, right, left);
+  face(roof, b, c, right);
+  face(roof, c, d, left, right);
+  face(roof, d, a, left);
+
+  const open = tags.building === 'roof' || tags.leisure === 'sports_hall';
+  const school = tags.building === 'school';
+  for (const [i, p] of corners.entries()) {
+    const q = corners[(i + 1) % 4], span = p.distanceTo(q);
+    const normal = new THREE.Vector3(p.z - q.z, 0, q.x - p.x).normalize();
+    const point = (t, y, offset) => p.clone().lerp(q, t).setY(y).addScaledVector(normal, offset);
+    const panel = (color, start, end, low, high, offset) =>
+      face(color, point(start, low, offset), point(end, low, offset),
+        point(end, high, offset), point(start, high, offset));
+    if (open) {
+      panel(wall, 0, Math.min(.15, .35 / span), base, eave, 0);
+    } else {
+      const floor = eave - Math.min(3.25, height * .58);
+      panel(wall.clone().multiplyScalar(.63), 0, 1, base, floor, 0);
+      panel(wall, 0, 1, floor, eave, 0);
+      const bays = Math.min(10, Math.floor(span / (school ? 2.6 : 3.4)));
+      for (let j = 0; j < bays; j++) {
+        const door = i === 0 && j === Math.floor(bays / 2);
+        const start = (j + .23) / bays, end = (j + .77) / bays;
+        const bottom = door ? floor : eave - 2.08;
+        panel(door ? trim : window, start, end, bottom, eave - .83, .045);
+        if (!door) {
+          panel(sill, start, end, bottom - .1, bottom, .065);
+          panel(trim, start, end, bottom + .74, bottom + .81, .065);
+        }
+      }
+    }
+    panel(trim, 0, 1, eave - .26, eave, .035);
+    // Narrow standing seams follow the fall of the two long roof faces.
+    if (i % 2 === 0) {
+      const ridge = i === 0 ? left : right, far = i === 0 ? right : left;
+      const seam = roof.clone().multiplyScalar(.65);
+      const count = Math.min(20, Math.ceil(length / 1.15));
+      for (let j = 1; j < count; j++) {
+        const t = j / count;
+        if (t <= inset || t >= 1 - inset) continue;
+        const u = (t - inset) / (1 - 2 * inset);
+        face(seam, point(t, eave + .025, 0), point(t + .06 / span, eave + .025, 0),
+          ridge.clone().lerp(far, u + .06 / ridge.distanceTo(far)).setY(roofY + .025),
+          ridge.clone().lerp(far, u).setY(roofY + .025));
+      }
+    }
+  }
+  return true;
+}
+
+// Small baked contact patches work beyond the town shadow camera, too.
+// Drape each patch on the DEM triangles so none hover on a grade.
+export function groundShadows(grid, footprints, trees) {
+  const positions = [], uv = [];
+  function patch(x, z, radiusX, radiusZ, strength) {
+    const corners = [[x-radiusX,z-radiusZ], [x+radiusX,z-radiusZ],
+      [x+radiusX,z+radiusZ], [x-radiusX,z+radiusZ]];
+    for (const [px, py, pz] of drapePolygon(corners, grid, .04)) {
+      positions.push(px, py, pz);
+      uv.push((px-x) / radiusX, (pz-z) / radiusZ, strength);
+    }
+  }
+  for (const ring of footprints) {
+    const box = new THREE.Box3().setFromArray(ring.flat());
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    patch(center.x + 1.5, center.z + 2, size.x * .65 + 3, size.z * .65 + 3, .64);
+  }
+  for (const [x, , z, height] of trees) {
+    patch(x + height * .31, z + height * .39, height * .57, height * .66, .52);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('shade', new THREE.Float32BufferAttribute(uv, 3));
+  return new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 shade;
+      varying vec3 patchCoord;
+      void main() {
+        patchCoord = shade;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `varying vec3 patchCoord;
+      void main() {
+        float alpha = patchCoord.z * (1. - smoothstep(.23, 1., dot(patchCoord.xy, patchCoord.xy)));
+        gl_FragColor = vec4(.045, .079, .066, alpha);
+      }`,
+  }));
+}
+
+// Low-poly coconut-style fronds, shared across the entire landscape.
+function palmCrown() {
+  const vertices = [];
+  for (let i = 0; i < 11; i++) {
+    const angle = i * 2.4, x = Math.sin(angle), z = Math.cos(angle);
+    const leaf = (reach, height, width) => [x*reach - z*width, height, z*reach + x*width];
+    const rise = i % 3 * .06;
+    const root = leaf(0, 0, 0), tip = leaf(.42 - rise, rise * 1.9 - .14, 0);
+    const mid = leaf(.19, .12 + rise, 0);
+    for (const side of [-1, 1]) {
+      const edge = leaf(.19, .07 + rise, side * .068);
+      vertices.push(...root, ...mid, ...edge, ...mid, ...tip, ...edge);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+export function buildVegetation(grid, image, points, edges, footprints, sample, town, rural = false) {
   const raster = document.createElement('canvas');
   raster.width = raster.height = 384;
   const context = raster.getContext('2d', {willReadFrequently: true});
@@ -80,10 +223,10 @@ export function buildVegetation(grid, image, points, edges, footprints, sample, 
   };
   for (const [a, b] of edges) {
     const [x, , z] = points[a], [endX, , endZ] = points[b];
-    const steps = Math.ceil(Math.hypot(endX - x, endZ - z) / spacing);
+    const steps = Math.ceil(Math.hypot(endX - x, endZ - z) / (rural ? 8 : spacing));
     for (let step = 0; step <= steps; step++) {
       const t = step / Math.max(1, steps), px = x + (endX - x) * t, pz = z + (endZ - z) * t;
-      reserve(px, pz, px, pz, 19);
+      reserve(px, pz, px, pz, rural ? 22 : 19);
     }
   }
   for (const ring of footprints) {
@@ -127,6 +270,17 @@ export function buildVegetation(grid, image, points, edges, footprints, sample, 
       (z + dz / 2 + dx * offset - grid.z) / depth, 0.8);
   }
 
+  // Small irregular groups on green slopes use the same exclusion grid.
+  if (rural) {
+    for (const [x, , z] of sites.slice().reverse()) {
+      if (sites.length >= 2450) break;
+      addTree((x - grid.x + random() * 40 - 20) / width,
+        (z - grid.z + random() * 40 - 20) / depth, .8);
+    }
+  }
+  const palms = rural ? new THREE.InstancedMesh(palmCrown(),
+    new THREE.MeshLambertMaterial({side: THREE.DoubleSide}), sites.length) : null;
+  let palmCount = 0, crownCount = 0;
   const canopy = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0),
     new THREE.MeshLambertMaterial(), sites.length);
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.62, 1, 5),
@@ -135,19 +289,38 @@ export function buildVegetation(grid, image, points, edges, footprints, sample, 
   const colors = ['#385c32', '#436a3e', '#507243', '#2d553b'].map(color => new THREE.Color(color));
   sites.forEach(([x, y, z, height, variant], i) => {
     instance.rotation.y = variant * Math.PI * 2;
-    instance.position.set(x, y + height * 0.29, z);
-    instance.scale.set(1, height * 0.58, 1);
+    const palm = palms && variant < .34;
+    const trunkHeight = height * (palm ? .85 : .58);
+    // Seat the trunk below the downhill edge of its base on sloped terrain.
+    const rootDepth = rural ? .65 : 0;
+    instance.position.set(x, y + (trunkHeight - rootDepth) / 2, z);
+    instance.scale.set(palm ? .51 : 1, trunkHeight + rootDepth, palm ? .51 : 1);
     instance.updateMatrix();
     trunk.setMatrixAt(i, instance.matrix);
+    if (palm) {
+      instance.position.y = y + trunkHeight;
+      instance.scale.setScalar(height);
+      instance.updateMatrix();
+      palms.setMatrixAt(palmCount, instance.matrix);
+      palms.setColorAt(palmCount++, colors[i % colors.length]);
+      return;
+    }
     instance.position.y = y + height * 0.69;
     instance.scale.set(height * 0.35, height * 0.4, height * 0.35);
     instance.updateMatrix();
-    canopy.setMatrixAt(i, instance.matrix);
-    canopy.setColorAt(i, colors[Math.floor(variant * colors.length)]);
+    canopy.setMatrixAt(crownCount, instance.matrix);
+    canopy.setColorAt(crownCount++, colors[Math.floor(variant * colors.length)]);
   });
   canopy.name = 'Illustrative tree canopy';
   trunk.name = 'Illustrative tree trunks';
-  return {meshes: [canopy, trunk], count: sites.length};
+  const meshes = [canopy, trunk];
+  if (palms) {
+    canopy.count = crownCount;
+    palms.count = palmCount;
+    meshes.push(palms);
+    for (const mesh of meshes) mesh.castShadow = true;
+  }
+  return {meshes, count: sites.length, sites};
 }
 
 // Subtle, neutral grain under magnification. Hardware mipmaps average it out
@@ -166,15 +339,49 @@ function addSurfaceGrain(meshes) {
   grain.generateMipmaps = true;
   grain.needsUpdate = true;
   for (const mesh of meshes) {
+    const pavement = mesh.geometry.hasAttribute('roadEnds');
+    if (pavement) mesh.material.defines.USE_ROAD_ENDS = 1;
     mesh.material.onBeforeCompile = shader => {
       shader.uniforms.surfaceGrain = {value: grain};
-      shader.vertexShader = 'varying vec2 ground;\n' + shader.vertexShader.replace(
-        '#include <begin_vertex>', '#include <begin_vertex>\n ground = position.xz;');
-      shader.fragmentShader = 'uniform sampler2D surfaceGrain; varying vec2 ground;\n' +
+      shader.vertexShader = `
+        varying vec2 ground, edge;
+        #ifdef USE_ROAD_ENDS
+          attribute vec2 roadEnds;
+          varying vec2 ends;
+        #endif
+      ` + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        ground = position.xz; edge = uv;
+        #ifdef USE_ROAD_ENDS
+          ends = roadEnds;
+        #endif
+      `);
+      shader.fragmentShader = 'uniform sampler2D surfaceGrain; varying vec2 ground, edge, ends;\n' +
         shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
           float fine = texture2D(surfaceGrain, ground / 48.).r - .5;
           float broad = texture2D(surfaceGrain, ground / 390.).r - .5;
-          diffuseColor.rgb *= 1. + .28 * fine + .14 * broad;`);
+          float grit = texture2D(surfaceGrain, ground / 9.).r - .5;
+          #ifdef USE_ROAD_GRAIN
+            // Shoulder UVs run from the pavement to the terrain. Pavement UVs
+            // measure signed distance from the mapped centreline in half-widths.
+            if (edge.y == 0.) {
+              diffuseColor.rgb *= (1.16 - .56 * edge.x) * (1. + .86 * fine + .6 * grit + .44 * broad);
+            } else {
+              float margin = (1. - abs(edge.x)) * edge.y + .36 * fine + .18 * grit;
+              float wear = smoothstep(.05, .4, abs(abs(edge.x) - .53));
+              #ifdef USE_ROAD_ENDS
+                // No verge or wheel tracks across the middle of a junction.
+                float join = 1. - smoothstep(0., 4., min(ends.x, ends.y));
+                float closeView = 1. - smoothstep(.25, .45, diffuseColor.r);
+                diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.137,.143,.135), join * closeView);
+                margin += join;
+                wear = mix(wear, .65, join);
+              #endif
+              diffuseColor.rgb *= .9 + .15 * wear + .36 * fine + .24 * grit + .31 * broad;
+              diffuseColor.rgb = mix(vec3(.23,.198,.14), diffuseColor.rgb, smoothstep(.0,.65,margin));
+            }
+          #else
+            diffuseColor.rgb *= 1. + .44 * fine + .28 * broad + .26 * grit;
+          #endif`);
     };
   }
 }
@@ -207,11 +414,13 @@ export function lightLandscape(view) {
   sky.renderOrder = -10;
   scene.add(sky);
   scene.fog = new THREE.Fog('#c2dce1', 1000, 20000);
-  scene.children.find(light => light.isHemisphereLight).intensity = 1.35;
+  scene.children.find(light => light.isHemisphereLight).intensity = 1.67;
   sun.color.set('#fff0ce');
-  sun.intensity = 3.65;
+  sun.intensity = 3.25;
   sun.position.copy(sun.target.position).add(new THREE.Vector3(-740, 630, -930));
   if (!grid) return;
+  view.scenery.add(groundShadows(grid, view.buildingFootprints ?? [], view.treeSites ?? []));
+  for (const road of view.roadLayer.children) road.material.defines = {USE_ROAD_GRAIN: 1};
   addSurfaceGrain([terrainMesh, ...view.roadLayer.children]);
 
   // Ambient shading from nearby ridges, baked once. No displacement or synthetic hills.
@@ -231,7 +440,7 @@ export function lightLandscape(view) {
       shelter += Math.atan(horizon);
     }
     const gain = Math.max(.48, 1 - shelter * .26);
-    if (mapped) shade.setXYZ(i, gain * 1.36, gain * 1.26, gain * 1.26);
+    if (mapped) shade.setXYZ(i, gain * 1.22, gain * 1.28, gain * 1.22);
     else shade.setXYZ(i, gain * shade.getX(i), gain * shade.getY(i), gain * shade.getZ(i));
   }
   terrainMesh.material.vertexColors = true;

@@ -1,3 +1,5 @@
+import {loadPlaces} from "../../web/places.mjs";
+import {setupLocation} from "./location.js";
 import {loadWorld} from "../../web/api.js";
 import * as THREE from "three";
 import {lightLandscape, loadLandscape} from "../../web/landscape.js";
@@ -12,7 +14,7 @@ const liveRun = byId("liveRun");
 // Perspective and presentation belong to Live 3D. The planner keeps its 2D camera.
 class LiveScene extends GISScene {
     constructor(world, terrain) {
-        super(byId("map"), byId("sceneLabels"), world, null, terrain, {perspective: true});
+        super(byId("map"), byId("sceneLabels"), world, null, terrain, {perspective: true, rural: true});
         lightLandscape(this);
         this.camera.fov = 37;
         this.camera.updateProjectionMatrix();
@@ -32,10 +34,6 @@ class LiveScene extends GISScene {
         this.preset("overview", false);
     }
 
-    buildRoads() {
-        super.buildRoads(true);
-    }
-
     get reduced() { return this.reduceMotion.matches || document.documentElement.dataset.motion === "reduced"; }
 
     resize() {
@@ -48,6 +46,7 @@ class LiveScene extends GISScene {
     }
 
     preset(mode, smooth = true) {
+        this.focusedPlace = null;
         const from = this.cameraPose();
         // Flush residual drag momentum before calculating a repeatable preset.
         this.controls.autoRotate = false;
@@ -97,6 +96,20 @@ class LiveScene extends GISScene {
         this.requestRender();
     }
 
+    focusPoint([x, , z]) {
+        const from = this.cameraPose();
+        this.preset("overview", false);
+        this.view = "free";
+        if (compact.matches) for (const panel of panels) panel.open = false;
+        this.controls.target.set(x, this.sampleLocal(x, z) + 4, z);
+        this.camera.position.copy(this.controls.target).add(new THREE.Vector3(0, 175, 125));
+        this.camera.lookAt(this.controls.target);
+        this.controls.update();
+        if (!this.reduced) this.startCameraMotion(from);
+        this.showCamera();
+        this.requestRender();
+    }
+
     showCamera() {
         for (const button of document.querySelectorAll("[data-camera]")) {
             button.setAttribute("aria-pressed", String(button.dataset.camera === this.view));
@@ -105,6 +118,7 @@ class LiveScene extends GISScene {
     }
 
     followVehicle(id) {
+        this.focusedPlace = null;
         if (!this.vehicles.has(id)) return;
         const from = this.cameraPose();
         if (this.view !== "follow") this.followSnapshot = {...from, view: this.view};
@@ -143,9 +157,10 @@ class LiveScene extends GISScene {
         target.y += 10 * scale;
         const wide = this.camera.aspect >= 1;
         this.camera.position.copy(model.position).addScaledVector(forward, (wide ? -78 : -89) * scale);
-        this.camera.position.x += forward.z * 30 * scale;
-        this.camera.position.z -= forward.x * 30 * scale;
-        this.camera.position.y += 29 * scale;
+        const side = (wide ? 24 : 12) * scale;
+        this.camera.position.x += forward.z * side;
+        this.camera.position.z -= forward.x * side;
+        this.camera.position.y += (wide ? 34 : 39) * scale;
         if (this.cameraMotion) {
             this.cameraMotion.to = this.cameraPose();
             this.animateCamera(performance.now());
@@ -169,9 +184,20 @@ class LiveScene extends GISScene {
             const height = this.sampleLocal(target.x + (eye.x - target.x) * t, target.z + (eye.z - target.z) * t);
             eye.y = Math.max(eye.y, target.y + (height + Math.min(6, 12 * t) - target.y) / t);
         }
+        // Reserve clearance through the line of sight, including the camera's near plane.
+        if (distance < 300 && this.scenery.visible && this.buildingBounds?.length) {
+            const sight = new THREE.Ray(target, eye.clone().sub(target).normalize());
+            const hit = new THREE.Vector3();
+            for (const bounds of this.buildingBounds) {
+                if (!sight.intersectBox(bounds, hit)) continue;
+                const fraction = hit.distanceTo(target) / distance;
+                if (fraction > 1 || fraction < .05) continue;
+                eye.y = Math.max(eye.y, target.y + (bounds.max.y + 2 - target.y) / fraction);
+            }
+        }
         camera.lookAt(target);
         this.scene.fog.near = Math.max(130, distance - span * .36);
-        this.scene.fog.far = distance + (distance < 1000 ? 4800 : span * 1.06);
+        this.scene.fog.far = distance + (distance < 1000 ? 4200 : span * 1.25);
         const close = distance < 1200;
         this.nearRoute.visible = close && this.routesEnabled;
         this.routeLayer.visible = !close && this.routesEnabled;
@@ -180,8 +206,8 @@ class LiveScene extends GISScene {
             this.close = close;
             this.roadLayer.children.forEach((mesh, i) => {
                 const overview = i < 3 ? "#ead6a7" : "#cdd7d0";
-                const pavement = i < 3 ? "#4c5861" : "#596366";
-                const casing = close ? "#abae9b" : "#344044";
+                const pavement = mesh.name.endsWith('track') ? '#897a63' : i < 3 ? '#636564' : '#75736a';
+                const casing = close ? "#958367" : "#344044";
                 mesh.material.color.set(mesh.name ? (close ? pavement : overview) : casing);
             });
         }
@@ -193,6 +219,7 @@ class LiveScene extends GISScene {
     }
 
     showRoute(nodes) {
+        this.watchedNodes = nodes;
         const links = nodes.slice(1).map((node, i) => [this.points[nodes[i]], this.points[node]]);
         this.overlay(this.routeLayer, links, "#36ffdc", 39, 5);
         this.overlay(this.nearRoute, links, "#23e9c4", 3.2, 5);
@@ -233,6 +260,9 @@ class LiveScene extends GISScene {
         // Prioritize the selected body and retain all real positions and badges.
         const drawn = [];
         const placed = [];
+        const width = this.canvas.clientWidth;
+        const rightOpen = !compact.matches && (byId("statusPanel").open || byId("summaryPanel").open);
+        const leftOpen = !compact.matches && document.querySelector(".left-stack .overlay[open]");
         const badges = [...this.labels].sort((a, b) =>
             Number(b.vehicleId === this.selected) - Number(a.vehicleId === this.selected));
         for (const label of badges) {
@@ -249,8 +279,15 @@ class LiveScene extends GISScene {
                 if (model.visible) drawn.push(model.position);
             }
             if (el.hidden) continue;
-            const x = parseFloat(el.style.left), y = parseFloat(el.style.top);
-            const half = label.facility ? 78 : label.vehicleId === this.selected ? 103 : 18;
+            const anchor = parseFloat(el.style.left), y = parseFloat(el.style.top);
+            const half = label.facility ? 78 : label.vehicleId === this.selected ? (width < 600 ? 20 : 108) : 18;
+            // Keep the badge outside the expanded side panels. The leader
+            // still points to the same projected location.
+            const left = leftOpen ? 265 : 4, right = width - (rightOpen ? 253 : 4);
+            const x = anchor >= left && anchor <= right
+                ? THREE.MathUtils.clamp(anchor, left + half, right - half) : anchor;
+            el.style.left = x + "px";
+            el.style.setProperty("--pin-offset", (anchor - x) + "px");
             let lift = 0;
             while (placed.some(p => Math.abs(p.x - x) < p.half + half && Math.abs(p.y - y + lift) < 31)) lift += 33;
             if (lift > 99 || y - lift < 30) {
@@ -267,14 +304,15 @@ class LiveScene extends GISScene {
 const panels = [...document.querySelectorAll(".overlay")];
 const compact = matchMedia("(max-width: 1100px), (max-height: 620px)");
 function layoutPanels() {
-    for (const panel of panels) panel.open = !compact.matches && ["scenarioPanel","statusPanel"].includes(panel.id);
+    for (const panel of panels) panel.open = !compact.matches && ["locationPanel", "miniPanel", "statusPanel"].includes(panel.id);
 }
 layoutPanels();
 compact.addEventListener("change", layoutPanels);
 for (const panel of panels) panel.addEventListener("toggle", () => {
     if (!panel.open) return;
     for (const other of panels) {
-        if (other !== panel && (compact.matches || panel.parentElement === other.parentElement)) other.open = false;
+        const pair = [panel, other].every(item => ["locationPanel", "miniPanel"].includes(item.id));
+        if (other !== panel && (compact.matches || (!pair && panel.parentElement === other.parentElement))) other.open = false;
     }
     byId("history").open = false;
 });
@@ -285,7 +323,8 @@ document.addEventListener("keydown", event => {
     }
 });
 
-function configureRun(scene, scenario, result) {
+function configureRun(scene, scenario, result, places) {
+    for (const panel of panels) panel.addEventListener("toggle", () => scene.requestRender());
     const depot = scenario.depotName || "Warehouse";
     const profile = result.vehicle_profiles?.[result.vehicle];
     const vehicleLabel = profile?.label ?? result.vehicles?.[0]?.label ?? result.vehicle;
@@ -359,10 +398,14 @@ function configureRun(scene, scenario, result) {
     const bar = byId("timeline");
     bar.max = result.playback.duration_min || 1;
     const watched = byId("followVehicle");
+    const locate = setupLocation(scene, places, result, depot);
+    let currentPlayer;
     const playback = setupPlayback({
         scene, selectSimulationView: () => {},
         world: scene.world,
         onFrame(player) {
+            currentPlayer = player;
+            locate(player);
             bar.value = player.minute;
             let active = 0;
             for (const v of player.vehicles.values()) if (v.status !== "Available") active++;
@@ -373,6 +416,7 @@ function configureRun(scene, scenario, result) {
     playback.showRun(result, profile?.base_speed_kph ?? VEHICLE_SPEED_KPH[result.vehicle]);
     watched.addEventListener("change", () => {
         scene.selected = Number(watched.value);
+        locate(currentPlayer);
         if (scene.view === "vehicleOrbit") scene.preset("vehicleOrbit");
         scene.requestRender();
     });
@@ -403,10 +447,12 @@ async function initializePlayback() {
             throw new Error("The road graph changed. Run the preview again from Simulation Setup.");
         }
         const warnings = [];
-        const terrain = await loadLandscape(world, message => warnings.push(message));
+        const [terrain, places] = await Promise.all([
+            loadLandscape(world, message => warnings.push(message)), loadPlaces(),
+        ]);
         liveRun.hidden = false;
         const scene = new LiveScene(world, terrain);
-        configureRun(scene, scenario, result);
+        configureRun(scene, scenario, result, places);
         const source = !terrain ? "Flat map · terrain unavailable" : terrain.texture
             ? "Mapzen DEM 1× · Sentinel-2 2021" : "Mapzen DEM 1× · shaded relief";
         byId("sourceNote").textContent = [source, ...warnings].join(" ");

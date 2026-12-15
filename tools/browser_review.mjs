@@ -9,6 +9,7 @@ import {pathToFileURL} from 'node:url';
 import {reviewPlayback} from './playback_browser.mjs';
 import {reviewReference} from './lgu_browser.mjs';
 import {reviewSetup} from './setup_browser.mjs';
+import {reviewOrientation} from './orientation_browser.mjs';
 import {reviewGIS} from './gis_browser.mjs';
 import {reviewUI} from './ui_browser.mjs';
 import {reviewTerrainModel} from './terrain_browser.mjs';
@@ -97,7 +98,10 @@ try {
   }
   await call('Network.setBlockedURLs', {urls: ['https://*']});
   await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
-  if (vehicleMode) {
+  if (process.argv.includes('--orientation')) {
+    await reviewOrientation({call, evaluate, waitFor, pause, baseUrl, out});
+    if (errors.length) throw new Error(JSON.stringify(errors));
+  } else if (vehicleMode) {
     const result = await reviewVehicleCatalog({call, evaluate, waitFor, baseUrl, out});
     if (errors.length) throw new Error(JSON.stringify(errors));
     console.log(JSON.stringify(result, null, 2));

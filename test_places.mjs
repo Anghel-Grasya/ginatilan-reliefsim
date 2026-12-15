@@ -1,0 +1,45 @@
+﻿import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {contains, makePlaces, labelPoint} from './web/places.mjs';
+
+const read = file => JSON.parse(readFileSync(new URL('./assets/gis/' + file, import.meta.url)));
+const boundaries = read('barangays.geojson');
+const places = makePlaces(boundaries, read('landmarks.json'));
+
+test('Ginatilan has 14 source polygons and each label lies in its own area', () => {
+  assert.equal(new Set(places.areas.map(area => area.code)).size, 14);
+  for (const {properties} of boundaries.features) {
+    assert.equal(properties.adm3_psgc, 702225000);
+    assert.equal(properties.geom_src, 'source');
+  }
+  for (const area of places.areas) assert.equal(places.areaAt(area.point), area);
+  assert.equal(places.locate([123.3168577, 9.5527113]).title, 'Brgy. Palanas');
+  assert.equal(places.locate([123.3807027, 9.5957654]).title, 'Brgy. Salamanca');
+});
+
+test('landmarks reproduce interior points and names of original OSM ways', () => {
+  const footprints = read('buildings.geojson').features;
+  assert.equal(new Set(places.landmarks.map(f => f.id)).size, 11);
+  for (const landmark of places.landmarks) {
+    const way = footprints.find(f => f.id === landmark.id);
+    assert.equal(way.properties.name, landmark.name);
+    assert.deepEqual(labelPoint(way.geometry), landmark.point);
+    assert.ok(contains(way.geometry, landmark.point));
+    assert.ok(places.areaAt(landmark.point));
+  }
+});
+
+test('holes, disconnected parts, boundary edges and ambiguous coverage', () => {
+  const square = (a, b) => [[a,a],[b,a],[b,b],[a,b],[a,a]];
+  const geometry = {type: 'MultiPolygon', coordinates: [[square(0,5),square(1,3)], [square(7,8)]]};
+  for (const point of [[0,0], [2,2], [3,2], [4,5], [5,1], [6,6]]) assert.equal(contains(geometry, point), false);
+  for (const point of [[4,4],[7.5,7.5]]) assert.equal(contains(geometry, point), true);
+  const f = boundaries.features[0];
+  const ambiguous = makePlaces({features: [f, f]}, places.landmarks);
+  assert.equal(ambiguous.areaAt(places.areas[0].point), null);
+  const outside = places.locate([123.29, 9.57]);
+  assert.equal(outside.title, 'Barangay uncertain');
+  assert.match(outside.reference, /^Approx\./);
+  assert.equal(makePlaces({features: []}, []).locate([123.31, 9.57]).reference, '');
+});

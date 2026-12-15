@@ -264,7 +264,8 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await click('.summary a');
   await waitFor("!!document.querySelector('[data-map-mode]:enabled')");
   // The GIS browser suite covers canvas placement and toggling road closures.
-  // Seed a known detour here to focus on how Setup restores and runs the plan.
+  // Let the open-road preview finish saving before seeding the detour.
+  await waitFor("document.getElementById('runGISPlan')?.disabled === false");
   await evaluate(`(() => {
     const store = window.ReliefSimSimulationState;
     store.updateScenario({gisSelection: {...store.getState().gisSelection, blocked: [4654]}});

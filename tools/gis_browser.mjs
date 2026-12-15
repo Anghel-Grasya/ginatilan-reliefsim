@@ -478,6 +478,8 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await click('#playStart');
   await waitFor("document.getElementById('playbackEvents').textContent.includes('Loading started')");
   await waitFor("document.getElementById('vehicleRows').textContent.includes('Outbound')");
+  assert.equal(await evaluate("document.querySelectorAll('#miniMap g').length"), 4);
+  assert.ok(await evaluate('document.querySelector(\'#miniMap [stroke="#ff536e"]\').getAttribute("d").length > 0'));
   await shot('gis-live-dispatch.png');
   await click('#playPause');
   assert.equal(await evaluate("document.getElementById('playbackStatus').dataset.mode"), 'paused');
@@ -512,6 +514,8 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.match(results, /Upland planning stop/);
   assert.match(results, /Unreachable/i);
   await shot('gis-python-results.png');
+  // The timeline chart is now in its own tab in Results.
+  await click('#tab-timeline');
   await viewport(390, 844, true);
   await waitFor('innerWidth === 390');
   assert.equal(await evaluate('document.documentElement.scrollWidth'), 390);

@@ -38,7 +38,7 @@
     border-radius: 7px; border: 1px solid currentColor; padding: 4px 7px;
 }
 .scene-label::after {
-    content: ""; position: absolute; left: 50%; top: 100%; width: 2px;
+    content: ""; position: absolute; left: clamp(4px, 50% + var(--pin-offset, 0px), 100% - 4px); top: 100%; width: 2px;
     height: calc(9px + var(--lift,0px)); background: currentColor; opacity: .82;
 }
 .facility-label { max-width: 150px; overflow-wrap: anywhere; white-space: normal; width: max-content; }
@@ -188,3 +188,38 @@
 
 .fleet-vehicle { display: flex; align-items: center; gap: 6px; }
 .fleet-vehicle svg { width: 16px; height: 16px; flex: none; color: var(--color-accent-bright); }
+
+.left-stack { width: 244px; }
+#locationPanel summary, #locatedVehicle { color: var(--sea); }
+#locationPanel .info-body { line-height: 1.4; padding: 8px 12px 12px; }
+#nearestPlace { margin: 3px 0 8px; }
+#coordinates { color: var(--soft); font-variant-numeric: tabular-nums; margin-top: 3px; }
+.focus-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 9px; }
+.focus-actions :is(button, select) {
+    min-width: 0; font-size: 11px; min-height: 32px; padding: 5px; border-radius: 6px;
+    background: #193742; color: var(--copy); border: 1px solid var(--line);
+}
+.focus-actions button:hover { background: #21535c; }
+#miniMap { display: block; width: 100%; height: clamp(124px, 20dvh, 190px); font-size: 12px; font-weight: bold; }
+.mini-key { display: flex; justify-content: space-evenly; font-size: 11px; padding: 3px 0 10px; }
+.mini-key span:nth-child(2) { color: #94ceff; }
+.mini-key span:last-child { color: #ffd887; }
+.facility-label::before { flex: none; }
+#landmarkFocus { width: 100%; font-size: 12px; padding: 7px; margin-top: 6px; }
+#focusSite { text-overflow: ellipsis; }
+@media (min-width: 1101px) {
+    .left-stack { max-height: calc(100% - 68px); }
+    .left-stack .overlay[open] { flex-shrink: 0; }
+    .left-stack { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #476979 transparent; }
+}
+@media (max-width: 1100px), (max-height: 620px) {
+    .left-stack { width: min(244px, 75%); }
+    #locationPanel:not([open]) summary { font-size: 12px; gap: 6px; }
+    .focus-actions :is(button, select) { min-height: 38px; }
+    .left-stack:has([open]) .overlay:not([open]) { display: none; }
+}
+@media (max-height: 810px) and (min-width: 1101px) {
+    .left-stack .overlay summary { min-height: 32px; padding-block: 6px; }
+    .left-stack { gap: 5px; }
+    #miniMap { height: 132px; }
+}
