@@ -10,10 +10,10 @@
     <script type="importmap">{"imports":{"three":"../../vendor/three.module.js"}}</script>
     <script defer src="../../vendor/lucide.min.js"></script>
     <script defer src="../simulation-state.js"></script>
-    <script defer src="../shared.js"></script>
+    <script src="../shared.js"></script>
     <script type="module" src="live-simulation.js"></script>
 </head>
-<body>
+<body class="live-page">
 <div class="app">
     <aside class="sidebar" id="sidebar">
         <a class="logo" href="../Dashboard/dashboard.html" aria-label="Ginatilan ReliefSim 3D dashboard">
@@ -37,7 +37,7 @@
     </aside>
 
     <main class="content">
-        <header>
+        <header class="topbar">
             <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
             <span class="page-name">Live 3D Simulation</span>
         </header>

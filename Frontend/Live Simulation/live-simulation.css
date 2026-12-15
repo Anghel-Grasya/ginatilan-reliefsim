@@ -1,5 +1,11 @@
 #liveRun[hidden], .scene-label[hidden] { display: none; }
 
+.live-page .content { padding-bottom: 30px; }
+.live-page .title { margin: 23px 0 18px; }
+.live-page .title h1 { font-size: clamp(25px, 3vw, 31px); line-height: 1.25; }
+.live-page .title p { margin-top: 5px; color: var(--color-muted); }
+.live-page .panel { border-radius: var(--radius-panel); }
+
 .setup-link { display: inline-block; margin-bottom: 14px; color: var(--color-accent-bright); }
 #sceneStatus, #runDescription { color: var(--color-muted); }
 #runDescription { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -29,7 +35,7 @@
     padding: 3px 6px;
     border: 1px solid var(--facility-color, #50727c);
     border-radius: 4px;
-    background: #091b2ce8;
+    background: color-mix(in srgb, var(--color-sidebar) 94%, transparent);
     color: var(--facility-color, #e6fff3);
     font-size: 10px;
     white-space: nowrap;

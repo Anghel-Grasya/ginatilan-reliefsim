@@ -8,6 +8,8 @@ const vector = coordinates => new THREE.Vector3(...coordinates);
 const ROAD_LIFT = 0.9;
 const ROAD_CASING = '#46413a';
 const WHEEL_X = 5.2, AXLE_Z = 8;
+const themeColor = (name, fallback) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
 function roadMaterial(color, depthOrder) {
   return new THREE.MeshBasicMaterial({color, side: THREE.DoubleSide,
@@ -129,6 +131,8 @@ export class GISScene {
     this.project = projection(world.metadata.origin);
     this.context = context;
     this.lightTheme = document.documentElement.dataset.theme === 'light';
+    this.sceneRouteColor = themeColor('--color-scene-route', '#35dc9c');
+    this.sceneBoundaryColor = themeColor('--color-scene-boundary', '#83ccc3');
     const sample = context?.sample ?? (() => 0);
     this.elevation = coordinate => sample(coordinate) ?? 0;
     this.sampleLocal = (x, z) => this.elevation(this.project.toGeographic([x, 0, z]));
@@ -267,7 +271,7 @@ export class GISScene {
           points.push(vector(this.project.toLocal(ring.at(-1), this.elevation(ring.at(-1)) + 3)));
           const geometry = new THREE.BufferGeometry().setFromPoints(points);
           this.boundaryLayer.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({
-            color: this.lightTheme ? '#398777' : '#83ccc3', transparent: true, opacity: 0.82,
+            color: this.lightTheme ? '#398777' : this.sceneBoundaryColor, transparent: true, opacity: 0.82,
           })));
         }
       }
@@ -469,7 +473,7 @@ export class GISScene {
   showRoutes(paths) {
     const segments = paths.flatMap(nodes => nodes.slice(1).map((node, i) =>
       [this.points[nodes[i]], this.points[node]]));
-    this.overlay(this.routeLayer, segments, '#35dc9c', 15, 3);
+    this.overlay(this.routeLayer, segments, this.sceneRouteColor, 15, 3);
   }
 
   showBlocks(blocks) {

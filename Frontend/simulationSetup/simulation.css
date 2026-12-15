@@ -250,7 +250,8 @@
 .swatch { display: inline-block; width: 13px; height: 3px; border-radius: 5px; }
 .swatch.road { background: #ced9ca; }
 .swatch.boundary { background: #85bd78; }
-.swatch.route, .swatch.warehouse { background: #20e6c3; }
+.swatch.route { background: var(--color-scene-route); }
+.swatch.warehouse { background: var(--color-accent-bright); }
 .swatch.blocked { background: #ff8b65; }
 .swatch.receiver { background: #fba0b6; }
 .swatch.warehouse, .swatch.receiver { width: 8px; height: 8px; }

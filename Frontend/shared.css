@@ -13,8 +13,11 @@
     --color-accent: #14c9ae;
     --color-accent-bright: #20e6c3;
     --color-accent-ink: #062029;
+    --color-accent-soft: rgb(20 201 174 / 12%);
     --color-panel-hover: #173847;
     --color-map: #102e3b;
+    --color-scene-route: #35dc9c;
+    --color-scene-boundary: #83ccc3;
     --color-hero-copy: #c2d1d7;
     --space-page: 24px;
     --space-panel: 20px;
@@ -33,6 +36,40 @@
     --chart-label: #8aa4b3;
     --chart-series-a: #19d9b5;
     --chart-series-b: #b7a6ff;
+    --page-transition-duration: 250ms;
+}
+
+html[data-accent="ocean"] {
+    --color-accent: #4f8fc9;
+    --color-accent-bright: #82b8e6;
+    --color-accent-ink: #081923;
+    --color-accent-soft: rgb(79 143 201 / 14%);
+    --chart-series-a: #72abd8;
+    --chart-series-b: #c1b5e7;
+    --color-scene-route: #72abd8;
+    --color-scene-boundary: #82b8e6;
+}
+
+html[data-accent="lavender"] {
+    --color-accent: #8f7fc2;
+    --color-accent-bright: #b4a7e0;
+    --color-accent-ink: #171326;
+    --color-accent-soft: rgb(143 127 194 / 14%);
+    --chart-series-a: #ab9ce0;
+    --chart-series-b: #74c8b3;
+    --color-scene-route: #ab9ce0;
+    --color-scene-boundary: #b4a7e0;
+}
+
+html[data-accent="amber"] {
+    --color-accent: #bd9658;
+    --color-accent-bright: #dfbd7b;
+    --color-accent-ink: #21180d;
+    --color-accent-soft: rgb(189 150 88 / 14%);
+    --chart-series-a: #d7ad66;
+    --chart-series-b: #80c7b5;
+    --color-scene-route: #d7ad66;
+    --color-scene-boundary: #dfbd7b;
 }
 
 html[data-theme="light"] {
@@ -65,6 +102,7 @@ html[data-theme="light"] {
 
 html {
     min-width: 320px;
+    background-color: var(--color-page);
 }
 
 body {
@@ -178,6 +216,7 @@ a {
     font-weight: 500;
     line-height: 1.3;
     text-decoration: none;
+    background-color: transparent;
     transition: background-color .18s ease, color .18s ease;
 }
 
@@ -187,18 +226,52 @@ a {
     flex: 0 0 18px;
 }
 
-.sidebar nav a:hover {
-    background: var(--color-panel-raised);
+.sidebar nav a:hover:not(.active) {
+    background-color: var(--color-panel-raised);
     color: var(--color-text);
 }
 
-.sidebar nav a.active {
-    background: var(--color-accent);
+.sidebar nav a.active,
+.sidebar nav a.active:hover {
+    background-color: var(--color-accent);
     color: var(--color-accent-ink);
 }
 
 html[data-theme="light"] .sidebar nav a { color: #294750; }
 html[data-theme="light"] .sidebar nav a.active { color: #fff; }
+
+html[data-motion="reduced"] {
+    --page-transition-duration: 0ms;
+}
+
+@keyframes page-content-enter {
+    from { opacity: 0; transform: translateY(9px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.page-content-enter {
+    animation: page-content-enter var(--page-transition-duration) ease-out both;
+}
+
+html[data-motion="reduced"] .page-content-enter,
+html[data-motion="reduced"] .dashboard-page .cards > .stat-card {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-content-enter,
+    .dashboard-page .cards > .stat-card {
+        animation: none !important;
+        opacity: 1;
+        transform: none;
+    }
+
+    .sidebar nav a {
+        transition: none !important;
+    }
+}
 
 .system {
     margin-top: 28px;

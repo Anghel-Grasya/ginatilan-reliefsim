@@ -3,6 +3,7 @@
     const runKey = "ginatilan-reliefsim.preview-run";
     const runsKey = "ginatilan-reliefsim.completed-runs";
     const updateEvent = "reliefsim:simulation-state";
+    const resetEvent = "reliefsim:simulation-reset";
     const capacityDefaults = {
         Truck: 100,
         Car: 30,
@@ -211,7 +212,8 @@
             };
         },
         savePreviewRun(run) {
-            sessionStorage.setItem(runKey, JSON.stringify(run));
+            const savedRun = {...run, savedAt: new Date().toISOString()};
+            sessionStorage.setItem(runKey, JSON.stringify(savedRun));
             const comparisonRecord = saved => ({
                 ...saved,
                 result: {
@@ -222,7 +224,7 @@
                     },
                 },
             });
-            const runs = [run, ...this.getPreviewRuns()]
+            const runs = [savedRun, ...this.getPreviewRuns()]
                 .filter(saved => Array.isArray(saved?.result?.playback?.events))
                 .slice(0, 5)
                 .map(comparisonRecord);
@@ -240,6 +242,23 @@
             }
         },
         updateScenario,
+        resetAll() {
+            current = normalize(defaults);
+            let cleared = true;
+            for (const [storage, keys] of [[localStorage, [storageKey]], [sessionStorage, [runKey, runsKey]]]) {
+                for (const key of keys) {
+                    try {
+                        storage.removeItem(key);
+                    } catch (error) {
+                        cleared = false;
+                        console.error(`Could not clear saved ReliefSim simulation data from ${key}.`, error);
+                    }
+                }
+            }
+            emit();
+            window.dispatchEvent(new Event(resetEvent));
+            return cleared;
+        },
         updateVehicleCount: vehicleCount => updateScenario({ vehicleCount }),
         updateRoadCondition: roadCondition => updateScenario({ roadCondition }),
         updateSelectedRoute: selectedRoute => updateScenario({ selectedRoute }),

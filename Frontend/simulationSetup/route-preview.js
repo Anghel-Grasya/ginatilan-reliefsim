@@ -9,9 +9,12 @@ export function createRoutePreview(world, {start, destinations, blocked}) {
     const zoomOut = document.getElementById("zoomOut");
     const {toLocal} = projection(world.metadata.origin);
     const lightTheme = document.documentElement.dataset.theme === "light";
+    const styles = getComputedStyle(document.documentElement);
+    const accent = styles.getPropertyValue("--color-accent-bright").trim() || "#20e6c3";
+    const routeAccent = styles.getPropertyValue("--color-scene-route").trim() || accent;
     const colors = lightTheme
         ? {road: "#758c83", boundary: "#52866c", route: "#087f70", closure: "#c8432b", warehouse: "#087f70", receiver: "#ad4963"}
-        : {road: "#ced9ca", boundary: "#85bd78", route: "#20e6c3", closure: "#ff8b65", warehouse: "#20e6c3", receiver: "#fba0b6"};
+        : {road: "#ced9ca", boundary: "#85bd78", route: routeAccent, closure: "#ff8b65", warehouse: accent, receiver: "#fba0b6"};
     const points = world.nodes.map(toLocalPoint);
     const boundary = world.boundary.features.flatMap(feature =>
         polygons(feature.geometry).flatMap(polygon => polygon.map(ring => ring.map(toLocalPoint))));

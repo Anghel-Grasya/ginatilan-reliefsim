@@ -1,187 +1,141 @@
+const stateStore = window.ReliefSimSimulationState;
+
 document.addEventListener("DOMContentLoaded", () => {
-
-    // ==========================
-    // NEW SIMULATION BUTTON
-    // ==========================
-
-    const buttons = document.querySelectorAll(".hero button");
-
-
-    const newSimulationButton = buttons[0];
-
-
-    if(newSimulationButton){
-
-        newSimulationButton.addEventListener("click", () => {
-
-            window.location.href =
-            "../simulationSetup/simulation.html";
-
-        });
-
-    }
-
-
-
-
-
-    // ==========================
-    // LOAD SCENARIO BUTTON
-    // ==========================
-
-
-    const loadButton = buttons[1];
-
-
-    if(loadButton){
-
-
-        loadButton.addEventListener("click", () => {
-
-
-            createScenarioModal();
-
-
-        });
-
-
-    }
-
-
-
-
-
-
-    function createScenarioModal(){
-
-
-        const modal = document.createElement("div");
-
-
-        modal.className = "scenario-modal";
-
-
-
-        modal.innerHTML = `
-
-        <div class="modal-box">
-
-            <h2>
-            Load Scenario
-            </h2>
-
-
-            <p>
-            Select an existing simulation scenario.
-            </p>
-
-
-            <button class="scenario-option">
-            Baseline Scenario
-            </button>
-
-
-            <button class="scenario-option">
-            Road Interruption Scenario
-            </button>
-
-
-            <button class="scenario-option">
-            Emergency Scenario
-            </button>
-
-
-            <button class="close-modal">
-            Cancel
-            </button>
-
-
-        </div>
-
-        `;
-
-
-
-        document.body.appendChild(modal);
-
-
-
-
-        const close =
-        modal.querySelector(".close-modal");
-
-
-
-        close.addEventListener("click",()=>{
-
-            modal.remove();
-
-        });
-
-
-
-        const options =
-        modal.querySelectorAll(".scenario-option");
-
-
-
-        options.forEach(option=>{
-
-
-            option.addEventListener("click",()=>{
-
-
-                alert(
-                    option.textContent +
-                    " loaded"
-                );
-
-
-                modal.remove();
-
-
-            });
-
-
-        });
-
-
-
-    }
-
-
-
-
-
-
-
-    // ==========================
-    // CARD INTERACTION
-    // ==========================
-
-
-    const cards =
-    document.querySelectorAll(".card");
-
-
-
-    cards.forEach(card=>{
-
-
-        card.addEventListener("click",()=>{
-
-
-            card.classList.toggle("selected");
-
-
-        });
-
-
-    });
-
-
-
-
-
-
+    if (window.lucide) window.lucide.createIcons();
+    renderDashboard();
 });
+
+function dashboardRuns() {
+    return (stateStore?.getPreviewRuns?.() || []).map((run, index) => {
+        const result = run?.result || {};
+        const savedAt = run?.savedAt || null;
+        return {
+            id: `run-${index + 1}`,
+            scenario: run?.scenario?.name || "Unnamed scenario",
+            strategy: result.strategy === "nearest" ? "Closest-first" : result.strategy === "priority" ? "Highest-need-first" : result.strategy || "—",
+            date: savedAt,
+            dateLabel: savedAt ? formatDate(savedAt) : "—",
+            deliverySeconds: Number.isFinite(result.delivery_completed_min) ? result.delivery_completed_min * 60 : null,
+            deliveryTime: Number.isFinite(result.delivery_completed_min) ? formatDuration(result.delivery_completed_min * 60) : "—",
+            distanceKm: Number.isFinite(result.distance_driven_m) ? result.distance_driven_m / 1000 : null,
+            packsDelivered: Number.isFinite(result.delivered) ? result.delivered : 0,
+            status: "Completed",
+            result,
+        };
+    }).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+}
+
+function renderDashboard() {
+    const rows = dashboardRuns();
+    const completed = rows.filter((run) => run.status === "Completed");
+    const last = completed[0] || rows[0];
+    const best = completed.reduce((winner, run) => !winner || run.packsDelivered > winner.packsDelivered ||
+        (run.packsDelivered === winner.packsDelivered && run.deliverySeconds < winner.deliverySeconds) ? run : winner, null);
+
+    setText("runCount", String(rows.length));
+    setText("runCountNote", completed.length ? `${completed.length} completed` : "No runs yet");
+    setText("lastRunName", last?.scenario || "No simulations yet");
+    setText("lastRunStrategy", last?.strategy || "—");
+    setText("lastRunPacks", last ? `${last.packsDelivered.toLocaleString()} packs` : "—");
+    setText("lastRunTime", last?.deliveryTime || "—");
+    setText("lastRunStatus", last?.status || "No runs");
+    setText("bestScenario", best ? `${best.scenario} · ${best.packsDelivered} packs` : "No completed runs");
+    const timed = completed.filter((run) => Number.isFinite(run.deliverySeconds));
+    const average = timed.length ? timed.reduce((sum, run) => sum + run.deliverySeconds, 0) / timed.length : null;
+    setText("averageTime", average === null ? "No completed runs" : formatDuration(average));
+    setText("relativeLastRun", last ? relativeTime(last.date) : "No runs yet");
+
+    const state = stateStore?.getState?.() || {};
+    const totalSupply = Number.isFinite(last?.result?.demand) ? last.result.demand : (state.availablePacks || 0);
+    const allocated = Number.isFinite(last?.result?.delivered) ? last.result.delivered : 0;
+    const progress = document.getElementById("resourceProgress");
+    if (progress) progress.style.width = `${totalSupply ? Math.max(0, Math.min(100, allocated / totalSupply * 100)) : 0}%`;
+    const progressTrack = document.querySelector(".resource-progress");
+    progressTrack?.setAttribute("aria-label", `${allocated} of ${totalSupply} packs allocated`);
+    setText("resourceCaption", `${allocated} allocated · ${totalSupply - allocated} remaining`);
+    setText("centerCount", String(last?.result?.destinations?.length || 0));
+
+    const alert = document.getElementById("scenarioAlert");
+    const blocked = last?.result?.blocked?.length || 0;
+    if (alert) {
+        alert.hidden = !last || !blocked;
+        const message = alert.querySelector("p");
+        if (message) message.innerHTML = `Road closure active in <b>${escapeHtml(last?.scenario || "the latest")}</b> scenario. Check alternate routes before rerunning.`;
+    }
+
+    const tbody = document.getElementById("simulationRows");
+    const emptyState = document.getElementById("emptySimulations");
+    const tableWrap = document.getElementById("simulationTableWrap");
+    if (!tbody || !emptyState || !tableWrap) return;
+    tbody.replaceChildren();
+    emptyState.hidden = rows.length !== 0;
+    tableWrap.hidden = rows.length === 0;
+    rows.forEach((run) => {
+        const row = document.createElement("tr");
+        const destination = "../results.html";
+        row.tabIndex = 0;
+        row.setAttribute("role", "link");
+        row.setAttribute("aria-label", `${run.scenario}, ${run.status}. Open ${run.status === "Draft" ? "simulation setup" : "results"}`);
+        row.dataset.destination = destination;
+        const cells = [run.scenario, run.strategy, run.dateLabel, run.deliveryTime,
+            run.distanceKm === null ? "—" : `${run.distanceKm.toFixed(1)} km`, `${run.packsDelivered.toLocaleString()}`];
+        cells.forEach((value) => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.append(cell);
+        });
+        const status = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = `status-badge ${run.status.toLowerCase()}`;
+        badge.textContent = run.status;
+        status.append(badge);
+        row.append(status);
+        const actionCell = document.createElement("td");
+        row.append(actionCell);
+        row.addEventListener("click", () => { window.location.href = destination; });
+        row.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                window.location.href = destination;
+            }
+        });
+        tbody.append(row);
+    });
+}
+
+function formatDate(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("en-PH", {
+        month: "short", day: "numeric", year: "numeric",
+    }).format(date);
+}
+
+function setText(id, value) {
+    const node = document.getElementById(id);
+    if (node) node.textContent = value;
+}
+
+function formatDuration(seconds) {
+    const rounded = Math.round(seconds);
+    const hours = Math.floor(rounded / 3600);
+    const minutes = Math.floor((rounded % 3600) / 60);
+    const remainingSeconds = rounded % 60;
+    return hours ? `${hours}h ${minutes}m` : `${minutes}m ${String(remainingSeconds).padStart(2, "0")}s`;
+}
+
+function relativeTime(dateValue) {
+    if (!dateValue) return "—";
+    const days = Math.floor((Date.now() - new Date(dateValue).getTime()) / 86400000);
+    if (days <= 0) return "Today";
+    if (days === 1) return "1 day ago";
+    if (days < 7) return `${days} days ago`;
+    const weeks = Math.floor(days / 7);
+    return weeks === 1 ? "1 week ago" : `${weeks} weeks ago`;
+}
+
+stateStore?.subscribe?.(renderDashboard);
+window.addEventListener("reliefsim:simulation-reset", renderDashboard);
+
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+}
