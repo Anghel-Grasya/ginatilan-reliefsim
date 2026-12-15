@@ -102,6 +102,7 @@
       ["SCENARIO", scenario.name], ["VEHICLES", `${result.fleet} × ${result.vehicle}`],
       ["AVAILABLE SUPPLY", `${number(result.stock)} food packs`], ["DELIVERY STRATEGY", strategy],
       ["ACTIVE DEPOT", scenario.depotName || `Illustrative warehouse · road node ${result.start}`],
+      ["PACK MASS", `${result.pack_kg ?? 10} kg per pack`],
     ].map(([label, value]) => `<div><div class="hint">${esc(label)}</div><b>${esc(value)}</b></div>`).join("") +
       `<span class="pill">✓ Run completed</span>`;
 
@@ -141,7 +142,7 @@
           `${vehicle.distance_km.toFixed(2)} km`,
           vehicle.average_speed_kph === null ? "—" : `${vehicle.average_speed_kph.toFixed(1)} km/h`,
           `${vehicle.fuel_used_l.toFixed(2)} L`,
-          `${vehicle.remaining_fuel_l.toFixed(2)} L`,
+          `${vehicle.remaining_fuel_l.toFixed(2)} L${vehicle.fuel_feasible === false ? " · insufficient" : ""}`,
         ]);
       }
       $("vehicleTable").innerHTML = rows.map((row, index) =>

@@ -12,10 +12,12 @@ class TerrainSpeedFuelTests(unittest.TestCase):
         cls.graph = RoadGraph()
 
     def request(self, **overrides):
-        return dict(scenario_id='terrain-test', start=3215, fleet=1, vehicle='truck',
-                    stock=100, include_playback=True,
-                    destinations=[{'id': 'open', 'node': 2924, 'demand': 100},
-                                  {'id': 'isolated', 'node': 6, 'demand': 45}], **overrides)
+        request = dict(scenario_id='terrain-test', start=3215, fleet=1, vehicle='truck',
+                       stock=100, include_playback=True,
+                       destinations=[{'id': 'open', 'node': 2924, 'demand': 100},
+                                     {'id': 'isolated', 'node': 6, 'demand': 45}])
+        request.update(overrides)
+        return request
 
     def test_matches_flat_routes_and_deliveries_with_different_event_minutes(self):
         request = self.request()
@@ -68,6 +70,45 @@ class TerrainSpeedFuelTests(unittest.TestCase):
         self.assertLess(empty, half)
         self.assertLess(half, full)
         self.assertEqual(empty_return, full_return)
+
+    def test_pack_mass_changes_payload_speed_time_and_fuel(self):
+        request = self.request()
+        light = simulate(self.graph, {**request, 'pack_kg': 5, 'terrain_model': True})
+        heavy = simulate(self.graph, {**request, 'pack_kg': 20, 'terrain_model': True})
+        self.assertEqual(light['travel']['distance_km'], heavy['travel']['distance_km'])
+        self.assertGreater(light['travel']['average_speed_kph'],
+                           heavy['travel']['average_speed_kph'])
+        self.assertLess(light['travel']['driving_min'], heavy['travel']['driving_min'])
+        self.assertLess(light['travel']['outbound_fuel_l'],
+                        heavy['travel']['outbound_fuel_l'])
+        self.assertEqual(light['travel']['return_fuel_l'],
+                         heavy['travel']['return_fuel_l'])
+        self.assertEqual(light['trip_stats'][0]['cargo_kg'], 500)
+        self.assertEqual(heavy['trip_stats'][0]['cargo_kg'], 2000)
+
+    def test_terrain_mode_works_for_truck_l300_and_motorcycle(self):
+        for vehicle, capacity in [('truck', 100), ('l300', 60), ('motorcycle', 10)]:
+            with self.subTest(vehicle=vehicle):
+                request = self.request(vehicle=vehicle, stock=capacity,
+                                       destinations=[{'id': 'open', 'node': 2924,
+                                                      'demand': capacity}],
+                                       terrain_model=True)
+                result = simulate(self.graph, request)
+                self.assertEqual(result['delivered'], capacity)
+                self.assertGreater(result['travel']['driving_min'], 0)
+                self.assertGreater(result['travel']['average_speed_kph'], 0)
+                self.assertGreater(result['travel']['fuel_l'], 0)
+
+    def test_fuel_feasibility_is_false_when_tank_capacity_is_exceeded(self):
+        request = self.request(stock=2000,
+                               destinations=[{'id': 'open', 'node': 2924, 'demand': 2000}],
+                               terrain_model=True)
+        result = simulate(self.graph, request)
+        self.assertFalse(result['vehicles'][0]['fuel_feasible'])
+        self.assertFalse(result['travel']['fuel_feasible'])
+        self.assertEqual(result['vehicles'][0]['remaining_fuel_l'], 0)
+        self.assertGreater(result['vehicles'][0]['fuel_used_l'],
+                           result['vehicles'][0]['tank_litres'])
 
     def test_profile_identifies_the_open_parallel_link_after_a_closure(self):
         graph = RoadGraph()

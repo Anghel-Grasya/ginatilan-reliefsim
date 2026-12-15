@@ -174,8 +174,7 @@ export class Playback {
   pose(vehicle) {
     if (!vehicle.leg) return {
       ...vehicle.stationary,
-      speedKph: vehicle.liveSpeedKph ?? vehicle.trip?.average_speed_kph
-        ?? vehicle.average_speed_kph ?? 0,
+      speedKph: 0,
       liveFuelL: vehicle.liveFuelSpentL ?? vehicle.liveFuelL ?? 0,
     };
     const {path, start, end} = vehicle.leg;

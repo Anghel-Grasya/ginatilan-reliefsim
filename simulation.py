@@ -267,6 +267,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
         'tank_litres': TANK_LITRES[vehicle],
         'fuel_used_l': 0.0,
         'remaining_fuel_l': TANK_LITRES[vehicle],
+        'fuel_feasible': True,
         'distance_km': 0.0,
         'driving_min': 0.0,
         'outbound_fuel_l': 0.0,
@@ -278,8 +279,8 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
         if kind == 'ready':
             if trip_id:
                 dest = destinations[destination_index]
-                record(tm, vehicle_id, 'RETURN_ARRIVE', dest, load, trip_id)
-                record(tm, vehicle_id, 'AVAILABLE', dest, load, trip_id)
+                record(tm, vehicle_id, 'RETURN_ARRIVE', dest, 0, trip_id)
+                record(tm, vehicle_id, 'AVAILABLE', dest, 0, trip_id)
             possible = [i for i, site in enumerate(destinations)
                         if site['reachable'] and outstanding(i) > 0]
             if not possible or remaining_stock <= 0:
@@ -298,7 +299,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
                 profile = terrain.profile(graph, terrain_routes[dest['id']], vehicle, speed,
                                           packs=load, capacity=capacity, pack_kg=pack_kg)
                 travel = profile['outbound_cumulative_min'][-1]
-                out, back = fuel_litres(vehicle, capacity, load, profile)
+                out, back = fuel_litres(vehicle, capacity, load, profile, pack_kg)
                 outbound_fuel += out
                 return_fuel += back
                 driving_min += travel + profile['return_cumulative_min'][-1]
@@ -309,6 +310,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
                 stats['return_fuel_l'] += back
                 stats['fuel_used_l'] += out + back
                 stats['remaining_fuel_l'] = max(0.0, stats['tank_litres'] - stats['fuel_used_l'])
+                stats['fuel_feasible'] = stats['fuel_used_l'] <= stats['tank_litres']
                 stats['distance_km'] += 2 * profile['distance_km']
                 stats['driving_min'] += travel + profile['return_cumulative_min'][-1]
                 trip_stats.append({
@@ -316,6 +318,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
                     'trip_id': trip_count,
                     'outbound_fuel_l': round(out, 4),
                     'return_fuel_l': round(back, 4),
+                    'cargo_kg': round(profile['cargo_kg'], 4),
                     'average_speed_kph': round(profile['distance_km'] * 120 /
                                                (travel + profile['return_cumulative_min'][-1]), 2)
                     if travel + profile['return_cumulative_min'][-1] else None,
@@ -341,7 +344,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
             deliveries += load
             last_delivery = tm
             record(tm, vehicle_id, 'DELIVER', dest, load, trip_id)
-            record(tm, vehicle_id, 'RETURN_DEPART', dest, load, trip_id)
+            record(tm, vehicle_id, 'RETURN_DEPART', dest, 0, trip_id)
             heapq.heappush(eventq, (tm + travel, vehicle_id, 'ready', destination_index, load, trip_id))
         if trip_count > 2000:
             raise ValueError('Scenario too large; reduce demand')
@@ -387,6 +390,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
         'driving_min': round(stats['driving_min'], 4),
         'outbound_fuel_l': round(stats['outbound_fuel_l'], 4),
         'return_fuel_l': round(stats['return_fuel_l'], 4),
+        'fuel_feasible': stats['fuel_feasible'],
         'average_speed_kph': round(stats['distance_km'] * 60 / stats['driving_min'], 2)
         if stats['driving_min'] else None,
     } for stats in vehicle_stats]
@@ -400,6 +404,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
             'average_speed_kph': modeled_km * 60 / driving_min if driving_min else None,
             'outbound_fuel_l': outbound_fuel, 'return_fuel_l': return_fuel,
             'fuel_l': outbound_fuel + return_fuel,
+            'fuel_feasible': all(stats['fuel_feasible'] for stats in vehicle_stats),
         }
     if include_playback:
         result['playback'] = {

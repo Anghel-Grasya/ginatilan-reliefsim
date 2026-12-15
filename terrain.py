@@ -11,6 +11,7 @@ from vehicle_data import FUEL_L_PER_100KM, VEHICLE_PROFILES
 TERRAIN_FILE = Path(__file__).resolve().parent / 'assets' / 'gis' / 'terrain.json'
 GRADE_WINDOW_M = 300.0
 MAX_GRADE = 0.20
+REFERENCE_PACK_KG = 10.0
 
 # Grades are rises divided by horizontal runs, as fractions.
 GRADE_POINTS = (-.20, -.10, -.04, 0, .04, .08, .12, .20)
@@ -41,9 +42,15 @@ def speed_factor(vehicle, grade):
     return first + (last - first) * (grade - low) / (high - low)
 
 
-def fuel_litres(vehicle, capacity, packs, route):
+def payload_fraction(packs, capacity, pack_kg=REFERENCE_PACK_KG):
+    if not capacity:
+        return 0.0
+    return min(1.0, max(0.0, packs * pack_kg / (capacity * REFERENCE_PACK_KG)))
+
+
+def fuel_litres(vehicle, capacity, packs, route, pack_kg=REFERENCE_PACK_KG):
     rate, empty_ratio, _ = FUEL_ASSUMPTIONS[vehicle]
-    load_factor = empty_ratio + (1 - empty_ratio) * packs / capacity
+    load_factor = empty_ratio + (1 - empty_ratio) * payload_fraction(packs, capacity, pack_kg)
     return (rate / 100 * load_factor * route['outbound_fuel_km'],
             rate / 100 * empty_ratio * route['return_fuel_km'])
 
@@ -101,15 +108,13 @@ class TerrainGrid:
 
         if capacity is None:
             capacity = VEHICLE_PROFILES.get(vehicle, {}).get('capacity_packs', packs)
-        load_fraction = min(1.0, max(0.0, packs / capacity)) if capacity else 0.0
+        load_fraction = payload_fraction(packs, capacity, pack_kg)
         cargo_penalty = {
             'truck': .18, 'elf_van': .16, 'l300': .12, 'elf_dropside': .17,
             'six_wheeler': .20, 'hilux': .10, 'innova': .08, 'vios': .07,
             'car': .08, 'motorcycle': .05,
         }.get(vehicle, .12)
         outbound_load_factor = 1 - cargo_penalty * load_fraction
-        # Pack mass is retained in the output so reports and dispatch metrics
-        # show the same cargo assumptions used by the speed calculation.
         cargo_kg = packs * pack_kg
 
         def accumulate(segments, direction, load_factor):
