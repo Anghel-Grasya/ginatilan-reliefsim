@@ -17,16 +17,16 @@ PACK_WEIGHT_KG = 10.0
 MIN_PACK_WEIGHT_KG = 0.1
 MAX_PACK_WEIGHT_KG = 100.0
 VEHICLES = {
-    'truck': {'label': 'Truck', 'capacity': 100, 'speed': 25.0},
-    'elf_van': {'label': 'Isuzu Elf Closed Van', 'capacity': 140, 'speed': 40.0},
-    'l300': {'label': 'Mitsubishi L300 FB', 'capacity': 60, 'speed': 45.0},
-    'elf_dropside': {'label': 'Isuzu Elf Dropside', 'capacity': 120, 'speed': 40.0},
-    'six_wheeler': {'label': 'Isuzu 6-Wheeler Cargo Truck', 'capacity': 250, 'speed': 35.0},
-    'hilux': {'label': 'Toyota Hilux Pickup', 'capacity': 45, 'speed': 50.0},
-    'innova': {'label': 'Toyota Innova', 'capacity': 35, 'speed': 50.0},
-    'vios': {'label': 'Toyota Vios', 'capacity': 20, 'speed': 50.0},
-    'car': {'label': 'Car', 'capacity': 30, 'speed': 35.0},
-    'motorcycle': {'label': 'Motorcycle', 'capacity': 10, 'speed': 30.0},
+    'truck': {'label': 'Truck', 'capacity': 100, 'speed': 25.0, 'max_payload_kg': 5000.0},
+    'elf_van': {'label': 'Isuzu Elf Closed Van', 'capacity': 140, 'speed': 40.0, 'max_payload_kg': 2000.0},
+    'l300': {'label': 'Mitsubishi L300 FB', 'capacity': 60, 'speed': 45.0, 'max_payload_kg': 1200.0},
+    'elf_dropside': {'label': 'Isuzu Elf Dropside', 'capacity': 120, 'speed': 40.0, 'max_payload_kg': 2000.0},
+    'six_wheeler': {'label': 'Isuzu 6-Wheeler Cargo Truck', 'capacity': 250, 'speed': 35.0, 'max_payload_kg': 5000.0},
+    'hilux': {'label': 'Toyota Hilux Pickup', 'capacity': 45, 'speed': 50.0, 'max_payload_kg': 1000.0},
+    'innova': {'label': 'Toyota Innova', 'capacity': 35, 'speed': 50.0, 'max_payload_kg': 500.0},
+    'vios': {'label': 'Toyota Vios', 'capacity': 20, 'speed': 50.0, 'max_payload_kg': 350.0},
+    'car': {'label': 'Car', 'capacity': 30, 'speed': 35.0, 'max_payload_kg': 350.0},
+    'motorcycle': {'label': 'Motorcycle', 'capacity': 10, 'speed': 30.0, 'max_payload_kg': 100.0},
 }
 SPEED = {key: vehicle['speed'] for key, vehicle in VEHICLES.items()}
 CAPACITY = {key: vehicle['capacity'] for key, vehicle in VEHICLES.items()}
@@ -75,10 +75,13 @@ class RoadGraph:
             if not lengths:raise ValueError('Route contains nodes that are not joined by a graph link')
             distance+=min(lengths)
         return distance
-    def edge_metrics(self, distance, highway, grade, vehicle, load_kg=None, pack_weight_kg=PACK_WEIGHT_KG):
+    def edge_metrics(self, distance, highway, grade, vehicle, load_kg=None, pack_weight_kg=PACK_WEIGHT_KG,
+                     max_payload_kg=None):
         if vehicle not in VEHICLES:
             raise ValueError('Unknown vehicle')
-        capacity_kg = CAPACITY[vehicle] * pack_weight_kg
+        rated_payload_kg = VEHICLES[vehicle]['max_payload_kg'] if max_payload_kg is None else max_payload_kg
+        capacity_kg = (min(rated_payload_kg, CAPACITY[vehicle] * pack_weight_kg)
+                       if max_payload_kg is None else rated_payload_kg)
         load_kg = capacity_kg if load_kg is None else load_kg
         speed = (SPEED[vehicle] * load_speed_factor(vehicle, load_kg, capacity_kg)
                  * speed_factor(vehicle, grade) * road_speed_factor(highway))
@@ -93,6 +96,8 @@ class RoadGraph:
             raise ValueError('Unknown vehicle')
         if type(terrain_model) is not bool:
             raise ValueError('terrain_model must be a boolean')
+        max_payload_kg = VEHICLES[vehicle]['max_payload_kg']
+        rated_load_kg = min(CAPACITY[vehicle] * PACK_WEIGHT_KG, max_payload_kg)
         use_terrain = terrain_model and self.terrain is not None
         elevations = self.node_elevations() if use_terrain else None
         dist={start:0.0};distance={start:0.0};prev={};h=[(0.0,start)]
@@ -104,11 +109,10 @@ class RoadGraph:
                 while path[-1]!=start:path.append(prev[path[-1]])
                 path.reverse()
                 distance_m = distance[end]
-                capacity_kg = CAPACITY[vehicle] * PACK_WEIGHT_KG
-                leg = (self.terrain.leg(self, path, vehicle, SPEED[vehicle], capacity_kg, capacity_kg)
+                leg = (self.terrain.leg(self, path, vehicle, SPEED[vehicle], rated_load_kg, max_payload_kg)
                        if use_terrain else flat_leg(distance_m, SPEED[vehicle], vehicle,
-                                                    capacity_kg, capacity_kg))
-                fuel = trip_fuel_breakdown_l(vehicle, capacity_kg, capacity_kg, leg)
+                                                    rated_load_kg, max_payload_kg))
+                fuel = trip_fuel_breakdown_l(vehicle, max_payload_kg, rated_load_kg, leg)
                 return {
                     'distance_m': round(distance_m, 2), 'nodes': path,
                     'travel_min': leg['out_min'],
@@ -122,7 +126,9 @@ class RoadGraph:
                 if use_terrain:
                     z_from = elevations[u] if elevations[u] is not None else 0.0
                     z_to = elevations[v] if elevations[v] is not None else 0.0
-                    _, edge_minutes, _ = self.edge_metrics(m, highway, (z_to-z_from)/m, vehicle)
+                    _, edge_minutes, _ = self.edge_metrics(
+                        m, highway, (z_to-z_from)/m, vehicle, rated_load_kg,
+                        PACK_WEIGHT_KG, max_payload_kg)
                     edge_cost = edge_minutes
                 else:
                     edge_cost = m
@@ -254,17 +260,21 @@ def simulate(graph, req):
             or not math.isfinite(pack_weight_kg)
             or not MIN_PACK_WEIGHT_KG <= pack_weight_kg <= MAX_PACK_WEIGHT_KG):
         raise ValueError(f'pack_weight_kg must be a number from {MIN_PACK_WEIGHT_KG} to {MAX_PACK_WEIGHT_KG}')
+    max_payload_kg = req.get('max_payload_kg', VEHICLES[vehicle]['max_payload_kg'])
+    if (isinstance(max_payload_kg, bool) or not isinstance(max_payload_kg, (int, float))
+            or not math.isfinite(max_payload_kg) or not 0.1 <= max_payload_kg <= 100000):
+        raise ValueError('max_payload_kg must be a number from 0.1 to 100000')
 
     return run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand,
                         vehicle, strategy, include_playback, scenario,
                         capacity=CAPACITY[vehicle], speed=SPEED[vehicle], terrain_model=terrain_model,
-                        pack_weight_kg=pack_weight_kg)
+                        pack_weight_kg=pack_weight_kg, max_payload_kg=max_payload_kg)
 
 
 def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand,
                  vehicle, strategy, include_playback, scenario, *, capacity, speed,
                  pack_service=None, facility_source='synthetic', terrain_model=True,
-                 pack_weight_kg=PACK_WEIGHT_KG):
+                 pack_weight_kg=PACK_WEIGHT_KG, max_payload_kg=None):
     """Dispatch validated inputs. A site without a graph node remains unmet.
 
     `speed` is the flat-ground cruising speed. With terrain_model on (and a terrain grid
@@ -274,7 +284,18 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
     routes = {}
     legs = {}
     terrain_on = bool(terrain_model) and graph.terrain is not None
-    capacity_kg = capacity * pack_weight_kg
+    max_payload_kg = VEHICLES[vehicle]['max_payload_kg'] if max_payload_kg is None else max_payload_kg
+    if (isinstance(max_payload_kg, bool) or not isinstance(max_payload_kg, (int, float))
+            or not math.isfinite(max_payload_kg) or max_payload_kg <= 0):
+        raise ValueError('max_payload_kg must be a positive finite number')
+    capacity_kg = max_payload_kg
+    max_packs_by_weight = math.floor(max_payload_kg / pack_weight_kg + 1e-12)
+    max_trip_packs = min(capacity, max_packs_by_weight)
+    if max_trip_packs < 1:
+        raise ValueError(
+            f"{VEHICLES[vehicle]['label']} cannot carry one relief pack: "
+            f"the {pack_weight_kg:g} kg pack exceeds its {max_payload_kg:g} kg maximum payload."
+        )
     for destination in destinations:
         node = destination['node']
         route = (graph.shortest(start, node, blocked, vehicle, terrain_on)
@@ -282,14 +303,23 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
         destination.update(delivered=0, reachable=route is not None,
                            distance_m=route['distance_m'] if route is not None else None)
         if route is not None:
-            leg = (graph.terrain.leg(graph, route['nodes'], vehicle, speed, capacity_kg, capacity_kg)
+            rated_load_kg = min(capacity * pack_weight_kg, capacity_kg)
+            leg = (graph.terrain.leg(graph, route['nodes'], vehicle, speed, rated_load_kg, capacity_kg)
                    if terrain_on else flat_leg(graph.path_distance(route['nodes']), speed, vehicle,
-                                               capacity_kg, capacity_kg))
+                                               rated_load_kg, capacity_kg))
             legs[destination['id']] = leg
             destination.update(
                 travel_min=round(leg['out_min'], 2),
-                average_speed_kph=route['average_speed_kph'],
-                fuel_l=round(trip_fuel_breakdown_l(vehicle, capacity_kg, capacity_kg, leg)['outbound_l'], 2))
+                average_speed_kph=round(leg['out_average_speed_kph'], 2),
+                fuel_l=round(trip_fuel_breakdown_l(vehicle, capacity_kg, rated_load_kg, leg)['outbound_l'], 2))
+            if destination['demand'] > max_trip_packs:
+                limiting_factor = ('maximum payload and pack capacity' if max_packs_by_weight == capacity
+                                   else 'maximum payload' if max_packs_by_weight < capacity else 'pack capacity')
+                destination['dispatch_note'] = (
+                    f"Requested {destination['demand']} packs exceeds the per-trip limit of "
+                    f"{max_trip_packs} packs ({max_payload_kg:g} kg maximum payload); "
+                    f"the delivery is split across trips because of the {limiting_factor}."
+                )
         else:
             destination.update(travel_min=None, average_speed_kph=None, fuel_l=None)
         if include_playback and route is not None:
@@ -345,7 +375,8 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
                 breakdown = trip_fuel[trip_id]
                 record(tm, vehicle_id, 'RETURN_ARRIVE', dest, load, trip_id,
                        fuel_l=round(breakdown['outbound_l'] + breakdown['return_l'], 4),
-                       return_fuel_l=round(breakdown['return_l'], 4), cargo_weight_kg=0.0)
+                       return_fuel_l=round(breakdown['return_l'], 4), cargo_weight_kg=0.0,
+                       payload_utilization_pct=0.0)
                 record(tm, vehicle_id, 'AVAILABLE', dest, load, trip_id)
             possible = [i for i, site in enumerate(destinations)
                         if site['reachable'] and outstanding(i) > 0]
@@ -356,7 +387,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
             else:
                 choice = max(possible, key=lambda i: (outstanding(i), -i))
             dest = destinations[choice]
-            load = min(capacity, remaining_stock, outstanding(choice))
+            load = min(max_trip_packs, remaining_stock, outstanding(choice))
             reserved[choice] += load
             remaining_stock -= load
             trip_count += 1
@@ -385,6 +416,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
                    average_speed_kph=round(trip_leg['out_average_speed_kph'], 2),
                    cargo_weight_kg=round(load_kg, 2),
                    load_fraction=round(load_kg / capacity_kg, 3) if capacity_kg else 0,
+                   payload_utilization_pct=round(load_kg / capacity_kg * 100, 2) if capacity_kg else 0,
                    outbound_cumulative_min=trip_leg.get('out_cumulative_min'))
             heapq.heappush(eventq, (departure + travel, vehicle_id, 'arrival', choice, load, trip_count))
         elif kind == 'arrival':
@@ -408,6 +440,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
                    travel_min=round(trip_leg['return_min'], 3),
                    average_speed_kph=round(trip_leg['return_average_speed_kph'], 2),
                    cargo_weight_kg=0.0, load_fraction=0.0,
+                   payload_utilization_pct=0.0,
                    return_cumulative_min=trip_leg.get('return_cumulative_min'))
             heapq.heappush(eventq, (tm + travel, vehicle_id, 'ready', destination_index, load, trip_id))
         if trip_count > 2000:
@@ -433,11 +466,16 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
         trip_metrics.append({
             'trip_id': trip_id,
             'destination_id': trip_destinations[trip_id],
+            'vehicle': vehicle,
+            'vehicle_label': VEHICLES[vehicle]['label'],
             'packs': packs,
             'cargo_weight_kg': round(packs * pack_weight_kg, 2),
+            'max_payload_kg': round(capacity_kg, 2),
+            'payload_utilization_pct': round(packs * pack_weight_kg / capacity_kg * 100, 2),
             'capacity_packs': capacity,
+            'max_packs_per_trip': max_trip_packs,
             'capacity_kg': round(capacity_kg, 2),
-            'load_fraction': round(packs / capacity, 3) if capacity else 0,
+            'load_fraction': round(packs * pack_weight_kg / capacity_kg, 3) if capacity_kg else 0,
             'distance_m': distance_m,
             'outbound_average_speed_kph': round(leg['out_average_speed_kph'], 2),
             'return_average_speed_kph': round(leg['return_average_speed_kph'], 2),
@@ -445,7 +483,10 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
             'return_travel_min': round(leg['return_min'], 3),
             'outbound_fuel_l': round(fuel['outbound_l'], 2),
             'return_fuel_l': round(fuel['return_l'], 2),
-            'total_fuel_l': round(round(fuel['outbound_l'], 2) + round(fuel['return_l'], 2), 2),
+            'total_fuel_l': round(fuel['outbound_l'], 2) + round(fuel['return_l'], 2),
+            'ascent_m': round(leg['ascent_m'], 1),
+            'descent_m': round(leg['descent_m'], 1),
+            'max_grade_pct': round(leg['max_grade'] * 100, 1),
         })
     outbound_minutes = sum(trip['outbound_travel_min'] for trip in trip_metrics)
     return_minutes = sum(trip['return_travel_min'] for trip in trip_metrics)
@@ -454,7 +495,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
     return_fuel_l = sum(trip['return_fuel_l'] for trip in trip_metrics)
     outbound_fuel_total_l = round(outbound_fuel_l, 2)
     return_fuel_total_l = round(return_fuel_l, 2)
-    total_fuel_l = round(outbound_fuel_total_l + return_fuel_total_l, 2)
+    total_fuel_l = outbound_fuel_total_l + return_fuel_total_l
 
     result = {
         **scenario,
@@ -468,6 +509,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
         'vehicle_profile': {
             **VEHICLES[vehicle], 'capacity_packs': capacity,
             'pack_weight_kg': pack_weight_kg, 'max_payload_kg': round(capacity_kg, 2),
+            'max_packs_per_trip': max_trip_packs,
             'fuel_l_per_100km': FUEL_L_PER_100KM[vehicle],
             'terrain_sensitivity': TERRAIN_SENSITIVITY[vehicle],
         },
@@ -497,7 +539,8 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
             for site in destinations if site['id'] in legs},
         'destinations': destinations, 'events': legacy_events[:500], 'event_count': len(legacy_events),
         'assumptions': ('Warehouse, receiving points, demand, loading/unloading times, fleet size, '
-                        'travel speeds, fuel rates and supplies are illustrative. No LGU records were used.'),
+                        'travel speeds, fuel rates, payload limits and supplies are illustrative assumptions '
+                        'and configurable. No LGU records were used.'),
     }
     if pack_service is not None:
         result.update(distance_driven_m=round(distance_driven, 2),

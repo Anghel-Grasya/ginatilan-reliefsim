@@ -35,9 +35,12 @@ class VehicleTimelineTests(unittest.TestCase):
         self.assertEqual({(event['vehicle'], event['trip_id'], event['destination_id'], event['quantity'])
                           for event in events}, {(1, 1, 'receiver', 100)})
         minutes = [event['minute'] for event in events]
-        travel = expected_route['travel_min']
-        for actual, expected in zip(minutes, [0, 4, 4, 4+travel, 7+travel, 7+travel, 7+2*travel, 7+2*travel]):
-            self.assertAlmostEqual(actual, expected)
+        trip = result['trip_metrics'][0]
+        outbound, returning = trip['outbound_travel_min'], trip['return_travel_min']
+        expected_minutes = [0, 4, 4, 4+outbound, 7+outbound, 7+outbound,
+                            7+outbound+returning, 7+outbound+returning]
+        for actual, expected in zip(minutes, expected_minutes):
+            self.assertAlmostEqual(actual, expected, delta=0.001)
         self.assertEqual(result['makespan_min'], round(minutes[3], 2))
         self.assertEqual(result['delivery_completed_min'], round(minutes[4], 2))
         self.assertEqual(timeline['duration_min'], minutes[-1])

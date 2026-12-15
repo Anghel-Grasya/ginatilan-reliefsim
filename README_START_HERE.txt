@@ -43,6 +43,14 @@ See docs/TECHNOLOGY_EVALUATION.md for the November renderer and provider compari
 No package installation or build step is needed. Three.js r170 is stored in
 vendor/ with its MIT license. All browser assets are local; runtime works offline.
 
+VEHICLE PAYLOAD CONFIGURATION
+Edit max_payload_kg and capacity in simulation.py's VEHICLES table to tune the
+illustrative per-vehicle limits. The seven named models use the requested initial
+payload assumptions; POST /api/simulate can override the selected vehicle's limit
+with max_payload_kg. Payload and pack-count limits both apply, and a delivery is
+split into legal trips. These values are simulation assumptions, not manufacturer
+ratings. The API publishes current limits in /api/world vehicle_profiles.
+
 WHAT IS VERIFIED / ASSUMED?
 - Checked file contents: 161 road features, 5,602 nodes, 5,636 graph links,
   six connected components, geographic coordinate ranges and original checksums.

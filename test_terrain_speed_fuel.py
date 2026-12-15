@@ -100,13 +100,18 @@ class TerrainEngineTests(unittest.TestCase):
         self.assertEqual(len(heights), len(self.graph.nodes))
         self.assertTrue(all(h is not None for h in heights))
 
-    def test_flat_mode_keeps_the_legacy_constant_speed_travel_time(self):
+    def test_flat_mode_removes_grade_effect_but_keeps_load_effect(self):
         result = self.run_scenario(terrain_model=False)
         self.assertEqual(result['terrain_model']['enabled'], False)
         profile = result['route_profiles']['receiver']
-        flat = result['destinations'][0]['distance_m'] / 1000 / SPEED['truck'] * 60
-        self.assertAlmostEqual(profile['out_min'], flat, places=2)
-        self.assertEqual(profile['out_min'], profile['return_min'])
+        trip = result['trip_metrics'][0]
+        distance_km = result['destinations'][0]['distance_m'] / 1000
+        self.assertAlmostEqual(profile['out_min'],
+                               distance_km / trip['outbound_average_speed_kph'] * 60, places=2)
+        self.assertAlmostEqual(profile['return_min'], distance_km / SPEED['truck'] * 60, places=2)
+        self.assertGreater(profile['out_min'], profile['return_min'])
+        route = self.graph.shortest(3215, 2924, {4654}, vehicle='truck', terrain_model=False)
+        self.assertEqual(result['destinations'][0]['fuel_l'], route['fuel_l'])
         self.assertNotIn('outbound_cumulative_min', result['playback']['routes']['receiver'])
 
     def test_actual_payload_mass_slows_and_increases_outbound_fuel_for_each_vehicle(self):
@@ -144,6 +149,79 @@ class TerrainEngineTests(unittest.TestCase):
         self.assertTrue(all(trip['packs'] <= 140 for trip in result['trip_metrics']))
         self.assertTrue(all(trip['cargo_weight_kg'] <= trip['capacity_kg'] for trip in result['trip_metrics']))
 
+    def test_same_vehicle_and_route_calculates_each_cargo_load_independently(self):
+        def trip(packs):
+            return self.run_scenario(
+                stock=packs, destinations=[{'id': 'receiver', 'node': 2924, 'demand': packs}],
+                pack_weight_kg=10, terrain_model=False,
+            )['trip_metrics'][0]
+
+        light, heavy = trip(10), trip(50)
+        self.assertEqual(light['distance_m'], heavy['distance_m'])
+        self.assertEqual((light['cargo_weight_kg'], heavy['cargo_weight_kg']), (100, 500))
+        self.assertLess(heavy['outbound_average_speed_kph'], light['outbound_average_speed_kph'])
+        self.assertGreater(heavy['outbound_fuel_l'], light['outbound_fuel_l'])
+        self.assertEqual(heavy['return_average_speed_kph'], light['return_average_speed_kph'])
+        self.assertEqual(heavy['return_fuel_l'], light['return_fuel_l'])
+
+    def test_different_vehicles_calculate_different_metrics_for_the_same_cargo(self):
+        results = {}
+        for vehicle in ('elf_van', 'hilux'):
+            results[vehicle] = simulate(self.graph, {
+                'scenario_id': 'same-cargo-different-vehicle', 'start': 3215,
+                'destinations': [{'id': 'receiver', 'node': 2924, 'demand': 30}],
+                'vehicle': vehicle, 'fleet': 1, 'stock': 30,
+                'pack_weight_kg': 10, 'terrain_model': False,
+            })['trip_metrics'][0]
+        self.assertEqual(results['elf_van']['cargo_weight_kg'], results['hilux']['cargo_weight_kg'])
+        self.assertNotEqual(results['elf_van']['vehicle_label'], results['hilux']['vehicle_label'])
+        self.assertNotEqual(results['elf_van']['outbound_average_speed_kph'],
+                            results['hilux']['outbound_average_speed_kph'])
+        self.assertNotEqual(results['elf_van']['outbound_fuel_l'], results['hilux']['outbound_fuel_l'])
+
+    def test_alternative_routes_use_their_own_distance_and_elevation_metrics(self):
+        open_route = self.run_scenario(blocked=[])['trip_metrics'][0]
+        detour = self.run_scenario(blocked=[4654])['trip_metrics'][0]
+        self.assertNotEqual(open_route['distance_m'], detour['distance_m'])
+        self.assertNotEqual(open_route['ascent_m'], detour['ascent_m'])
+        self.assertNotEqual(open_route['outbound_average_speed_kph'],
+                            detour['outbound_average_speed_kph'])
+        self.assertNotEqual(open_route['outbound_fuel_l'], detour['outbound_fuel_l'])
+
+    def test_payload_limit_splits_same_receiver_into_distinct_trip_metrics(self):
+        result = self.run_scenario(
+            stock=80, destinations=[{'id': 'receiver', 'node': 2924, 'demand': 80}],
+            pack_weight_kg=10, max_payload_kg=500, terrain_model=False,
+        )
+        trips = result['trip_metrics']
+        self.assertEqual([trip['packs'] for trip in trips], [50, 30])
+        self.assertTrue(all(trip['cargo_weight_kg'] <= trip['max_payload_kg'] for trip in trips))
+        self.assertEqual(trips[0]['payload_utilization_pct'], 100.0)
+        self.assertEqual(trips[1]['payload_utilization_pct'], 60.0)
+        self.assertNotEqual(trips[0]['outbound_average_speed_kph'],
+                            trips[1]['outbound_average_speed_kph'])
+        self.assertGreater(trips[0]['outbound_fuel_l'], trips[1]['outbound_fuel_l'])
+        self.assertEqual(trips[0]['return_average_speed_kph'], trips[1]['return_average_speed_kph'])
+        self.assertEqual(trips[0]['return_fuel_l'], trips[1]['return_fuel_l'])
+        self.assertIn('split across trips', result['destinations'][0]['dispatch_note'])
+
+    def test_payload_limits_are_configurable_and_cannot_be_exceeded_by_one_pack(self):
+        result = self.run_scenario(
+            stock=20, destinations=[{'id': 'receiver', 'node': 2924, 'demand': 20}],
+            pack_weight_kg=10, max_payload_kg=100, terrain_model=False,
+        )
+        self.assertEqual(result['vehicle_profile']['max_payload_kg'], 100)
+        self.assertTrue(all(trip['cargo_weight_kg'] <= 100 for trip in result['trip_metrics']))
+        with self.assertRaisesRegex(ValueError, 'cannot carry one relief pack'):
+            self.run_scenario(pack_weight_kg=10, max_payload_kg=9)
+
+    def test_illustrative_payload_limits_match_the_configured_vehicle_profiles(self):
+        expected = {
+            'l300': 1200, 'elf_van': 2000, 'elf_dropside': 2000,
+            'six_wheeler': 5000, 'hilux': 1000, 'innova': 500, 'vios': 350,
+        }
+        self.assertEqual({key: VEHICLES[key]['max_payload_kg'] for key in expected}, expected)
+
     def test_total_fuel_is_outbound_plus_empty_return_and_playback_uses_trip_metrics(self):
         result = simulate(self.graph, {
             'scenario_id': 'trip-metric-parity', 'start': 3215,
@@ -161,7 +239,8 @@ class TerrainEngineTests(unittest.TestCase):
         self.assertEqual(returning['cargo_weight_kg'], 0)
         self.assertAlmostEqual(arrival['minute'] - depart['minute'], trip['outbound_travel_min'], places=2)
         self.assertAlmostEqual(return_arrival['minute'] - returning['minute'], trip['return_travel_min'], places=2)
-        self.assertAlmostEqual(result['fuel_consumed_l'], result['outbound_fuel_l'] + result['return_fuel_l'], places=2)
+        self.assertEqual(result['fuel_consumed_l'], result['outbound_fuel_l'] + result['return_fuel_l'])
+        self.assertEqual(trip['total_fuel_l'], trip['outbound_fuel_l'] + trip['return_fuel_l'])
 
     def test_pack_weight_is_validated(self):
         for weight in (0, 100.1, True, float('nan')):

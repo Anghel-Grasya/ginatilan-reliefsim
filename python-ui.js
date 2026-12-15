@@ -65,6 +65,7 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     let cargoKg = 0;
     let loading = 0;
     let watchedSpeed = 0;
+    let watchedPayloadUtilization = 0;
     let liveFuel = 0;
     const watchedId = Number($('followVehicle')?.value);
     for (const vehicle of player.vehicles.values()) {
@@ -79,9 +80,17 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
       const row = vehicleRows.get(vehicle.id);
       const load = vehicle.loading ? `${format(vehicle.loading)} packs loading`
         : `${format(vehicle.cargo)} packs / ${vehicle.cargoKg.toFixed(1)} kg on board`;
+      const maxPayload = player.result.vehicle_profile?.max_payload_kg;
+      const payload = Number.isFinite(maxPayload)
+        ? `${vehicle.cargoKg.toFixed(1)} / ${maxPayload.toFixed(1)} kg (${vehicle.payloadUtilizationPct.toFixed(1)}%)`
+        : `${vehicle.cargoKg.toFixed(1)} kg`;
       liveFuel += fuel;
-      if (vehicle.id === watchedId) watchedSpeed = speed;
-      const description = `${vehicle.status} · ${speed.toFixed(1)} km/h · ${fuel.toFixed(2)} L · ${load}${vehicle.destination ? ` · ${vehicle.destination}` : ''}`;
+      if (vehicle.id === watchedId) {
+        watchedSpeed = speed;
+        watchedPayloadUtilization = vehicle.payloadUtilizationPct;
+      }
+      const trip = vehicle.tripId == null ? "" : `Trip ${vehicle.tripId} · `;
+      const description = `${trip}${vehicle.status} · ${speed.toFixed(1)} km/h · ${fuel.toFixed(2)} L · ${load} · ${payload}${vehicle.destination ? ` · ${vehicle.destination}` : ''}`;
       if (row.textContent !== description) row.textContent = description;
     }
     scene.updateVehicles(poses);
@@ -95,6 +104,7 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     text('liveDemand', format(player.demand));
     text('liveTrips', format(player.completedTrips));
     if ($('liveSpeed')) text('liveSpeed', `${watchedSpeed.toFixed(1)} km/h`);
+    if ($('livePayloadUtilization')) text('livePayloadUtilization', `${watchedPayloadUtilization.toFixed(1)}%`);
     if ($('liveFuel')) text('liveFuel', `${liveFuel.toFixed(2)} L`);
   }
 
@@ -147,6 +157,7 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     text('mapEvent', '');
     for (const id of ['simClock', 'liveCargo', 'liveLoading', 'liveDelivered', 'liveSupply', 'liveDemand',
       'liveTrips', 'liveCargoKg', 'unreachableDestinations']) text(id, '—');
+    text('livePayloadUtilization', '—');
     updateControls();
   }
 

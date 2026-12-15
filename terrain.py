@@ -45,7 +45,7 @@ SPEED_FUEL_SENSITIVITY = {
     'car': 0.27, 'motorcycle': 0.20,
 }
 FULL_LOAD_SPEED_RATIO = {
-    'truck': 1.00, 'elf_van': 0.92, 'l300': 0.95, 'elf_dropside': 0.92,
+    'truck': 0.90, 'elf_van': 0.92, 'l300': 0.95, 'elf_dropside': 0.92,
     'six_wheeler': 0.88, 'hilux': 0.96, 'innova': 0.97, 'vios': 0.98,
     'car': 0.97, 'motorcycle': 0.98,
 }

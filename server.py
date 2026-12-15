@@ -7,7 +7,7 @@ import socket
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote
-from simulation import RoadGraph,simulate
+from simulation import RoadGraph, VEHICLES, simulate
 from gis import world_data, validate_selection
 from lgu_scenario import reference_scenario
 
@@ -117,7 +117,16 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == '/api/world':
-            return self.respond(200, WORLD)
+            vehicles = {
+                key: {
+                    'label': profile['label'],
+                    'capacity_packs': profile['capacity'],
+                    'speed_kph': profile['speed'],
+                    'max_payload_kg': profile['max_payload_kg'],
+                }
+                for key, profile in VEHICLES.items()
+            }
+            return self.respond(200, {**WORLD, 'vehicle_profiles': vehicles})
         super().do_GET()
     def do_POST(self):
         if self.path not in ('/api/simulate', '/api/route', '/api/lgu'):return self.respond(404,{'error':'Not found'})

@@ -72,6 +72,43 @@
     font-weight: 600;
 }
 
+.latest-trips {
+    margin-top: var(--space-gap);
+    padding: var(--space-panel);
+    overflow: hidden;
+}
+
+.latest-trips p {
+    margin: 6px 0 12px;
+    color: var(--color-muted);
+    font-size: 13px;
+}
+
+.latest-trips .table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.latest-trips table {
+    width: 100%;
+    min-width: 1050px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.latest-trips th,
+.latest-trips td {
+    padding: 9px 10px;
+    border-top: 1px solid var(--color-border);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.latest-trips th {
+    color: var(--color-muted);
+    font-weight: 500;
+}
+
 .card {
     min-width: 0;
     padding: 18px;

@@ -1,5 +1,5 @@
 import {loadWorld} from "../../web/api.js";
-import {activeDepotName, previewRoutes, runGISPlan} from "../gis-planning.js";
+import {activeDepotName, previewRoutes, runGISPlan, VEHICLE_KEYS} from "../gis-planning.js";
 import {createRoutePreview} from "./route-preview.js";
 
 const byId = id => document.getElementById(id);
@@ -33,12 +33,19 @@ const capacities = {
     "Isuzu Elf Dropside": 120, "Isuzu 6-Wheeler Cargo Truck": 250,
     "Toyota Hilux Pickup": 45, "Toyota Innova": 35, "Toyota Vios": 20,
 };
+const maxPayloads = {
+    "Isuzu Elf Closed Van": 2000, "Mitsubishi L300 FB": 1200,
+    "Isuzu Elf Dropside": 2000, "Isuzu 6-Wheeler Cargo Truck": 5000,
+    "Toyota Hilux Pickup": 1000, "Toyota Innova": 500, "Toyota Vios": 350,
+};
 const conditions = {Normal: "Open", Interrupted: "Interrupted", "Under Clearing": "Under Clearing"};
 const strategyLabels = {"Closest-first": "Closest-first", "Highest-need-first": "Highest-unmet-need-first"};
 const fieldChecks = [
     { step: 0, input: nameInput, isValid: () => Boolean(nameInput.value.trim()), message: "Enter a scenario name." },
     { step: 1, input: packsInput, isValid: () => packsInput.validity.valid, message: "Enter a whole number from 0 to 100,000." },
-    { step: 1, input: packWeightInput, isValid: () => packWeightInput.validity.valid, message: "Enter a pack weight from 0.1 to 100 kg." },
+    { step: 1, input: packWeightInput, isValid: () => packWeightInput.validity.valid
+        && packWeightInput.valueAsNumber <= (maxPayloads[form.elements.vehicleType.value] || Infinity),
+      message: "Enter a pack weight from 0.1 to 100 kg that fits the selected vehicle's maximum payload." },
 ];
 let {vehicleCount} = stateStore.getState();
 let activeStep = 0;
@@ -135,12 +142,14 @@ function renderSummary(state) {
     const selection = stateStore.getGISSelection(world);
     const {start, destinations, blocked} = selection;
     const packs = packsInput.valueAsNumber;
+    const maxPayloadKg = maxPayloads[state.vehicleType];
+    const maxTripPacks = Math.min(state.capacityPerVehicle, Math.floor(maxPayloadKg / state.packWeightKg + 1e-12));
     const values = {
         name: state.scenarioName.trim() || "Unnamed scenario",
         condition: conditions[state.roadCondition],
         fleet: `${state.vehicleCount} × ${state.vehicleType} · ${state.capacityPerVehicle} packs each`,
         packs: packsInput.validity.valid ? `${packs.toLocaleString()} packs` : "Enter 0–100,000",
-        payload: `${state.packWeightKg.toFixed(1)} kg/pack · up to ${(Math.min(packs, state.capacityPerVehicle) * state.packWeightKg).toFixed(1)} kg per trip`,
+        payload: `${state.packWeightKg.toFixed(1)} kg/pack · ${maxPayloadKg.toLocaleString()} kg maximum · up to ${maxTripPacks} packs (${(maxTripPacks * state.packWeightKg).toFixed(1)} kg) per trip`,
         strategy: strategyLabels[state.strategy],
         warehouse: start === null ? "Choose in GIS" : activeDepotName(selection),
         receiver: destinations.length ? `${destinations.length} selected in GIS` : "Choose in GIS",
@@ -266,7 +275,16 @@ form.addEventListener("submit", async event => {
 async function initializeMap() {
     try {
         world = await loadWorld();
-        const state = stateStore.getState();
+        for (const [label, key] of Object.entries(VEHICLE_KEYS)) {
+            const profile = world.vehicle_profiles?.[key];
+            if (!profile) continue;
+            capacities[label] = profile.capacity_packs;
+            maxPayloads[label] = profile.max_payload_kg;
+        }
+        let state = stateStore.getState();
+        if (capacities[state.vehicleType] !== state.capacityPerVehicle) {
+            state = stateStore.updateScenario({capacityPerVehicle: capacities[state.vehicleType]});
+        }
         const selection = stateStore.getGISSelection(world);
         renderSummary(state);
         byId("mapShell").hidden = false;

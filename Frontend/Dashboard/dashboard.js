@@ -197,6 +197,24 @@ document.addEventListener("DOMContentLoaded", () => {
             text("latestFuel", `${fixed(result.fuel_consumed_l ?? result.fuel_used_l, 2)} L`);
             text("latestDeliveryTime", formatDuration(result.total_delivery_time_min ?? result.delivery_completed_min));
             document.getElementById("latestRun").hidden = false;
+            const tripTable = document.getElementById("latestTripTable");
+            const tripBody = tripTable.tBodies[0];
+            tripBody.replaceChildren();
+            for (const trip of result.trip_metrics || []) {
+                const row = tripBody.insertRow();
+                const values = [
+                    trip.trip_id, trip.vehicle_label || result.vehicle_label || result.vehicle, trip.packs,
+                    `${fixed(trip.cargo_weight_kg)} kg`, `${fixed(trip.max_payload_kg)} kg`,
+                    `${fixed(trip.payload_utilization_pct)}%`,
+                    `${fixed(trip.outbound_average_speed_kph)} / ${fixed(trip.return_average_speed_kph)} km/h`,
+                    `${formatDuration(trip.outbound_travel_min)} / ${formatDuration(trip.return_travel_min)}`,
+                    `${fixed(trip.outbound_fuel_l, 2)} / ${fixed(trip.return_fuel_l, 2)} L`,
+                    `${fixed(trip.total_fuel_l, 2)} L`,
+                ];
+                for (const value of values) row.insertCell().textContent = String(value);
+            }
+            document.getElementById("latestTrips").hidden =
+                !Array.isArray(result.trip_metrics) || result.trip_metrics.length === 0;
         }
     } catch (error) {
         console.error("Could not display the latest ReliefSim run.", error);

@@ -83,6 +83,7 @@ export class Playback {
       return [vehicle.id, {...vehicle, status: 'Available', cargo: 0, loading: 0,
         destination: null, destinationId: null, leg: null, outboundFuelL: 0, returnFuelL: 0,
         completedFuelL: 0, activeTripFuelL: 0, activeSpeedKph: 0, cargoKg: 0,
+        tripId: null, payloadUtilizationPct: 0,
         stationary: {x, z, heading: 0}}];
     }));
   }
@@ -126,6 +127,7 @@ export class Playback {
       case 'LOAD':
         this.supply -= event.quantity;
         vehicle.loading = event.quantity;
+        vehicle.tripId = event.trip_id;
         vehicle.destination = event.destination;
         vehicle.destinationId = event.destination_id;
         vehicle.status = 'Loading';
@@ -139,6 +141,8 @@ export class Playback {
         break;
       case 'DEPART':
         vehicle.status = 'Outbound';
+        vehicle.payloadUtilizationPct = Number.isFinite(event.payload_utilization_pct)
+          ? event.payload_utilization_pct : 0;
         const outboundPath = Array.isArray(event.outbound_cumulative_min)
           ? buildPath(this.points, this.timeline.routes[event.destination_id].nodes, event.outbound_cumulative_min)
           : paths.outbound;
@@ -163,10 +167,12 @@ export class Playback {
         this.demand -= event.quantity;
         vehicle.cargo = 0;
         vehicle.cargoKg = 0;
+        vehicle.payloadUtilizationPct = 0;
         vehicle.status = 'Delivered';
         break;
       case 'RETURN_DEPART':
         vehicle.status = 'Returning';
+        vehicle.payloadUtilizationPct = 0;
         const returnPath = Array.isArray(event.return_cumulative_min)
           ? buildPath(this.points, this.timeline.routes[event.destination_id].return_nodes, event.return_cumulative_min)
           : paths.returning;

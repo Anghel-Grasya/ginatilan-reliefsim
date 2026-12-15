@@ -78,6 +78,32 @@
         deliveries.some(event => !Number.isFinite(event.minute) || event.minute < 0)) {
       throw new Error("The delivery timeline does not match Python’s delivered total.");
     }
+    if (Array.isArray(result.trip_metrics)) {
+      const metricPacks = result.trip_metrics.reduce((sum, trip) => sum + trip.packs, 0);
+      if (metricPacks !== result.total_packs_carried ||
+          result.fuel_consumed_l !== result.outbound_fuel_l + result.return_fuel_l) {
+        throw new Error("Trip totals do not match the Python summary.");
+      }
+      for (const trip of result.trip_metrics) {
+        const outbound = events.find(event => event.trip_id === trip.trip_id && event.type === "DEPART");
+        const returning = events.find(event => event.trip_id === trip.trip_id && event.type === "RETURN_DEPART");
+        if (!Number.isFinite(trip.cargo_weight_kg) || !Number.isFinite(trip.max_payload_kg) ||
+            !Number.isFinite(trip.payload_utilization_pct) ||
+            !Number.isFinite(trip.outbound_average_speed_kph) ||
+            !Number.isFinite(trip.return_average_speed_kph) ||
+            !Number.isFinite(trip.outbound_travel_min) || !Number.isFinite(trip.return_travel_min) ||
+            !Number.isFinite(trip.outbound_fuel_l) || !Number.isFinite(trip.return_fuel_l) ||
+            !outbound || !returning || outbound.cargo_weight_kg !== trip.cargo_weight_kg ||
+            outbound.average_speed_kph !== trip.outbound_average_speed_kph ||
+            Math.abs(trip.cargo_weight_kg / trip.max_payload_kg * 100 - trip.payload_utilization_pct) > 0.02 ||
+            Math.abs(outbound.payload_utilization_pct - trip.payload_utilization_pct) > 0.02 ||
+            returning.cargo_weight_kg !== 0 ||
+            returning.average_speed_kph !== trip.return_average_speed_kph ||
+            trip.total_fuel_l !== trip.outbound_fuel_l + trip.return_fuel_l) {
+          throw new Error(`Trip ${trip.trip_id} does not match its Live 3D timeline metrics.`);
+        }
+      }
+    }
     return {result, scenario: run.scenario, events};
   }
 
@@ -151,7 +177,8 @@
       "Route (one-way)", "Travel time (rated load)", "Avg speed (rated load)", "Outbound fuel (rated load)"]];
     for (const site of result.destinations) {
       const remaining = site.demand - site.delivered;
-      rows.push([`${site.name || site.id || `Node ${site.node}`}${site.reachable === false ? " (unreachable)" : ""}`,
+      rows.push([`${site.name || site.id || `Node ${site.node}`}${site.reachable === false ? " (unreachable)" : ""}` +
+          `${site.dispatch_note ? ` · ${site.dispatch_note}` : ""}`,
         number(site.demand), number(site.delivered), number(remaining), percent(site.delivered, site.demand),
         Number.isFinite(site.distance_m) ? `${(site.distance_m / 1000).toFixed(2)} km` : "N/A",
         Number.isFinite(site.travel_min) ? `${site.travel_min.toFixed(1)} min` : "N/A",
@@ -162,13 +189,16 @@
     $("centerTable").innerHTML = rows.map((row, index) => `<tr${index === rows.length - 1 ? ' class="total"' : ""}>${row.map((cell, col) =>
       index === 0 ? `<th>${esc(cell)}</th>` : `<td class="${col === 2 || col === 4 ? "teal" : col === 3 ? "amber" : ""}">${esc(cell)}</td>`).join("")}</tr>`).join("");
 
-    const tripRows = [["Trip", "Destination", "Packs", "Cargo (kg)", "Outbound avg (km/h)",
-      "Return avg (km/h)", "Outbound time", "Return time", "Outbound fuel", "Return fuel", "Total fuel"]];
+    const tripRows = [["Trip", "Vehicle model", "Destination", "Packs", "Cargo (kg)",
+      "Maximum payload (kg)", "Payload utilization", "Outbound avg (km/h)", "Return avg (km/h)",
+      "Outbound time", "Return time", "Outbound fuel", "Return fuel", "Total fuel"]];
     for (const trip of result.trip_metrics || []) {
       const destination = result.destinations.find(site => site.id === trip.destination_id);
       tripRows.push([
-        number(trip.trip_id), destination?.name || trip.destination_id || "N/A",
-        number(trip.packs), metric(trip.cargo_weight_kg, 1),
+        number(trip.trip_id), trip.vehicle_label || result.vehicle_label || result.vehicle,
+        destination?.name || trip.destination_id || "N/A", number(trip.packs),
+        metric(trip.cargo_weight_kg, 1), metric(trip.max_payload_kg, 1),
+        `${metric(trip.payload_utilization_pct, 1)}%`,
         metric(trip.outbound_average_speed_kph), metric(trip.return_average_speed_kph),
         duration(trip.outbound_travel_min), duration(trip.return_travel_min),
         `${metric(trip.outbound_fuel_l, 2)} L`, `${metric(trip.return_fuel_l, 2)} L`,

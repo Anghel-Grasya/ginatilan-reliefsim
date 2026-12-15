@@ -55,6 +55,7 @@ class APITests(unittest.TestCase):
         self.assertEqual(world['metadata']['road_features'], 161)
         self.assertEqual(world['nodes'], GRAPH.nodes)
         self.assertEqual(world['edges'], [list(edge) for edge in GRAPH.edges])
+        self.assertEqual(world['vehicle_profiles']['l300']['max_payload_kg'], 1200)
 
     def test_private_kit_and_directory_listings_are_unavailable(self):
         for path in ('/Frontend/', '/Frontend/Dashboard/', '/.git/HEAD', '/server.py', '/simulation.py',
@@ -134,11 +135,32 @@ class APITests(unittest.TestCase):
         self.assertEqual(result['vehicle_label'], 'Isuzu Elf Closed Van')
         self.assertEqual(trip['cargo_weight_kg'], 875.0)
         self.assertAlmostEqual(trip['return_fuel_l'], result['return_fuel_l'], delta=0.01)
-        self.assertAlmostEqual(result['fuel_consumed_l'],
-                               result['outbound_fuel_l'] + result['return_fuel_l'], places=2)
+        self.assertEqual(trip['total_fuel_l'], trip['outbound_fuel_l'] + trip['return_fuel_l'])
+        self.assertEqual(result['fuel_consumed_l'], result['outbound_fuel_l'] + result['return_fuel_l'])
         status, _, data = self.request('/api/simulate', {**payload, 'pack_weight_kg': 0})
         self.assertEqual(status, 400)
         self.assertIn('pack_weight_kg', json.loads(data)['error'])
+
+    def test_api_splits_payload_over_limit_and_rejects_an_indivisible_overweight_pack(self):
+        payload = {
+            'scenario_id': 'http-payload-split', 'start': 3215,
+            'destinations': [{'id': 'receiver', 'node': 2924, 'demand': 80}],
+            'vehicle': 'l300', 'fleet': 1, 'stock': 80, 'pack_weight_kg': 10,
+            'max_payload_kg': 500, 'terrain_model': False, 'include_playback': True,
+        }
+        status, _, data = self.request('/api/simulate', payload)
+        self.assertEqual(status, 200)
+        result = json.loads(data)
+        self.assertEqual([trip['packs'] for trip in result['trip_metrics']], [50, 30])
+        self.assertEqual(result['vehicle_profile']['max_payload_kg'], 500)
+        self.assertEqual(result['destinations'][0]['delivered'], 80)
+        self.assertTrue(all(trip['cargo_weight_kg'] <= trip['max_payload_kg']
+                            for trip in result['trip_metrics']))
+        status, _, data = self.request('/api/simulate', {
+            **payload, 'pack_weight_kg': 10, 'max_payload_kg': 9,
+        })
+        self.assertEqual(status, 400)
+        self.assertIn('cannot carry one relief pack', json.loads(data)['error'])
 
     def test_invalid_selections_return_400(self):
         for path, payload in (
