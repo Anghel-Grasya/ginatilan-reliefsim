@@ -98,12 +98,23 @@
   function show(run) {
     const {result, scenario, events} = readResult(run);
     const strategy = result.strategy === "nearest" ? "Closest-first" : result.strategy === "priority" ? "Highest-need-first" : result.strategy;
+    const fuelInfeasible = result.travel?.fuel_feasible === false
+      || (Array.isArray(result.vehicles) && result.vehicles.some(vehicle => vehicle.fuel_feasible === false));
+    if (fuelInfeasible) {
+      $("fuelFeasibilityWarning").hidden = false;
+      $("resultBadge").textContent = "NOT FUEL-FEASIBLE";
+      $("resultBadge").classList.add("fuel-infeasible");
+      document.querySelector(".subtitle").textContent =
+        "Model output only — this run is not a valid completed real-world delivery.";
+    }
     $("summary").innerHTML = [
       ["SCENARIO", scenario.name], ["VEHICLES", `${result.fleet} × ${result.vehicle}`],
       ["AVAILABLE SUPPLY", `${number(result.stock)} food packs`], ["DELIVERY STRATEGY", strategy],
       ["ACTIVE DEPOT", scenario.depotName || `Illustrative warehouse · road node ${result.start}`],
+      ["PACK MASS", `${result.pack_kg ?? 10} kg per pack`],
     ].map(([label, value]) => `<div><div class="hint">${esc(label)}</div><b>${esc(value)}</b></div>`).join("") +
-      `<span class="pill">✓ Run completed</span>`;
+      `<span class="pill${fuelInfeasible ? " fuel-infeasible" : ""}">${fuelInfeasible
+        ? "NOT FUEL-FEASIBLE" : "✓ Run completed"}</span>`;
 
     const served = percent(result.delivered, result.demand);
     const stats = [
@@ -129,6 +140,25 @@
       $("travelStats").innerHTML = metrics.map(([label, value, note]) =>
         `<div class="stat"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${esc(note)}</div></div>`).join("");
       $("travelMetrics").hidden = false;
+    }
+
+    if (Array.isArray(result.vehicles) && result.vehicles.length) {
+      const rows = [["Vehicle", "Capacity", "Trips", "Distance", "Average speed", "Fuel used", "Fuel remaining"]];
+      for (const vehicle of result.vehicles) {
+        rows.push([
+          `V${vehicle.id} · ${vehicle.label || vehicle.type}`,
+          `${number(vehicle.capacity_packs)} packs`,
+          number(vehicle.trips),
+          `${vehicle.distance_km.toFixed(2)} km`,
+          vehicle.average_speed_kph === null ? "—" : `${vehicle.average_speed_kph.toFixed(1)} km/h`,
+          `${vehicle.fuel_used_l.toFixed(2)} L`,
+          `${vehicle.remaining_fuel_l.toFixed(2)} L${vehicle.fuel_feasible === false ? " · insufficient" : ""}`,
+        ]);
+      }
+      $("vehicleTable").innerHTML = rows.map((row, index) =>
+        `<tr>${row.map((cell, col) =>
+          index === 0 ? `<th>${esc(cell)}</th>` : `<td>${esc(cell)}</td>`).join("")}</tr>`).join("");
+      $("vehicleMetrics").hidden = false;
     }
 
     $("centerHint").textContent = `${number(result.destinations.length)} receiving point(s) · unreachable sites remain unmet`;

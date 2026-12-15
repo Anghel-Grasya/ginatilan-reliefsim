@@ -2,7 +2,15 @@ import {simulateFromPython} from '../web/api.js';
 
 const strategies = {'Closest-first': 'nearest', 'Highest-need-first': 'priority'};
 const conditions = {Normal: 'Open', Interrupted: 'Interrupted', 'Under Clearing': 'Under Clearing'};
-export const VEHICLE_SPEED_KPH = {truck: 25, car: 35, motorcycle: 30};
+export const VEHICLE_SPEED_KPH = {
+    truck: 25, elf_van: 40, l300: 45, elf_dropside: 40, six_wheeler: 35,
+    hilux: 50, innova: 50, vios: 50, car: 35, motorcycle: 30,
+};
+const VEHICLE_IDS = {
+    Truck: 'truck', Elf_van: 'elf_van', L300: 'l300', Elf_dropside: 'elf_dropside',
+    Six_wheeler: 'six_wheeler', Hilux: 'hilux', Innova: 'innova', Vios: 'vios',
+    Car: 'car', Motorcycle: 'motorcycle',
+};
 export const travelModelLabel = terrain => terrain ? "Terrain-aware speed and fuel" : "Flat baseline";
 export const receiverName = (index, site) => site?.name || `Planning receiver ${index + 1}`;
 export const candidateName = (index, site) => site?.name || `Planning depot ${index + 1}`;
@@ -29,7 +37,8 @@ function requestFor(selection, state) {
         destinations: destinations.map((site, i) =>
             ({id: `synthetic-node-${site.node}`, node: site.node, demand: site.demand, name: receiverName(i, site)})),
         stock: state.availablePacks,
-        vehicle: state.vehicleType.toLowerCase(),
+        pack_kg: state.packKg ?? 10,
+        vehicle: VEHICLE_IDS[state.vehicleType] ?? state.vehicleType.toLowerCase(),
         fleet: Math.min(state.vehicleCount, 10),
         strategy: strategies[state.strategy],
         include_playback: true,

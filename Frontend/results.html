@@ -44,6 +44,10 @@
     </div>
     <h1>Simulation Results</h1><span class="badge" id="resultBadge" hidden>PYTHON RUN</span>
     <p class="subtitle">Performance and outcomes of the completed relief distribution run.</p>
+    <section class="card fuel-feasibility-warning" id="fuelFeasibilityWarning" role="alert" hidden>
+      <h2>NOT FUEL-FEASIBLE</h2>
+      <p>This model run exceeds vehicle tank capacity. Its delivery totals are not a valid completed real-world delivery.</p>
+    </section>
 
     <section class="card empty-state" id="emptyState" hidden>
       <h2>No completed simulation yet.</h2>
@@ -65,6 +69,11 @@
         <h3 id="travelHeading">Terrain-aware travel estimates</h3>
         <div class="stats travel-stats" id="travelStats"></div>
         <p class="hint">The totals cover driving on all dispatched trips, including empty returns. <a href="/docs/TERRAIN_SPEED_FUEL.md">Model assumptions and formulas</a></p>
+      </section>
+
+      <section class="card" id="vehicleMetrics" aria-labelledby="vehicleMetricsHeading" hidden>
+        <h3 id="vehicleMetricsHeading">Individual Vehicle Performance</h3>
+        <div class="table-wrap"><table id="vehicleTable"></table></div>
       </section>
 
       <div class="two">

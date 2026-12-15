@@ -1,5 +1,6 @@
 import {loadWorld} from "../../web/api.js";
-import {loadLandscape} from "../../web/landscape.js";
+import * as THREE from "three";
+import {lightLandscape, loadLandscape} from "../../web/landscape.js";
 import {GISScene} from "../../web/scene.js";
 import {setupPlayback} from "../../python-ui.js";
 import {VEHICLE_SPEED_KPH} from "../gis-planning.js";
@@ -7,6 +8,377 @@ import {VEHICLE_SPEED_KPH} from "../gis-planning.js";
 const byId = id => document.getElementById(id);
 const status = byId("sceneStatus");
 const liveRun = byId("liveRun");
+
+// Perspective and presentation belong to Live 3D. The planner keeps its 2D camera.
+class LiveScene extends GISScene {
+    constructor(world, terrain) {
+        super(byId("map"), byId("sceneLabels"), world, null, terrain, {perspective: true});
+        lightLandscape(this);
+        this.camera.fov = 37;
+        this.camera.updateProjectionMatrix();
+        this.controls.minDistance = 32;
+        this.controls.maxDistance = this.span * 7;
+        this.controls.maxPolarAngle = Math.PI * .47;
+        this.controls.enableDamping = !this.reduced;
+        this.controls.addEventListener("start", () => {
+            this.cameraMotion = null;
+            if (this.view !== "vehicleOrbit") this.view = "free";
+            this.showCamera();
+        });
+        this.otherRoutes = new THREE.Group();
+        this.nearRoute = new THREE.Group();
+        this.scene.add(this.otherRoutes, this.nearRoute);
+        this.ready = true;
+        this.preset("overview", false);
+    }
+
+    buildRoads() {
+        super.buildRoads(true);
+    }
+
+    get reduced() { return this.reduceMotion.matches || document.documentElement.dataset.motion === "reduced"; }
+
+    resize() {
+        const oldAspect = this.camera.aspect;
+        super.resize();
+        if (this.view === "follow" && this.followed) this.updateChaseCamera();
+        if (this.ready && oldAspect !== this.camera.aspect && ["overview", "top"].includes(this.view)) {
+            this.preset(this.view, false);
+        }
+    }
+
+    preset(mode, smooth = true) {
+        const from = this.cameraPose();
+        // Flush residual drag momentum before calculating a repeatable preset.
+        this.controls.autoRotate = false;
+        this.controls.enableDamping = false;
+        this.controls.update();
+        this.cameraMotion = null;
+        this.followSnapshot = null;
+        this.followed = null;
+        this.onFollowChange?.(false);
+        this.controls.enabled = true;
+        this.controls.enablePan = mode !== "vehicleOrbit";
+        this.view = mode;
+        this.camera.zoom = 1;
+        const target = this.controls.target;
+        if (mode === "vehicleOrbit") {
+            const model = this.vehicles.get(this.selected)?.model;
+            if (!model) return this.preset("overview", false);
+            target.copy(model.position);
+            target.y += 5;
+            this.camera.position.copy(target).add(new THREE.Vector3(42, 23, -46));
+            this.controls.autoRotate = !this.reduced;
+            this.controls.autoRotateSpeed = .7;
+        } else {
+            this.controls.autoRotate = false;
+            target.copy(this.center);
+            const top = mode === "top";
+            const offset = top ? new THREE.Vector3(0, 1, .00001) : new THREE.Vector3(-1, .68, -.09);
+            const slope = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+            this.camera.position.copy(target).addScaledVector(offset, this.span);
+            this.camera.lookAt(target);
+            this.camera.updateMatrixWorld();
+            // Fit the complete DEM extent, including the near corners in perspective.
+            const {min, max} = this.frameBounds;
+            const distance = this.camera.position.distanceTo(target);
+            let fit = 0;
+            for (const x of [min.x, max.x]) for (const z of [min.z, max.z]) {
+                const p = new THREE.Vector3(x, this.sampleLocal(x, z), z).applyMatrix4(this.camera.matrixWorldInverse);
+                fit = Math.max(fit, distance + p.z + Math.max(Math.abs(p.x) / this.camera.aspect, Math.abs(p.y)) * 1.045 / slope);
+            }
+            this.camera.position.copy(target).addScaledVector(offset.normalize(), fit);
+        }
+        this.camera.lookAt(target);
+        this.controls.update();
+        this.camera.updateProjectionMatrix();
+        if (smooth && !this.reduced) this.startCameraMotion(from);
+        this.showCamera();
+        this.requestRender();
+    }
+
+    showCamera() {
+        for (const button of document.querySelectorAll("[data-camera]")) {
+            button.setAttribute("aria-pressed", String(button.dataset.camera === this.view));
+        }
+        byId("viewFollow").setAttribute("aria-pressed", String(this.view === "follow"));
+    }
+
+    followVehicle(id) {
+        if (!this.vehicles.has(id)) return;
+        const from = this.cameraPose();
+        if (this.view !== "follow") this.followSnapshot = {...from, view: this.view};
+        this.controls.autoRotate = false;
+        this.controls.enabled = false;
+        this.cameraMotion = null;
+        this.followed = id;
+        this.view = "follow";
+        this.chaseHeading = this.vehicles.get(id).heading;
+        this.onFollowChange(true);
+        this.updateChaseCamera();
+        if (!this.reduced) this.startCameraMotion(from);
+        this.showCamera();
+        this.requestRender();
+    }
+
+    stopFollowing() {
+        if (this.view !== "follow") return;
+        const {view} = this.followSnapshot;
+        if (view !== "free") return this.preset(view);
+        this.cameraMotion = null;
+        super.stopFollowing();
+        this.showCamera();
+    }
+
+    updateChaseCamera() {
+        const {model, heading} = this.vehicles.get(this.followed);
+        const delta = heading - this.chaseHeading;
+        const now = performance.now();
+        const blend = this.reduced ? 1 : 1 - Math.exp(-(now - (this.chaseTime ?? 0)) / 110);
+        this.chaseTime = now;
+        this.chaseHeading += blend * Math.atan2(Math.sin(delta), Math.cos(delta));
+        const forward = new THREE.Vector3(Math.sin(this.chaseHeading), 0, Math.cos(this.chaseHeading));
+        const scale = Math.max(.55, model.userData.axle / 8);
+        const target = this.controls.target.copy(model.position).addScaledVector(forward, 11 * scale);
+        target.y += 10 * scale;
+        const wide = this.camera.aspect >= 1;
+        this.camera.position.copy(model.position).addScaledVector(forward, (wide ? -78 : -89) * scale);
+        this.camera.position.x += forward.z * 30 * scale;
+        this.camera.position.z -= forward.x * 30 * scale;
+        this.camera.position.y += 29 * scale;
+        if (this.cameraMotion) {
+            this.cameraMotion.to = this.cameraPose();
+            this.animateCamera(performance.now());
+        }
+        this.camera.lookAt(target);
+    }
+
+    prepareCamera() {
+        const {camera, controls, span, center} = this;
+        const target = controls.target;
+        if (controls.enabled && !this.cameraMotion) {
+            target.x = THREE.MathUtils.clamp(target.x, center.x - span / 2, center.x + span / 2);
+            target.z = THREE.MathUtils.clamp(target.z, center.z - span / 2, center.z + span / 2);
+            target.y = THREE.MathUtils.clamp(target.y, this.sampleLocal(target.x, target.z), this.frameBounds.max.y + 50);
+        }
+        // Keep the sight line above ridges in close views, without moving the vehicle.
+        const distance = camera.position.distanceTo(target);
+        const eye = camera.position;
+        for (let i = 1; i <= (distance < 1000 ? 8 : 1); i++) {
+            const t = distance < 1000 ? i / 8 : 1;
+            const height = this.sampleLocal(target.x + (eye.x - target.x) * t, target.z + (eye.z - target.z) * t);
+            eye.y = Math.max(eye.y, target.y + (height + Math.min(6, 12 * t) - target.y) / t);
+        }
+        camera.lookAt(target);
+        this.scene.fog.near = Math.max(130, distance - span * .36);
+        this.scene.fog.far = distance + (distance < 1000 ? 4800 : span * 1.06);
+        const close = distance < 1200;
+        this.nearRoute.visible = close && this.routesEnabled;
+        this.routeLayer.visible = !close && this.routesEnabled;
+        this.otherRoutes.visible = !close && this.routesEnabled;
+        if (this.close !== close) {
+            this.close = close;
+            this.roadLayer.children.forEach((mesh, i) => {
+                const overview = i < 3 ? "#ead6a7" : "#cdd7d0";
+                const pavement = i < 3 ? "#4c5861" : "#596366";
+                const casing = close ? "#abae9b" : "#344044";
+                mesh.material.color.set(mesh.name ? (close ? pavement : overview) : casing);
+            });
+        }
+        controls.enableDamping = !this.reduced;
+        controls.autoRotate = this.view === "vehicleOrbit" && !this.reduced;
+        if (controls.autoRotate) this.requestRender();
+        const arrow = byId("northArrow");
+        arrow.style.transform = `rotate(${Math.atan2(eye.x - target.x, eye.z - target.z)}rad)`;
+    }
+
+    showRoute(nodes) {
+        const links = nodes.slice(1).map((node, i) => [this.points[nodes[i]], this.points[node]]);
+        this.overlay(this.routeLayer, links, "#36ffdc", 39, 5);
+        this.overlay(this.nearRoute, links, "#23e9c4", 3.2, 5);
+        for (const layer of [this.routeLayer, this.nearRoute]) {
+            for (const line of layer.children) line.material.fog = false;
+        }
+    }
+
+    updateVehicles(poses) {
+        // Smooth only the orientation. The sampler's x and z are always authoritative.
+        const now = performance.now();
+        const blend = this.reduced ? 1 : 1 - Math.exp(-(now - (this.lastUpdate ?? 0)) / 75);
+        this.lastUpdate = now;
+        for (const [id, pose] of poses) {
+            const previous = this.vehicles.get(id);
+            if (previous.status === pose.status && ["Outbound", "Returning"].includes(pose.status)) {
+                const delta = pose.heading - previous.heading;
+                pose.heading = previous.heading + Math.atan2(Math.sin(delta), Math.cos(delta)) * blend;
+            }
+        }
+        // Fuel totals are in Live status. Keep the map badge short enough to stay legible.
+        super.updateVehicles(poses.map(([id, {x, z, heading, status, loading, cargo, speedKph}]) =>
+            [id, {x, z, heading, status, loading, cargo, speedKph}]));
+        for (const {label, model} of this.vehicles.values()) {
+            label.position.y = model.position.y + model.userData.badgeHeight;
+        }
+        if (this.view === "vehicleOrbit" && !this.cameraMotion) {
+            const target = this.vehicles.get(this.selected).model.position.clone();
+            target.y += 5;
+            this.camera.position.add(target.clone().sub(this.controls.target));
+            this.controls.target.copy(target);
+        }
+    }
+
+    updateLabels() {
+        super.updateLabels();
+        // At enlarged symbol scale, models along a shared leg can intersect.
+        // Prioritize the selected body and retain all real positions and badges.
+        const drawn = [];
+        const placed = [];
+        const badges = [...this.labels].sort((a, b) =>
+            Number(b.vehicleId === this.selected) - Number(a.vehicleId === this.selected));
+        for (const label of badges) {
+            const el = label.element;
+            if (el.classList.contains("north-label") || el.classList.contains("town-label")) {
+                el.hidden = true;
+                continue;
+            }
+            if (label.vehicleId) {
+                const watched = label.vehicleId === this.selected;
+                el.classList.toggle("show-phase", watched);
+                const model = this.vehicles.get(label.vehicleId).model;
+                model.visible = !drawn.some(p => p.distanceTo(model.position) < model.userData.axle * 3.4);
+                if (model.visible) drawn.push(model.position);
+            }
+            if (el.hidden) continue;
+            const x = parseFloat(el.style.left), y = parseFloat(el.style.top);
+            const half = label.facility ? 78 : label.vehicleId === this.selected ? 103 : 18;
+            let lift = 0;
+            while (placed.some(p => Math.abs(p.x - x) < p.half + half && Math.abs(p.y - y + lift) < 31)) lift += 33;
+            if (lift > 99 || y - lift < 30) {
+                el.hidden = true;
+                continue;
+            }
+            el.style.setProperty("--lift", lift + "px");
+            el.style.zIndex = 100 - lift;
+            placed.push({x, y: y - lift, half});
+        }
+    }
+}
+
+const panels = [...document.querySelectorAll(".overlay")];
+const compact = matchMedia("(max-width: 1100px), (max-height: 620px)");
+function layoutPanels() {
+    for (const panel of panels) panel.open = !compact.matches && ["scenarioPanel","statusPanel"].includes(panel.id);
+}
+layoutPanels();
+compact.addEventListener("change", layoutPanels);
+for (const panel of panels) panel.addEventListener("toggle", () => {
+    if (!panel.open) return;
+    for (const other of panels) {
+        if (other !== panel && (compact.matches || panel.parentElement === other.parentElement)) other.open = false;
+    }
+    byId("history").open = false;
+});
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+        byId("history").open = false;
+        if (compact.matches) for (const panel of panels) panel.open = false;
+    }
+});
+
+function configureRun(scene, scenario, result) {
+    const depot = scenario.depotName || "Warehouse";
+    const names = {
+        scenarioName: scenario.name, condition: scenario.condition, depot,
+        strategy: result.strategy === "nearest" ? "Closest-first" : "Highest-need-first",
+        fleet: `${result.fleet} × ${result.vehicle}`,
+        stock: result.stock.toLocaleString() + " packs", closures: result.blocked.length.toLocaleString(),
+        duration: result.playback.duration_min.toFixed(2) + " min",
+    };
+    for (const [id, value] of Object.entries(names)) byId(id).textContent = value;
+    byId("runDescription").textContent = scenario.description || "";
+    byId("runDescription").hidden = !scenario.description?.trim();
+    const fuelWarning = byId("fuelFeasibilityWarning");
+    if (result.travel?.fuel_feasible === false) {
+        fuelWarning.textContent = "NOT FUEL-FEASIBLE — this model run exceeds vehicle tank capacity. " +
+            "Its delivery totals are not a valid completed real-world delivery.";
+        fuelWarning.hidden = false;
+    }
+    if (result.travel) {
+        for (const item of document.querySelectorAll("[data-travel]")) item.hidden = false;
+        const {average_speed_kph, fuel_l} = result.travel;
+        const speed = average_speed_kph === null ? "no driving" : `${average_speed_kph.toFixed(1)} km/h average`;
+        byId("travelEstimate").textContent = `Terrain-aware estimate · ${speed} · ${fuel_l.toFixed(2)} L for the full run`;
+        byId("travelEstimate").hidden = false;
+    }
+    scene.selected = result.playback.vehicles[0]?.id;
+    byId("viewOrbit").disabled = !scene.selected;
+    scene.routesEnabled = true;
+    scene.showBlocks(result.blocked);
+    scene.showSites([
+        {node: result.start, name: depot, shortName: "W", color: "#94ceff"},
+        ...result.destinations.map((site, i) => ({
+            node: site.node, shortName: site.reachable ? "R" + (i + 1) : "×",
+            name: site.reachable ? site.name : `${site.name} · unreachable`,
+            color: site.reachable ? "#ffd887" : "#ff8295",
+        })),
+    ]);
+    // Use only routes dispatched by Python. An inaccessible site has no path.
+    const dispatched = new Set(result.playback.events.filter(e => e.type === "DEPART").map(e => e.destination_id));
+    const links = [...dispatched].flatMap(id => {
+        const {nodes} = result.playback.routes[id];
+        return nodes.slice(1).map((node,i) => [scene.points[nodes[i]], scene.points[node]]);
+    });
+    scene.overlay(scene.otherRoutes, links, "#ffb65c", 29, 3);
+    for (const button of document.querySelectorAll("[data-camera]")) {
+        button.onclick = () => scene.preset(button.dataset.camera);
+    }
+    byId("resetCamera").onclick = () => scene.preset("overview");
+    for (const control of document.querySelectorAll("[data-layer]")) {
+        const key = control.dataset.layer;
+        const layer = scene[key];
+        if (key !== "routes" && (!layer || (key === "scenery" && !layer.children.length))) {
+            control.checked = false;
+            control.disabled = true;
+        }
+        control.onchange = () => {
+            if (key === "routes") scene.routesEnabled = control.checked;
+            else layer.visible = control.checked;
+            if (key === "scenery" && scene.terrainMesh) scene.terrainMesh.receiveShadow = control.checked;
+            scene.requestRender();
+        };
+    }
+    const bar = byId("timeline");
+    bar.max = result.playback.duration_min || 1;
+    const watched = byId("followVehicle");
+    const playback = setupPlayback({
+        scene, selectSimulationView: () => {},
+        world: scene.world,
+        onFrame(player) {
+            bar.value = player.minute;
+            let active = 0;
+            for (const v of player.vehicles.values()) if (v.status !== "Available") active++;
+            const count = `${active} / ${player.vehicles.size}`;
+            if (byId("liveActive").textContent !== count) byId("liveActive").textContent = count;
+        },
+    });
+    playback.showRun(result, VEHICLE_SPEED_KPH[result.vehicle]);
+    watched.addEventListener("change", () => {
+        scene.selected = Number(watched.value);
+        if (scene.view === "vehicleOrbit") scene.preset("vehicleOrbit");
+        scene.requestRender();
+    });
+    // Read-only diagnostics for checking the rendered models against the Python timeline.
+    window.ReliefSimLiveView = () => ({
+        view: scene.view, followed: scene.followed, selected: scene.selected, frames: scene.frames, moving: Boolean(scene.cameraMotion),
+        terrain: Boolean(scene.grid), imagery: Boolean(scene.context?.texture),
+        camera: scene.camera.position.toArray(), calls: scene.renderer.info.render.calls,
+        vehicles: [...scene.vehicles].map(([id,{model,status}]) => ({
+            id, status, position: model.position.toArray(), wheels: model.userData.wheels.length,
+            road: scene.roadSurface(model.position.x, model.position.z),
+            screen: model.position.clone().project(scene.camera).toArray(),
+        })),
+    });
+}
 
 async function initializePlayback() {
     try {
@@ -21,37 +393,21 @@ async function initializePlayback() {
         if (result.graph_sha256 !== world.metadata.sha256["ginatilan_roads_clipped.geojson"]) {
             throw new Error("The road graph changed. Run the preview again from Simulation Setup.");
         }
-        const terrain = await loadLandscape(world, message => { status.textContent = message; });
+        const warnings = [];
+        const terrain = await loadLandscape(world, message => warnings.push(message));
         liveRun.hidden = false;
-        const scene = new GISScene(byId("map"), byId("sceneLabels"), world, () => {}, terrain);
-        scene.showBlocks(result.blocked);
-        const depot = scenario.depotName || "Warehouse";
-        scene.showSites([
-            {node: result.start, name: `${depot} · active · illustrative`, shortName: "W", color: "#8fbcff"},
-            ...result.destinations.map(site => ({
-                node: site.node,
-                name: site.reachable ? site.name : `${site.name} · unreachable`,
-                color: site.reachable ? "#ffd278" : "#ff7d92",
-            })),
-        ]);
-        const playback = setupPlayback({scene, world, selectSimulationView: () => scene.setMapMode("simulation")});
-        playback.showRun(result, VEHICLE_SPEED_KPH[result.vehicle]);
-        const strategy = result.strategy === "nearest" ? "Closest-first" : "Highest-need-first";
-        byId("runScenario").textContent = `${scenario.name} · ${scenario.condition} · ${strategy} · ` +
-            `${result.fleet} × ${result.vehicle} · Active depot: ${depot}`;
-        byId("runDescription").textContent = scenario.description;
-        byId("runDescription").hidden = !scenario.description.trim();
-        byId("closures").textContent = result.blocked.length.toLocaleString();
-        if (result.travel) {
-            const {average_speed_kph, fuel_l} = result.travel;
-            const speed = average_speed_kph === null ? "no driving" : `${average_speed_kph.toFixed(1)} km/h average`;
-            const estimate = byId("travelEstimate");
-            estimate.textContent = `Terrain-aware estimate · ${speed} · ${fuel_l.toFixed(2)} L for the full run`;
-            estimate.hidden = false;
+        const scene = new LiveScene(world, terrain);
+        configureRun(scene, scenario, result);
+        const source = !terrain ? "Flat map · terrain unavailable" : terrain.texture
+            ? "Mapzen DEM 1× · Sentinel-2 2021" : "Mapzen DEM 1× · shaded relief";
+        byId("sourceNote").textContent = [source, ...warnings].join(" ");
+        byId("mapCredit").textContent = source + " · © OpenStreetMap";
+        byId("emptyRun").hidden = true;
+        status.textContent = result.trips ? "Python timeline ready." : "No delivery trips were dispatched.";
+        if (!result.trips) {
+            byId("summaryPanel").open = true;
+            byId("mapEvent").textContent = status.textContent;
         }
-        status.textContent = result.trips
-            ? "Python timeline ready. Start playback to replay this hypothetical run."
-            : "Python timeline ready. No delivery trips were dispatched.";
     } catch (error) {
         liveRun.hidden = true;
         status.textContent = `Could not load the preview. ${error.message}`;

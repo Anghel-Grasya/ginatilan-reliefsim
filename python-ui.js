@@ -10,7 +10,7 @@ const phases = {
   RETURN_DEPART: 'Began return', RETURN_ARRIVE: 'Returned', AVAILABLE: 'Available',
 };
 
-export function setupPlayback({scene, world, getState, message, selectSimulationView}) {
+export function setupPlayback({scene, world, getState, message, selectSimulationView, onFrame}) {
   let player = null;
   let previousFrame = null;
   let pendingFrame = null;
@@ -23,7 +23,9 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
   const graphHash = world.metadata.sha256['ginatilan_roads_clipped.geojson'];
 
   const text = (id, value) => {
-    if ($(id).textContent !== value) $(id).textContent = value;
+    // The compact legacy player does not include the Live 3D fuel panel.
+    const element = $(id);
+    if (element && element.textContent !== value) element.textContent = value;
   };
 
   function updateControls() {
@@ -60,14 +62,26 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     const poses = [];
     let cargo = 0;
     let loading = 0;
+    let liveFuelUsed = 0;
+    let liveFuelRemaining = 0;
     for (const vehicle of player.vehicles.values()) {
-      poses.push([vehicle.id, {...player.pose(vehicle), status: vehicle.status,
+      const pose = player.pose(vehicle);
+      poses.push([vehicle.id, {...pose, status: vehicle.status,
         loading: vehicle.loading, cargo: vehicle.cargo}]);
+      liveFuelUsed += pose.liveFuelL;
+      liveFuelRemaining += pose.remainingFuelL;
       cargo += vehicle.cargo;
       loading += vehicle.loading;
       const row = vehicleRows.get(vehicle.id);
       const load = vehicle.loading ? `${format(vehicle.loading)} packs loading` : `${format(vehicle.cargo)} packs on board`;
-      const description = `${vehicle.status} · ${load}${vehicle.destination ? ` · ${vehicle.destination}` : ''}`;
+      const vehicleLabel = vehicle.label && vehicle.label.toLowerCase() !== vehicle.type ? ` · ${vehicle.label}` : '';
+      const liveFuelL = vehicle.liveFuelSpentL ?? vehicle.liveFuelL ?? 0;
+      const liveRemainingL = Math.max(0, (vehicle.tank_litres ?? 0) - liveFuelL);
+      const fuel = Number.isFinite(vehicle.tank_litres)
+        ? ` · ${liveFuelL.toFixed(2)} L used · ${liveRemainingL.toFixed(2)} L remaining${vehicle.fuel_feasible === false ? ' · insufficient fuel' : ''}`
+        : '';
+      const distance = Number.isFinite(vehicle.distance_km) ? ` · ${vehicle.distance_km.toFixed(2)} km total` : '';
+      const description = `${vehicle.status} · ${load}${vehicle.destination ? ` · ${vehicle.destination}` : ''}${vehicleLabel}${player.result.travel ? fuel + distance : ''}`;
       if (row.textContent !== description) row.textContent = description;
     }
     scene.updateVehicles(poses);
@@ -79,6 +93,15 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     text('liveSupply', format(player.supply));
     text('liveDemand', format(player.demand));
     text('liveTrips', format(player.completedTrips));
+    onFrame?.(player);
+    text('liveFuelUsed', `${liveFuelUsed.toFixed(2)} L`);
+    text('liveFuelRemaining', `${liveFuelRemaining.toFixed(2)} L`);
+    if (player.result.travel) {
+      const travel = player.result.travel;
+      text('liveDistance', `${travel.distance_km.toFixed(2)} km`);
+      text('liveAverageSpeed', travel.average_speed_kph === null
+        ? 'No driving' : `${travel.average_speed_kph.toFixed(1)} km/h`);
+    }
   }
 
   function reportEvents(events) {
@@ -129,7 +152,8 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     for (const id of ['vehicleRows', 'followVehicle', 'playbackEvents']) $(id).replaceChildren();
     text('mapEvent', '');
     for (const id of ['simClock', 'liveCargo', 'liveLoading', 'liveDelivered', 'liveSupply', 'liveDemand',
-      'liveTrips', 'unreachableDestinations']) text(id, '—');
+      'liveTrips', 'liveFuelUsed', 'liveFuelRemaining', 'liveDistance', 'liveAverageSpeed',
+      'unreachableDestinations']) text(id, '—');
     updateControls();
   }
 
@@ -150,8 +174,15 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
       const item = document.createElement('li');
       const label = document.createElement('b');
       const detail = document.createElement('span');
+      const performance = output.vehicles?.find(item => item.id === vehicle.id);
+      const liveVehicle = player.vehicles.get(vehicle.id);
+      if (performance) Object.assign(liveVehicle, performance);
       label.textContent = `V${vehicle.id} · ${vehicle.type}`;
       label.style.color = scene.vehicles.get(vehicle.id).label.element.style.color;
+      const vehicleLabel = liveVehicle.label ? ` · ${liveVehicle.label}` : '';
+      detail.textContent = `${vehicleLabel.replace(/^ · /, '')}${Number.isFinite(liveVehicle.fuel_used_l)
+        ? ` · ${liveVehicle.fuel_used_l.toFixed(2)} L used · ${liveVehicle.remaining_fuel_l.toFixed(2)} L remaining${liveVehicle.fuel_feasible === false ? ' · insufficient fuel' : ''}`
+        : ''}${Number.isFinite(liveVehicle.distance_km) ? ` · ${liveVehicle.distance_km.toFixed(2)} km` : ''}`;
       item.append(label, detail);
       $('vehicleRows').append(item);
       const option = new Option(`V${vehicle.id} · ${vehicle.type}`, vehicle.id);
@@ -204,6 +235,10 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
   $('playReset').onclick = () => {
     stopFrames();
     player.reset();
+    // Reset creates fresh timeline entries. Restore the Python tank and vehicle metadata too.
+    for (const stats of player.result.vehicles ?? []) {
+      if (player.vehicles.has(stats.id)) Object.assign(player.vehicles.get(stats.id), stats);
+    }
     $('playbackEvents').replaceChildren();
     text('mapEvent', '');
     render();
@@ -246,6 +281,7 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
       scenario_id: `map-${origin.start}-${origin.end}-${stock}-${demand}-${fleet}-${vehicle}`,
       seed: 0, facility_source: 'synthetic', graph_sha256: graphHash, include_playback: true,
       start: origin.start, blocked: origin.blocks, vehicle, strategy: $('strategy').value, stock, fleet,
+      pack_kg: Number($('packKg').value),
       destinations: [{node: origin.end, demand}],
     };
     clearPlayback();

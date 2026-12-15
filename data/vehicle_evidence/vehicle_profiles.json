@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "vehicles": {
+    "truck": {
+      "label": "Truck",
+      "capacity_packs": 100,
+      "base_speed_kph": 25.0,
+      "fuel_l_per_100km": 28.0,
+      "tank_litres": 160,
+      "data_status": "illustrative_baseline"
+    },
+    "elf_van": {
+      "label": "Isuzu Elf Closed Van",
+      "capacity_packs": 140,
+      "base_speed_kph": 40.0,
+      "fuel_l_per_100km": 15.0,
+      "tank_litres": 75,
+      "data_status": "illustrative_baseline"
+    },
+    "l300": {
+      "label": "Mitsubishi L300 FB",
+      "capacity_packs": 60,
+      "base_speed_kph": 45.0,
+      "fuel_l_per_100km": 10.5,
+      "tank_litres": 55,
+      "data_status": "illustrative_baseline"
+    },
+    "elf_dropside": {
+      "label": "Isuzu Elf Dropside",
+      "capacity_packs": 120,
+      "base_speed_kph": 40.0,
+      "fuel_l_per_100km": 16.0,
+      "tank_litres": 100,
+      "data_status": "illustrative_baseline"
+    },
+    "six_wheeler": {
+      "label": "Isuzu 6-Wheeler Cargo Truck",
+      "capacity_packs": 250,
+      "base_speed_kph": 35.0,
+      "fuel_l_per_100km": 23.0,
+      "tank_litres": 200,
+      "data_status": "illustrative_baseline"
+    },
+    "hilux": {
+      "label": "Toyota Hilux Pickup",
+      "capacity_packs": 45,
+      "base_speed_kph": 50.0,
+      "fuel_l_per_100km": 9.5,
+      "tank_litres": 80,
+      "data_status": "illustrative_baseline"
+    },
+    "innova": {
+      "label": "Toyota Innova",
+      "capacity_packs": 35,
+      "base_speed_kph": 50.0,
+      "fuel_l_per_100km": 8.5,
+      "tank_litres": 55,
+      "data_status": "illustrative_baseline"
+    },
+    "vios": {
+      "label": "Toyota Vios",
+      "capacity_packs": 20,
+      "base_speed_kph": 50.0,
+      "fuel_l_per_100km": 7.5,
+      "tank_litres": 45,
+      "data_status": "illustrative_baseline"
+    },
+    "car": {
+      "label": "Car",
+      "capacity_packs": 30,
+      "base_speed_kph": 35.0,
+      "fuel_l_per_100km": 9.0,
+      "tank_litres": 50,
+      "data_status": "illustrative_baseline"
+    },
+    "motorcycle": {
+      "label": "Motorcycle",
+      "capacity_packs": 10,
+      "base_speed_kph": 30.0,
+      "fuel_l_per_100km": 3.0,
+      "tank_litres": 12,
+      "data_status": "illustrative_baseline"
+    }
+  }
+}

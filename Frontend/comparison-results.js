@@ -85,6 +85,7 @@
         ["Strategy", A.strategy, B.strategy], ["Vehicles", `${A.fleet} × ${A.vehicle}`, `${B.fleet} × ${B.vehicle}`],
         ["Warehouse node", fmt(A.start), fmt(B.start)],
         ["Available supply", `${fmt(A.stock)} packs`, `${fmt(B.stock)} packs`], ["Total demand", `${fmt(A.demand)} packs`, `${fmt(B.demand)} packs`],
+        ["Pack mass", `${A.pack_kg ?? 10} kg`, `${B.pack_kg ?? 10} kg`],
         ["Receiving points", fmt(A.destinations.length), fmt(B.destinations.length)],
         ["Delivered", `${fmt(A.delivered)} packs (${pct(A.delivered, A.demand)})`, `${fmt(B.delivered)} packs (${pct(B.delivered, B.demand)})`],
         ["Unmet demand", `${fmt(A.unmet)} packs`, `${fmt(B.unmet)} packs`],

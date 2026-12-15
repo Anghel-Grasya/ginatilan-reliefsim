@@ -333,7 +333,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
       body: JSON.stringify({scenario_id: 'gis-planning', graph_sha256: expected.graphId, start: expected.start,
         blocked: expected.blocked, destinations: expected.destinations.map((site, i) => ({
           ...site, id: `synthetic-node-${site.node}`, name: `Planning receiver ${i + 1}`,
-        })), stock: 56, fleet: 2, vehicle: 'car', strategy, include_playback: true}),
+        })), stock: 56, fleet: 2, vehicle: 'car', strategy, pack_kg: 10, terrain_model: true, include_playback: true}),
     });
     assert.equal(python.status, 200);
     assert.deepEqual(run.result, await python.json());

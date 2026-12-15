@@ -28,7 +28,14 @@ export async function reviewTerrainModel({call, evaluate, waitFor, baseUrl}) {
   };
 
   await openSetup();
-  assert.equal(await evaluate("document.getElementById('travelModel').value"), 'flat');
+  assert.equal(await evaluate("document.getElementById('travelModel').value"), 'terrain');
+  // Select the flat baseline explicitly now that Setup defaults to terrain.
+  await evaluate(`(() => {
+    const select = document.getElementById('travelModel');
+    select.value = 'flat';
+    select.dispatchEvent(new Event('input', {bubbles: true}));
+  })()`);
+  assert.equal((await state()).terrainModel, false);
   await openGIS();
   await waitFor("document.getElementById('loadGisExample')?.disabled === false");
   await click('#loadGisExample');
@@ -91,6 +98,19 @@ export async function reviewTerrainModel({call, evaluate, waitFor, baseUrl}) {
   assert.ok(terrain.delivery_completed_min > baseline.delivery_completed_min);
   assert.equal(terrain.playback.routes[`synthetic-node-${disconnected}`], undefined);
   assert.equal(await read('eta'), `${route.outbound_cumulative_min.at(-1).toFixed(1)} min`);
+  const scene = () => evaluate("ReliefSimLiveView()");
+  await waitFor("window.ReliefSimLiveView?.().frames > 0");
+  const initial = await scene();
+  assert.equal(initial.view, 'overview');
+  assert.ok(initial.terrain && initial.imagery);
+  assert.equal(initial.vehicles[0].wheels, 4);
+  for (const [button, view] of [['viewFollow', 'follow'], ['viewOrbit', 'vehicleOrbit'],
+    ['viewTop', 'top'], ['resetCamera', 'overview']]) {
+    await click('#' + button);
+    await waitFor(`ReliefSimLiveView().view === '${view}' && !ReliefSimLiveView().moving`);
+    assert.ok((await scene()).vehicles[0].screen.every(n => Math.abs(n) <= 1));
+  }
+  assert.ok((await scene()).camera.every((n, i) => Math.abs(n - initial.camera[i]) < 0.1));
   const litres = `${terrain.travel.fuel_l.toFixed(2)} L`;
   const speed = `${terrain.travel.average_speed_kph.toFixed(1)} km/h`;
   assert.equal(await read('travelEstimate'), `Terrain-aware estimate · ${speed} average · ${litres} for the full run`);
@@ -106,6 +126,12 @@ export async function reviewTerrainModel({call, evaluate, waitFor, baseUrl}) {
   await waitFor("document.getElementById('playbackStatus')?.dataset.mode === 'finished'", 90000);
   assert.equal(await read('simClock'), `${terrain.playback.duration_min.toFixed(2)} min`);
   assert.equal(await read('liveDelivered'), '100');
+  assert.equal(await read('liveDemand'), '45');
+  assert.equal(await read('liveFuelUsed'), litres);
+  await click('#playReset');
+  assert.equal(await read('liveFuelUsed'), '0.00 L');
+  assert.equal(await read('liveFuelRemaining'),
+    terrain.vehicles.reduce((sum, vehicle) => sum + vehicle.tank_litres, 0).toFixed(2) + ' L');
 
   await click('.sidebar a[href="/Frontend/results.html"]');
   await ready('/Frontend/results.html', "document.getElementById('travelMetrics')?.hidden === false");

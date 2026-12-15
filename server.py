@@ -10,10 +10,12 @@ from urllib.parse import parse_qs, quote, unquote
 from simulation import RoadGraph,simulate
 from gis import world_data, validate_selection
 from lgu_scenario import reference_scenario
+from vehicle_data import VEHICLES
 
 ROOT=Path(__file__).resolve().parent
 GRAPH=RoadGraph()
 WORLD=world_data(GRAPH)
+WORLD['vehicles'] = VEHICLES
 DASHBOARD = '/Frontend/Dashboard/dashboard.html'
 PUBLIC_FILES = {
     '/index.html', '/style.css', '/app.js', '/python-ui.js', '/lgu-ui.js',
@@ -39,6 +41,7 @@ PUBLIC_FILES = {
     '/Frontend/Live Simulation/live-simulation.html', '/Frontend/Live Simulation/live-simulation.css',
     '/Frontend/Live Simulation/live-simulation.js',
     '/assets/gis/imagery.json', '/assets/gis/sentinel-2-2021.png',
+    '/data/vehicle_evidence/vehicle_profiles.json', '/docs/PAYLOAD_AND_FUEL_MODEL.md',
 }
 
 
