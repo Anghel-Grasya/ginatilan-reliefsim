@@ -110,13 +110,16 @@ import {projection} from "../web/geo.mjs";
       routeScene.setMapMode("roads");
       routeScene.showRoutes(routes);
       const sites = [];
+      const themeColors = getComputedStyle(document.documentElement);
+      const depotColor = themeColors.getPropertyValue("--color-accent-bright").trim();
+      const receiverColor = themeColors.getPropertyValue("--chart-series-b").trim();
       if (Number.isInteger(result.start) && result.start >= 0 && result.start < world.nodes.length) {
-        sites.push({node: result.start, name: scenario.depotName || "Active depot", shortName: "Depot", color: "#70b8ff"});
+        sites.push({node: result.start, name: scenario.depotName || "Active depot", shortName: "Depot", color: depotColor});
       }
       for (const [index, destination] of result.destinations.entries()) {
         if (Number.isInteger(destination.node) && destination.node >= 0 && destination.node < world.nodes.length) {
           sites.push({node: destination.node, name: destination.name || `Receiving center ${index + 1}`,
-            shortName: `Receiver ${index + 1}`, color: "#e68bd6"});
+            shortName: `Receiver ${index + 1}`, color: receiverColor});
         }
       }
       routeScene.showSites(sites);
