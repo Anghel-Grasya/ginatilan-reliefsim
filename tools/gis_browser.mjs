@@ -257,6 +257,38 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.equal(await read('gisDemandCount'), '215');
   assert.equal(await read('gisReceiverCount'), '3');
 
+  // Check both hit targets: the name button and the canvas ring just below it.
+  const beforeInspect = await stored();
+  const inspectRing = async node => {
+    await focus(node);
+    const [x, y] = await point(node);
+    assert.equal(await evaluate(`document.elementFromPoint(${x}, ${y + 2})?.tagName`), 'CANVAS');
+    await tap([x, y + 2], 'right');
+    assert.ok(await evaluate(`(() => {
+      const box = document.getElementById('gisItemPanel').getBoundingClientRect();
+      return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight + 1;
+    })()`));
+  };
+  await inspectRing(start);
+  assert.equal(await read('gisItemHeading'), 'Planning depot 1');
+  assert.match(await read('gisItemDetails'), /Active dispatch depot.*Assumed stock300 packs/);
+  await focus(second);
+  await tap(await markerPoint("#sceneLabels button[data-short-name='R2']"), 'right');
+  assert.equal(await read('gisItemHeading'), 'Upland planning stop');
+  assert.match(await read('gisItemDetails'), /Illustrative receiver.*Assumed packs70RouteReachable/);
+  await inspectRing(disconnected);
+  assert.equal(await read('gisItemHeading'), 'Planning receiver 3');
+  assert.match(await read('gisItemDetails'), /Assumed packs45RouteUnreachable/);
+  await inspectRing(end);
+  assert.equal(await read('gisItemHeading'), 'Planning receiver 1');
+  assert.match(await read('gisItemDetails'), /Assumed packs100RouteReachable.*14\.28 km/);
+  await change(demand(end), '119');
+  assert.match(await read('gisItemDetails'), /Assumed packs119RouteReachable/);
+  await change(demand(end), '100');
+  assert.deepEqual(await stored(), beforeInspect);
+  assert.equal(await read('gisDemandCount'), '215');
+  assert.match(await read('selectedRoute'), /2 reachable · 1 unreachable/);
+
   const backup = open.nodes[Math.floor(open.nodes.length / 4)];
   await click("[data-map-mode='start']");
   await focus(backup);
@@ -549,6 +581,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
     detourKm: detour.distance_m / 1000,
     deliveries: result.destinations.map(({node, delivered, unmet, reachable}) => ({node, delivered, unmet, reachable})),
     isolated: {trips: isolated.trips, unmet: isolated.unmet}, invalidCoordinate: 'Rejected',
-    details: {desktop: 'Right rail', mobile: 'Below map', invalidDemandSurvivesRecalculate: true},
+    details: {desktop: 'Right rail', mobile: 'Below map', rightClick: 'Depot and receiver labels and rings',
+      liveDemandUpdate: true, invalidDemandSurvivesRecalculate: true},
     livePlayback: {reset: true, expandedPlayback: true, mobileWidth: 390}, mobileWidth: 390, systemLinks};
 }

@@ -146,7 +146,7 @@ function inspectMapItem(kind, key) {
     renderItemDetails();
     const heading = $("gisItemHeading");
     heading.focus({preventScroll: true});
-    heading.scrollIntoView({block: "nearest"});
+    $("gisItemPanel").scrollIntoView({block: "nearest"});
 }
 
 function redrawMarkers() {
