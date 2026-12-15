@@ -90,7 +90,9 @@ try {
   await call('Runtime.enable');
   await call('Performance.enable');
   await call('Network.enable');
-  if (!uiMode && !terrainMode && !setupMode) await call('Network.setCacheDisabled', {cacheDisabled: true});
+  if (!uiMode && !terrainMode && !setupMode && !gisMode) {
+    await call('Network.setCacheDisabled', {cacheDisabled: true});
+  }
   await call('Network.setBlockedURLs', {urls: ['https://*']});
   await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
   if (terrainMode) {
