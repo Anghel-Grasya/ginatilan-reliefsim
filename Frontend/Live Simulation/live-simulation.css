@@ -3,6 +3,15 @@
 .setup-link { display: inline-block; margin-bottom: 14px; color: var(--color-accent-bright); }
 #sceneStatus, #runDescription { color: var(--color-muted); }
 #runDescription { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fuel-feasibility-warning {
+    margin: 0 0 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--color-error);
+    border-radius: var(--radius-control);
+    background: #411824;
+    color: #ffd8e1;
+    font-weight: 700;
+}
 
 .live-grid {
     display: grid;

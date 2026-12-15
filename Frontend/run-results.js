@@ -98,13 +98,23 @@
   function show(run) {
     const {result, scenario, events} = readResult(run);
     const strategy = result.strategy === "nearest" ? "Closest-first" : result.strategy === "priority" ? "Highest-need-first" : result.strategy;
+    const fuelInfeasible = result.travel?.fuel_feasible === false
+      || (Array.isArray(result.vehicles) && result.vehicles.some(vehicle => vehicle.fuel_feasible === false));
+    if (fuelInfeasible) {
+      $("fuelFeasibilityWarning").hidden = false;
+      $("resultBadge").textContent = "NOT FUEL-FEASIBLE";
+      $("resultBadge").classList.add("fuel-infeasible");
+      document.querySelector(".subtitle").textContent =
+        "Model output only — this run is not a valid completed real-world delivery.";
+    }
     $("summary").innerHTML = [
       ["SCENARIO", scenario.name], ["VEHICLES", `${result.fleet} × ${result.vehicle}`],
       ["AVAILABLE SUPPLY", `${number(result.stock)} food packs`], ["DELIVERY STRATEGY", strategy],
       ["ACTIVE DEPOT", scenario.depotName || `Illustrative warehouse · road node ${result.start}`],
       ["PACK MASS", `${result.pack_kg ?? 10} kg per pack`],
     ].map(([label, value]) => `<div><div class="hint">${esc(label)}</div><b>${esc(value)}</b></div>`).join("") +
-      `<span class="pill">✓ Run completed</span>`;
+      `<span class="pill${fuelInfeasible ? " fuel-infeasible" : ""}">${fuelInfeasible
+        ? "NOT FUEL-FEASIBLE" : "✓ Run completed"}</span>`;
 
     const served = percent(result.delivered, result.demand);
     const stats = [

@@ -14,6 +14,10 @@ h1{font-size:24px;display:inline-block;margin-right:10px}
 .badge{background:var(--badge-bg,#0f3a3a);color:var(--teal);font-size:10px;padding:3px 8px;border-radius:4px}
 .subtitle{color:var(--muted);margin:4px 0 14px}
 .pill{border:1px solid var(--teal);color:var(--teal);padding:7px 14px;border-radius:20px}
+.pill.fuel-infeasible,.badge.fuel-infeasible{border-color:var(--amber);background:#4a2a18;color:#ffd58a}
+.fuel-feasibility-warning{border-color:var(--amber);background:#3a2418}
+.fuel-feasibility-warning h2{color:#ffd58a;font-size:18px;margin-bottom:6px}
+.fuel-feasibility-warning p{color:#ffe8bd}
 
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
 .card h3{font-size:14px;margin-bottom:2px}

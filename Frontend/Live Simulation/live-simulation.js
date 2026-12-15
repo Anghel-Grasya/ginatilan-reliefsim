@@ -42,6 +42,12 @@ async function initializePlayback() {
         byId("runDescription").textContent = scenario.description;
         byId("runDescription").hidden = !scenario.description.trim();
         byId("closures").textContent = result.blocked.length.toLocaleString();
+        const fuelWarning = byId("fuelFeasibilityWarning");
+        if (result.travel?.fuel_feasible === false) {
+            fuelWarning.textContent = "NOT FUEL-FEASIBLE — this model run exceeds vehicle tank capacity. " +
+                "Its delivery totals are not a valid completed real-world delivery.";
+            fuelWarning.hidden = false;
+        }
         if (result.travel) {
             const {average_speed_kph, fuel_l} = result.travel;
             const speed = average_speed_kph === null ? "no driving" : `${average_speed_kph.toFixed(1)} km/h average`;

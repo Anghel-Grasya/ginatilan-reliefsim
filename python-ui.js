@@ -172,13 +172,14 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
       const label = document.createElement('b');
       const detail = document.createElement('span');
       const performance = output.vehicles?.find(item => item.id === vehicle.id);
-      if (performance) Object.assign(vehicle, performance);
+      const liveVehicle = player.vehicles.get(vehicle.id);
+      if (performance) Object.assign(liveVehicle, performance);
       label.textContent = `V${vehicle.id} · ${vehicle.type}`;
       label.style.color = scene.vehicles.get(vehicle.id).label.element.style.color;
-      const vehicleLabel = vehicle.label ? ` · ${vehicle.label}` : '';
-      detail.textContent = `${vehicleLabel.replace(/^ · /, '')}${Number.isFinite(vehicle.fuel_used_l)
-        ? ` · ${vehicle.fuel_used_l.toFixed(2)} L used · ${vehicle.remaining_fuel_l.toFixed(2)} L remaining${vehicle.fuel_feasible === false ? ' · insufficient fuel' : ''}`
-        : ''}${Number.isFinite(vehicle.distance_km) ? ` · ${vehicle.distance_km.toFixed(2)} km` : ''}`;
+      const vehicleLabel = liveVehicle.label ? ` · ${liveVehicle.label}` : '';
+      detail.textContent = `${vehicleLabel.replace(/^ · /, '')}${Number.isFinite(liveVehicle.fuel_used_l)
+        ? ` · ${liveVehicle.fuel_used_l.toFixed(2)} L used · ${liveVehicle.remaining_fuel_l.toFixed(2)} L remaining${liveVehicle.fuel_feasible === false ? ' · insufficient fuel' : ''}`
+        : ''}${Number.isFinite(liveVehicle.distance_km) ? ` · ${liveVehicle.distance_km.toFixed(2)} km` : ''}`;
       item.append(label, detail);
       $('vehicleRows').append(item);
       const option = new Option(`V${vehicle.id} · ${vehicle.type}`, vehicle.id);
