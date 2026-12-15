@@ -57,7 +57,19 @@
     <div class="section" data-example>
       <div class="eyebrow">03 / EXISTING PYTHON DES</div><h2>Fleet simulation</h2>
       <label for="vehicle">Vehicle · assumed speed / capacity</label>
-      <select id="vehicle"><option value="truck">Truck · 25 km/h / 100 packs</option><option value="car">Car · 35 km/h / 30 packs</option><option value="motorcycle">Motorcycle · 30 km/h / 10 packs</option></select>
+      <select id="vehicle">
+        <option value="truck">Truck · 25 km/h · 28 L/100 km · 100 packs</option>
+        <option value="elf_van">Isuzu Elf Closed Van · 40 km/h · 15 L/100 km · 140 packs</option>
+        <option value="l300">Mitsubishi L300 FB · 45 km/h · 10.5 L/100 km · 60 packs</option>
+        <option value="elf_dropside">Isuzu Elf Dropside · 40 km/h · 16 L/100 km · 120 packs</option>
+        <option value="six_wheeler">Isuzu 6-Wheeler Cargo Truck · 35 km/h · 23 L/100 km · 250 packs</option>
+        <option value="hilux">Toyota Hilux Pickup · 50 km/h · 9.5 L/100 km · 45 packs</option>
+        <option value="innova">Toyota Innova · 50 km/h · 8.5 L/100 km · 35 packs</option>
+        <option value="vios">Toyota Vios · 50 km/h · 7.5 L/100 km · 20 packs</option>
+        <option value="car">Car · 35 km/h · 9 L/100 km · 30 packs</option>
+        <option value="motorcycle">Motorcycle · 30 km/h · 3 L/100 km · 10 packs</option>
+      </select>
+      <label for="packKg">Relief pack mass</label><input type="number" id="packKg" min="0.1" max="100" step="0.1" value="10" required>
       <label for="strategy">Dispatch strategy</label>
       <select id="strategy"><option value="nearest">Closest first</option><option value="priority">Highest remaining need first</option></select>
       <label for="fleet">Number of vehicles · illustrative</label><input type="number" id="fleet" min="1" max="10" value="2" required>

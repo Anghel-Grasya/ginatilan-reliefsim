@@ -111,21 +111,36 @@
                         <p class="hint field-help" id="availablePacksHelp">Total food supply for the entire run.</p>
                         <p class="field-error" id="availablePacksError" aria-live="polite"></p>
                     </div>
+                    <div class="field">
+                        <label for="packKg">Mass per relief pack</label>
+                        <div class="number-with-suffix">
+                            <input id="packKg" type="number" min="0.1" max="100" step="0.1" value="10" required>
+                            <span aria-hidden="true">kg</span>
+                        </div>
+                        <p class="hint field-help">Used to calculate cargo weight and payload-aware speed.</p>
+                    </div>
                     <fieldset class="field" aria-describedby="vehicleHelp">
                         <legend>Vehicle type</legend>
                         <p class="hint" id="vehicleHelp">Choose one type for the whole fleet. Each vehicle can carry the amount shown below per trip.</p>
                         <div class="choice-grid fleet-options">
                             <label class="choice vehicle">
                                 <input type="radio" name="vehicleType" value="Truck">
-                                <span><i data-lucide="truck" aria-hidden="true"></i><strong>Truck</strong><small>100 packs each</small></span>
+                                <span><i data-lucide="truck" aria-hidden="true"></i><strong>Truck</strong><small>100 packs each · 25 km/h · 28 L/100 km</small></span>
                             </label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="Elf_van"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Isuzu Elf Closed Van</strong><small>140 packs each · 40 km/h · 15 L/100 km</small></span></label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="L300"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Mitsubishi L300 FB</strong><small>60 packs each · 45 km/h · 10.5 L/100 km</small></span></label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="Elf_dropside"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Isuzu Elf Dropside</strong><small>120 packs each · 40 km/h · 16 L/100 km</small></span></label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="Six_wheeler"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Isuzu 6-Wheeler</strong><small>250 packs each · 35 km/h · 23 L/100 km</small></span></label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="Hilux"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Toyota Hilux Pickup</strong><small>45 packs each · 50 km/h · 9.5 L/100 km</small></span></label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="Innova"><span><i data-lucide="car" aria-hidden="true"></i><strong>Toyota Innova</strong><small>35 packs each · 50 km/h · 8.5 L/100 km</small></span></label>
+                            <label class="choice vehicle"><input type="radio" name="vehicleType" value="Vios"><span><i data-lucide="car" aria-hidden="true"></i><strong>Toyota Vios</strong><small>20 packs each · 50 km/h · 7.5 L/100 km</small></span></label>
                             <label class="choice vehicle">
                                 <input type="radio" name="vehicleType" value="Car">
-                                <span><i data-lucide="car" aria-hidden="true"></i><strong>Car</strong><small>30 packs each</small></span>
+                                <span><i data-lucide="car" aria-hidden="true"></i><strong>Car</strong><small>30 packs each · 35 km/h · 9 L/100 km</small></span>
                             </label>
                             <label class="choice vehicle">
                                 <input type="radio" name="vehicleType" value="Motorcycle">
-                                <span><i data-lucide="bike" aria-hidden="true"></i><strong>Motorcycle</strong><small>10 packs each</small></span>
+                                <span><i data-lucide="bike" aria-hidden="true"></i><strong>Motorcycle</strong><small>10 packs each · 30 km/h · 3 L/100 km</small></span>
                             </label>
                         </div>
                     </fieldset>
@@ -159,8 +174,8 @@
                     <div class="field travel-model">
                         <label for="travelModel">Travel model</label>
                         <select id="travelModel" name="travelModel" aria-describedby="travelModelHelp">
-                            <option value="flat">Flat baseline</option>
                             <option value="terrain">Terrain-aware speed and fuel</option>
+                            <option value="flat">Flat baseline</option>
                         </select>
                         <p class="hint field-help" id="travelModelHelp">Terrain mode estimates speed and fuel using mapped roads and elevation. Both modes use the same routing rules.</p>
                     </div>

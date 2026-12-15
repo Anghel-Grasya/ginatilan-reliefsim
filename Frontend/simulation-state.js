@@ -5,6 +5,13 @@
     const updateEvent = "reliefsim:simulation-state";
     const capacityDefaults = {
         Truck: 100,
+        Elf_van: 140,
+        L300: 60,
+        Elf_dropside: 120,
+        Six_wheeler: 250,
+        Hilux: 45,
+        Innova: 35,
+        Vios: 20,
         Car: 30,
         Motorcycle: 10,
     };
@@ -15,6 +22,8 @@
         vehicleCount: 2,
         capacityPerVehicle: 100,
         availablePacks: 400,
+        packKg: 10,
+        terrainModel: true,
         strategy: "Closest-first",
         roadCondition: "Interrupted",
         selectedRoute: null,
@@ -72,6 +81,9 @@
             false,
         );
         const availablePacks = positiveInteger(source.availablePacks, defaults.availablePacks, true);
+        const packKgNumber = Number(source.packKg);
+        const packKg = Number.isFinite(packKgNumber) && packKgNumber >= 0.1 && packKgNumber <= 100
+            ? packKgNumber : defaults.packKg;
         const strategy = ["Closest-first", "Highest-need-first"].includes(source.strategy)
             ? source.strategy
             : defaults.strategy;
@@ -98,9 +110,13 @@
             fleetCapacity: capacityPerVehicle * vehicleCount,
             capacity: capacityPerVehicle * vehicleCount,
             availablePacks,
+            packKg,
             strategy,
             roadCondition,
-            terrainModel: source.terrainModel === true,
+            terrainModel: source.schemaVersion >= 2
+                ? source.terrainModel === true
+                : defaults.terrainModel,
+            schemaVersion: 2,
             selectedRoute,
             gisSelection: normalizeSelection(source.gisSelection),
         };

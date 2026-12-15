@@ -8,10 +8,11 @@ from collections import defaultdict
 
 from gis import validate_selection
 from terrain import fuel_litres, load_terrain
+from vehicle_data import FUEL_L_PER_100KM, TANK_LITRES, VEHICLES
 
 ROOT=pathlib.Path(__file__).resolve().parent
-SPEED={"truck":25.0,"car":35.0,"motorcycle":30.0}
-CAPACITY={"truck":100,"car":30,"motorcycle":10}
+SPEED={key: profile['speed'] for key, profile in VEHICLES.items()}
+CAPACITY={key: profile['capacity'] for key, profile in VEHICLES.items()}
 
 def distance_m(a,b):
     rad=math.pi/180
@@ -157,6 +158,9 @@ def simulate(graph, req):
     terrain_model = req.get('terrain_model', False)
     if type(terrain_model) is not bool:
         raise ValueError('terrain_model must be a boolean')
+    pack_kg = req.get('pack_kg', 10)
+    if not isinstance(pack_kg, (int, float)) or isinstance(pack_kg, bool) or not 0.1 <= pack_kg <= 100:
+        raise ValueError('pack_kg must be from 0.1 to 100 kg')
     fixed = 'destinations' in req or 'scenario_id' in req
     scenario = {}
     if fixed:
@@ -188,16 +192,18 @@ def simulate(graph, req):
 
     return run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand,
                         vehicle, strategy, include_playback, scenario,
-                        capacity=CAPACITY[vehicle], speed=SPEED[vehicle], terrain_model=terrain_model)
+                        capacity=CAPACITY[vehicle], speed=SPEED[vehicle], terrain_model=terrain_model,
+                        pack_kg=pack_kg)
 
 
 def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand,
                  vehicle, strategy, include_playback, scenario, *, capacity, speed,
-                 pack_service=None, facility_source='synthetic', terrain_model=False):
+                 pack_service=None, facility_source='synthetic', terrain_model=False, pack_kg=10):
     """Dispatch validated inputs. A site without a graph node remains unmet."""
     destinations = [site.copy() for site in destinations]
     routes = {}
     profiles = {}
+    terrain_routes = {}
     terrain = load_terrain() if terrain_model else None
     for destination in destinations:
         node = destination['node']
@@ -206,7 +212,10 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
         destination.update(delivered=0, reachable=route is not None,
                            distance_m=route['distance_m'] if route is not None else None)
         if terrain is not None and route is not None:
-            profile = terrain.profile(graph, route, vehicle, speed)
+            # Preview at rated capacity; actual dispatches recalculate the
+            # profile with their individual load.
+            profile = terrain.profile(graph, route, vehicle, speed, capacity, capacity, pack_kg)
+            terrain_routes[destination['id']] = route
             profiles[destination['id']] = profile
             destination['outbound_travel_min'] = profile['outbound_cumulative_min'][-1]
             destination['return_travel_min'] = profile['return_cumulative_min'][-1]
@@ -249,13 +258,29 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
 
     distance_driven = 0.0
     outbound_fuel = return_fuel = driving_min = modeled_km = 0.0
+    trip_stats = []
+    vehicle_stats = [{
+        'id': i + 1,
+        'type': vehicle,
+        'label': VEHICLES[vehicle]['label'],
+        'capacity_packs': capacity,
+        'tank_litres': TANK_LITRES[vehicle],
+        'fuel_used_l': 0.0,
+        'remaining_fuel_l': TANK_LITRES[vehicle],
+        'fuel_feasible': True,
+        'distance_km': 0.0,
+        'driving_min': 0.0,
+        'outbound_fuel_l': 0.0,
+        'return_fuel_l': 0.0,
+        'trips': 0,
+    } for i in range(fleet_count)]
     while eventq:
         tm, vehicle_id, kind, destination_index, load, trip_id = heapq.heappop(eventq)
         if kind == 'ready':
             if trip_id:
                 dest = destinations[destination_index]
-                record(tm, vehicle_id, 'RETURN_ARRIVE', dest, load, trip_id)
-                record(tm, vehicle_id, 'AVAILABLE', dest, load, trip_id)
+                record(tm, vehicle_id, 'RETURN_ARRIVE', dest, 0, trip_id)
+                record(tm, vehicle_id, 'AVAILABLE', dest, 0, trip_id)
             possible = [i for i, site in enumerate(destinations)
                         if site['reachable'] and outstanding(i) > 0]
             if not possible or remaining_stock <= 0:
@@ -271,13 +296,33 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
             trip_count += 1
             travel = dest['distance_m'] / 1000 / speed * 60
             if terrain_model:
-                profile = profiles[dest['id']]
+                profile = terrain.profile(graph, terrain_routes[dest['id']], vehicle, speed,
+                                          packs=load, capacity=capacity, pack_kg=pack_kg)
                 travel = profile['outbound_cumulative_min'][-1]
-                out, back = fuel_litres(vehicle, capacity, load, profile)
+                out, back = fuel_litres(vehicle, capacity, load, profile, pack_kg)
                 outbound_fuel += out
                 return_fuel += back
                 driving_min += travel + profile['return_cumulative_min'][-1]
                 modeled_km += 2 * profile['distance_km']
+                stats = vehicle_stats[vehicle_id]
+                stats['trips'] += 1
+                stats['outbound_fuel_l'] += out
+                stats['return_fuel_l'] += back
+                stats['fuel_used_l'] += out + back
+                stats['remaining_fuel_l'] = max(0.0, stats['tank_litres'] - stats['fuel_used_l'])
+                stats['fuel_feasible'] = stats['fuel_used_l'] <= stats['tank_litres']
+                stats['distance_km'] += 2 * profile['distance_km']
+                stats['driving_min'] += travel + profile['return_cumulative_min'][-1]
+                trip_stats.append({
+                    'vehicle': vehicle_id + 1,
+                    'trip_id': trip_count,
+                    'outbound_fuel_l': round(out, 4),
+                    'return_fuel_l': round(back, 4),
+                    'cargo_kg': round(profile['cargo_kg'], 4),
+                    'average_speed_kph': round(profile['distance_km'] * 120 /
+                                               (travel + profile['return_cumulative_min'][-1]), 2)
+                    if travel + profile['return_cumulative_min'][-1] else None,
+                })
             distance_driven += 2 * dest['distance_m']
             departure = tm + (load * pack_service[0] if pack_service is not None else 4.0)
             record(tm, vehicle_id, 'LOAD', dest, load, trip_count)
@@ -299,7 +344,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
             deliveries += load
             last_delivery = tm
             record(tm, vehicle_id, 'DELIVER', dest, load, trip_id)
-            record(tm, vehicle_id, 'RETURN_DEPART', dest, load, trip_id)
+            record(tm, vehicle_id, 'RETURN_DEPART', dest, 0, trip_id)
             heapq.heappush(eventq, (tm + travel, vehicle_id, 'ready', destination_index, load, trip_id))
         if trip_count > 2000:
             raise ValueError('Scenario too large; reduce demand')
@@ -330,6 +375,25 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
         'assumptions': ('Warehouse, receiving points, demand, loading/unloading times, fleet size, '
                         'travel speeds and supplies are illustrative. No LGU records were used.'),
     }
+    result['vehicle_profiles'] = {
+        key: {'label': profile['label'], 'capacity_packs': profile['capacity'],
+              'base_speed_kph': profile['speed'], 'fuel_l_per_100km': FUEL_L_PER_100KM[key]}
+        for key, profile in VEHICLES.items()
+    }
+    result['pack_kg'] = pack_kg
+    result['trip_stats'] = trip_stats
+    result['vehicles'] = [{
+        **stats,
+        'fuel_used_l': round(stats['fuel_used_l'], 4),
+        'remaining_fuel_l': round(stats['remaining_fuel_l'], 4),
+        'distance_km': round(stats['distance_km'], 4),
+        'driving_min': round(stats['driving_min'], 4),
+        'outbound_fuel_l': round(stats['outbound_fuel_l'], 4),
+        'return_fuel_l': round(stats['return_fuel_l'], 4),
+        'fuel_feasible': stats['fuel_feasible'],
+        'average_speed_kph': round(stats['distance_km'] * 60 / stats['driving_min'], 2)
+        if stats['driving_min'] else None,
+    } for stats in vehicle_stats]
     if pack_service is not None:
         result.update(distance_driven_m=round(distance_driven, 2),
                       assumptions='2022 candidate locations, 2021 affected-family counts and illustrative logistics.')
@@ -340,6 +404,7 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
             'average_speed_kph': modeled_km * 60 / driving_min if driving_min else None,
             'outbound_fuel_l': outbound_fuel, 'return_fuel_l': return_fuel,
             'fuel_l': outbound_fuel + return_fuel,
+            'fuel_feasible': all(stats['fuel_feasible'] for stats in vehicle_stats),
         }
     if include_playback:
         result['playback'] = {

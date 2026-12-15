@@ -184,7 +184,7 @@
 
 .conditions .choice > span { min-height: 38px; padding: 5px; font-size: 12px; line-height: 1.25; text-align: center; }
 .conditions input:checked + span { background: var(--color-accent); color: var(--color-accent-ink); font-weight: 600; }
-.choice-grid small { display: block; color: #bad0d8; font-size: 12px; line-height: 1.4; }
+.choice-grid small { display: block; color: #bad0d8; font-size: 11px; line-height: 1.45; white-space: normal; }
 .fleet-options { margin-top: 10px; }
 .vehicle > span { flex-direction: column; gap: 3px; text-align: center; }
 .vehicle svg { width: 23px; height: 23px; color: #a8c4d0; }

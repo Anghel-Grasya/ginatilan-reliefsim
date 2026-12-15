@@ -32,7 +32,11 @@ class VehicleTimelineTests(unittest.TestCase):
             'LOAD', 'LOAD_COMPLETE', 'DEPART', 'ARRIVE', 'DELIVER', 'RETURN_DEPART', 'RETURN_ARRIVE', 'AVAILABLE',
         ])
         self.assertEqual({(event['vehicle'], event['trip_id'], event['destination_id'], event['quantity'])
-                          for event in events}, {(1, 1, 'receiver', 100)})
+                          for event in events
+                          if event['type'] in ('LOAD', 'LOAD_COMPLETE', 'DEPART', 'ARRIVE', 'DELIVER')},
+                         {(1, 1, 'receiver', 100)})
+        self.assertTrue(all(event['quantity'] == 0 for event in events
+                            if event['type'] in ('RETURN_DEPART', 'RETURN_ARRIVE', 'AVAILABLE')))
         minutes = [event['minute'] for event in events]
         travel = expected_route['distance_m'] / 1000 / 25 * 60
         for actual, expected in zip(minutes, [0, 4, 4, 4+travel, 7+travel, 7+travel, 7+2*travel, 7+2*travel]):

@@ -3,6 +3,15 @@
 .setup-link { display: inline-block; margin-bottom: 14px; color: var(--color-accent-bright); }
 #sceneStatus, #runDescription { color: var(--color-muted); }
 #runDescription { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fuel-feasibility-warning {
+    margin: 0 0 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--color-error);
+    border-radius: var(--radius-control);
+    background: #411824;
+    color: #ffd8e1;
+    font-weight: 700;
+}
 
 .live-grid {
     display: grid;
@@ -54,7 +63,12 @@
 }
 
 .vehicle-label { translate: var(--vehicle-offset, 0) 12px; z-index: 1; }
-.vehicle-phase { display: none; }
+.vehicle-phase {
+    display: block;
+    white-space: nowrap;
+    min-width: max-content;
+    font-variant-numeric: tabular-nums;
+}
 .vehicle-label.show-phase .vehicle-phase { display: block; }
 .vehicle-label.is-followed { translate: 0 -8px; }
 

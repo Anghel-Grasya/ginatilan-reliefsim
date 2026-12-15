@@ -8,6 +8,7 @@ const form = byId("setupForm");
 const nameInput = byId("scenarioName");
 const descriptionInput = byId("scenarioDescription");
 const packsInput = byId("availablePacks");
+const packKgInput = byId("packKg");
 const runButton = byId("runSimulation");
 const decrease = byId("decreaseFleet");
 const increase = byId("increaseFleet");
@@ -27,12 +28,16 @@ const conditionHelp = byId("conditionHelp");
 const defaultConditionHelp = conditionHelp.textContent;
 const reviewClosureHelp = byId("reviewClosureHelp");
 const reviewGISHelp = byId("reviewGISHelp");
-const capacities = {Truck: 100, Car: 30, Motorcycle: 10};
+const capacities = {
+    Truck: 100, Elf_van: 140, L300: 60, Elf_dropside: 120, Six_wheeler: 250,
+    Hilux: 45, Innova: 35, Vios: 20, Car: 30, Motorcycle: 10,
+};
 const conditions = {Normal: "Open", Interrupted: "Interrupted", "Under Clearing": "Under Clearing"};
 const strategyLabels = {"Closest-first": "Closest-first", "Highest-need-first": "Highest-unmet-need-first"};
 const fieldChecks = [
     { input: nameInput, isValid: () => Boolean(nameInput.value.trim()), message: "Enter a scenario name." },
     { input: packsInput, isValid: () => packsInput.validity.valid, message: "Enter a whole number from 0 to 100,000." },
+    { input: packKgInput, isValid: () => packKgInput.validity.valid, message: "Enter pack mass from 0.1 to 100 kg." },
 ];
 let {vehicleCount} = stateStore.getState();
 let activeStep = 0;
@@ -109,6 +114,7 @@ function saveDraft() {
         vehicleType,
         vehicleCount,
         capacityPerVehicle: capacities[vehicleType],
+        packKg: packKgInput.validity.valid ? packKgInput.valueAsNumber : 10,
         roadCondition: form.elements.roadCondition.value,
         strategy: form.elements.strategy.value,
         terrainModel: form.elements.travelModel.value === "terrain",
@@ -181,6 +187,7 @@ function applyDraft(state) {
     nameInput.value = state.scenarioName;
     descriptionInput.value = state.scenarioDescription;
     packsInput.value = Math.min(state.availablePacks, 100000);
+    packKgInput.value = state.packKg ?? 10;
     form.elements.vehicleType.value = state.vehicleType;
     form.elements.roadCondition.value = state.roadCondition;
     form.elements.strategy.value = state.strategy;

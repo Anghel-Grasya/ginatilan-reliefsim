@@ -36,9 +36,13 @@ test('terrain playback reaches each node on the outbound and return schedules fr
   const vehicle = player.vehicles.get(1);
   player.start();
   player.advance(10);
-  assert.deepEqual(player.pose(vehicle), {x: 0, z: 20, heading: 0});
+  const outbound = player.pose(vehicle);
+  assert.deepEqual([outbound.x, outbound.z, outbound.heading], [0, 20, 0]);
+  assert.ok(Math.abs(outbound.speedKph - .2) < 1e-12);
+  assert.equal(outbound.liveFuelL, 0);
   player.advance(15);
-  assert.deepEqual(player.pose(vehicle), {x: 0, z: 20, heading: -Math.PI / 2});
+  const returning = player.pose(vehicle);
+  assert.deepEqual([returning.x, returning.z, returning.heading], [0, 20, -Math.PI / 2]);
   player.advance(2);
   assert.equal(player.delivered, 100);
   assert.equal(player.completedTrips, 1);
@@ -54,13 +58,16 @@ test('arrival keeps cargo and demand until Python delivery, return completes the
   checkStock();
   player.advance(6);
   assert.equal(vehicle.status, 'Outbound');
-  assert.deepEqual(player.pose(vehicle), {x: 0, z: 20, heading: 0});
+  const outbound = player.pose(vehicle);
+  assert.deepEqual([outbound.x, outbound.z, outbound.heading], [0, 20, 0]);
+  assert.equal(outbound.speedKph, 25);
   checkStock();
   player.advance(8);
   assert.equal(vehicle.status, 'Unloading');
   assert.equal(vehicle.cargo, 100);
   assert.equal(player.demand, 100);
   assert.equal(player.delivered, 0);
+  assert.equal(player.pose(vehicle).speedKph, 0);
   checkStock();
   player.advance(3);
   assert.equal(player.delivered, 100);
@@ -68,7 +75,8 @@ test('arrival keeps cargo and demand until Python delivery, return completes the
   assert.equal(player.completedTrips, 0);
   checkStock();
   player.advance(1);
-  assert.deepEqual(player.pose(vehicle), {x: 70, z: 20, heading: -Math.PI / 2});
+  const returning = player.pose(vehicle);
+  assert.deepEqual([returning.x, returning.z, returning.heading], [70, 20, -Math.PI / 2]);
   player.advance(9);
   assert.equal(player.completedTrips, 1);
   assert.equal(vehicle.status, 'Available');
@@ -120,6 +128,24 @@ test('concurrent vehicles replay identical events and results at every speed', (
   }
 });
 
+test('concurrent vehicles keep trip fuel totals isolated', () => {
+  const result = fixture(2);
+  result.trip_stats = [
+    {vehicle: 1, trip_id: 1, outbound_fuel_l: 1, return_fuel_l: .5, average_speed_kph: 25},
+    {vehicle: 2, trip_id: 2, outbound_fuel_l: 2, return_fuel_l: 1, average_speed_kph: 25},
+  ];
+  const player = new Playback(result, points);
+  player.vehicles.get(1).tank_litres = 10;
+  player.vehicles.get(2).tank_litres = 20;
+  player.start();
+  player.advance(27);
+  assert.deepEqual([...player.vehicles.values()].map(vehicle =>
+    [vehicle.id, vehicle.cumulativeFuelL, vehicle.liveFuelSpentL]),
+  [[1, 1.5, 1.5], [2, 3, 3]]);
+  assert.deepEqual([...player.vehicles.values()].map(vehicle =>
+    player.pose(vehicle).remainingFuelL), [8.5, 17]);
+});
+
 test('a timeline with no route has no movement, consumed stock or delivery', () => {
   const result = fixture();
   Object.assign(result.playback, {duration_min: 0, events: [], routes: {}});
@@ -127,5 +153,6 @@ test('a timeline with no route has no movement, consumed stock or delivery', () 
   assert.deepEqual(player.start(), []);
   assert.equal(player.mode, 'finished');
   assert.deepEqual([player.supply, player.demand, player.delivered, player.completedTrips], [100, 100, 0, 0]);
-  assert.deepEqual(player.pose(player.vehicles.get(1)), {x: 0, z: 0, heading: 0});
+  const pose = player.pose(player.vehicles.get(1));
+  assert.deepEqual([pose.x, pose.z, pose.heading, pose.speedKph, pose.liveFuelL], [0, 0, 0, 0, 0]);
 });
