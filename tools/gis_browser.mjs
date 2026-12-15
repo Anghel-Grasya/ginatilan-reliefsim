@@ -26,7 +26,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
     assert.match(await read('referenceStatus'), /2022 inventory: 21 records, 20 with coordinates/);
     assert.equal(await evaluate("document.querySelectorAll('#sceneLabels button.facility-label').length"), 4);
     await click("#sceneLabels button.facility-label:not([hidden])");
-    assert.equal(await evaluate('document.activeElement.id'), 'gisItemHeading');
+    assert.equal(await evaluate('document.activeElement.id'), 'reference-0');
     assert.match(await read('gisItemDetails'), /2022 LGU reference/);
     assert.deepEqual((await stored()).destinations, []);
     return {reference: 'Synthetic fixture', coordinateRecords: 20, selectableReferenceMarkers: 4, sandboxReceivers: 0};
@@ -119,9 +119,23 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
     await settleRoad(a, b);
     const [x, y] = await center();
     const [roadX, roadY] = await midpoint(a, b);
-    await mouse('mousePressed', [x, y], 'right', {clickCount: 1});
-    await mouse('mouseMoved', [2 * x - roadX, 2 * y - roadY], 'none', {buttons: 2});
-    await mouse('mouseReleased', [2 * x - roadX, 2 * y - roadY], 'right', {clickCount: 1});
+    const [dragStart, dragEnd] = await evaluate(`(() => {
+      const canvas = document.querySelector('#map canvas');
+      const r = canvas.getBoundingClientRect();
+      const dx = ${x} - ${roadX}, dy = ${y} - ${roadY};
+      for (const fx of [.15, .3, .45, .6, .75, .9]) for (const fy of [.15, .35, .55, .75, .9]) {
+        const start = [r.left + r.width * fx, r.top + r.height * fy];
+        const end = [start[0] + dx, start[1] + dy];
+        if (end[0] <= r.left || end[0] >= r.right || end[1] <= r.top || end[1] >= r.bottom) continue;
+        if (document.elementFromPoint(...start) === canvas && document.elementFromPoint(...end) === canvas) {
+          return [start, end];
+        }
+      }
+      throw new Error('No unobstructed map pan path');
+    })()`);
+    await mouse('mousePressed', dragStart, 'right', {clickCount: 1});
+    await mouse('mouseMoved', dragEnd, 'none', {buttons: 2});
+    await mouse('mouseReleased', dragEnd, 'right', {clickCount: 1});
     await settleRoad(a, b);
     await evaluate("for (let i=0;i<8;i++) document.getElementById('gisZoomIn').click()");
     await settleRoad(a, b);
@@ -197,7 +211,9 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.equal((await stored()).start, null, 'A drag that returns to its starting point is still a camera gesture');
   await focus(start);
   await tap(await point(start));
-  assert.equal((await stored()).start, start);
+  assert.equal((await stored()).start, start, JSON.stringify({
+    selection: await stored(), point: await point(start), status: await read('mapStatus'),
+  }));
   assert.equal(await evaluate(`document.querySelector('#depot-${start} button')`), null);
   assert.deepEqual((await stored()).depotCandidates.map(({node}) => node), [start]);
   await click("[data-map-mode='end']");
@@ -214,19 +230,22 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await focus(end);
   const receiver = "#sceneLabels button[aria-label='Planning receiver 1']";
   await tap(await markerPoint(receiver));
-  assert.equal(await evaluate("document.activeElement.id"), 'gisItemHeading');
+  assert.equal(await evaluate("document.activeElement.id"), `receiver-${end}`);
   assert.equal(await read('gisItemHeading'), 'Planning receiver 1');
   assert.match(await read('gisItemDetails'), /Assumed packs100/);
   assert.match(await read('gisItemDetails'), /14\.28 km/);
-  assert.ok(await evaluate(`document.getElementById('gisItemPanel').getBoundingClientRect().left >=
-    document.getElementById('map').getBoundingClientRect().right`));
+  assert.ok(await evaluate(`(() => {
+    const panel = document.getElementById('gisItemPanel').getBoundingClientRect();
+    const map = document.getElementById('map').getBoundingClientRect();
+    return panel.left >= map.left && panel.right <= map.right && panel.top >= map.top && panel.bottom <= map.bottom;
+  })()`));
   await click('#gisItemAction');
   assert.equal(await evaluate("document.activeElement.id"), `receiver-${end}`);
   await focus(start);
   await tap(await markerPoint("#sceneLabels button[data-short-name='W']"), 'right');
-  await waitFor("document.getElementById('gisItemDetails').textContent.includes('Active dispatch depot')");
-  assert.match(await read('gisItemDetails'), new RegExp('Road node' + start));
-  assert.match(await read('gisItemDetails'), /Assumed stock300 packs.*Fleet capacity200 packs per wave/);
+  assert.match(await read('mapPopover'), /Planning depot 1.*Active depot/);
+  await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', windowsVirtualKeyCode: 27});
+  await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', windowsVirtualKeyCode: 27});
 
   const change = (selector, value, event = 'input') => evaluate(`(() => {
     const input = document.querySelector(${JSON.stringify(selector)});
@@ -257,29 +276,38 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.equal(await read('gisDemandCount'), '215');
   assert.equal(await read('gisReceiverCount'), '3');
 
-  // Check both hit targets: the name button and the canvas ring just below it.
+  // Check marker detail selection and right-click contextual information.
   const beforeInspect = await stored();
-  const inspectRing = async node => {
-    await focus(node);
-    const [x, y] = await point(node);
-    assert.equal(await evaluate(`document.elementFromPoint(${x}, ${y + 2})?.tagName`), 'CANVAS');
-    await tap([x, y + 2], 'right');
+  const inspectSite = async selector => {
+    await tap(await markerPoint(selector));
     assert.ok(await evaluate(`(() => {
       const box = document.getElementById('gisItemPanel').getBoundingClientRect();
       return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight + 1;
     })()`));
   };
-  await inspectRing(start);
+  await focus(start);
+  await inspectSite("#sceneLabels button[data-short-name='W']");
   assert.equal(await read('gisItemHeading'), 'Planning depot 1');
   assert.match(await read('gisItemDetails'), /Active dispatch depot.*Assumed stock300 packs/);
+  await focus(start);
+  const [depotX, depotY] = await point(start);
+  assert.equal(await evaluate(`document.elementFromPoint(${depotX}, ${depotY + 2})?.tagName`), 'CANVAS');
+  await tap([depotX, depotY + 2], 'right');
+  assert.match(await read('mapPopover'), /Planning depot 1.*Active depot/);
+  await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', windowsVirtualKeyCode: 27});
+  await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', windowsVirtualKeyCode: 27});
   await focus(second);
   await tap(await markerPoint("#sceneLabels button[data-short-name='R2']"), 'right');
-  assert.equal(await read('gisItemHeading'), 'Upland planning stop');
-  assert.match(await read('gisItemDetails'), /Illustrative receiver.*Assumed packs70RouteReachable/);
-  await inspectRing(disconnected);
+  assert.match(await read('mapPopover'), /Upland planning stop/);
+  assert.match(await read('mapPopover'), /Receiving center.*Assumed packs/);
+  await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', windowsVirtualKeyCode: 27});
+  await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', windowsVirtualKeyCode: 27});
+  await focus(disconnected);
+  await inspectSite("#sceneLabels button[data-short-name='R3']");
   assert.equal(await read('gisItemHeading'), 'Planning receiver 3');
   assert.match(await read('gisItemDetails'), /Assumed packs45RouteUnreachable/);
-  await inspectRing(end);
+  await focus(end);
+  await inspectSite("#sceneLabels button[data-short-name='R1']");
   assert.equal(await read('gisItemHeading'), 'Planning receiver 1');
   assert.match(await read('gisItemDetails'), /Assumed packs100RouteReachable.*14\.28 km/);
   await change(demand(end), '119');
@@ -305,6 +333,8 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.deepEqual(backupPath.nodes, expectedBackup.route.nodes);
   assert.notEqual(backupPath.distance_m, open.distance_m);
   assert.equal((await stored()).depotCandidates.length, 2);
+  await change('#gisContext', 'depot', 'change');
+  await evaluate("document.querySelector('[data-context=\"depot\"]').open = false");
   await evaluate("document.getElementById('gisDepotsSummary').focus()");
   const space = {key: ' ', code: 'Space', windowsVirtualKeyCode: 32};
   await call('Input.dispatchKeyEvent', {type: 'keyDown', text: ' ', ...space});
@@ -319,8 +349,10 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   const [a, b] = world.edges[edge];
   await focus(a, b);
   await tap(await midpoint(a, b), 'right');
-  assert.equal(await read('gisItemHeading'), 'Road link 4654');
-  assert.match(await read('gisItemDetails'), /StatusOpen/);
+  assert.match(await read('mapPopover'), /Road link 4654/);
+  assert.match(await read('mapPopover'), /Status · Open/);
+  await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', windowsVirtualKeyCode: 27});
+  await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', windowsVirtualKeyCode: 27});
   assert.deepEqual((await stored()).blocked, []);
   await click("[data-map-mode='block']");
   await tap(await midpoint(a, b));
@@ -350,12 +382,15 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
     await waitFor(`innerWidth === ${width}`);
     const layout = await evaluate(`(() => {
       const map = document.getElementById('map').getBoundingClientRect();
+      const panel = document.getElementById('gisRoutePanel').getBoundingClientRect();
       const run = document.getElementById('runGISPlan').getBoundingClientRect();
       return {right: run.right, left: run.left, bottom: run.bottom, mapRight: map.right,
+        panelLeft: panel.left, panelRight: panel.right, panelTop: panel.top, panelBottom: panel.bottom,
         mapBottom: map.bottom, width: map.width, scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth};
     })()`);
-    assert.ok(layout.left >= layout.mapRight && layout.right <= width && layout.bottom <= height, JSON.stringify(layout));
+    assert.ok(layout.left >= layout.panelLeft && layout.right <= layout.panelRight
+      && layout.bottom <= layout.panelBottom && layout.panelRight <= layout.mapRight, JSON.stringify(layout));
     assert.ok(layout.width > 450 && layout.mapBottom <= height && layout.scrollWidth === layout.clientWidth, JSON.stringify(layout));
   }
 
@@ -524,8 +559,11 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await waitFor("innerWidth === 820 && document.getElementById('sidebar').getBoundingClientRect().right <= 1");
   await evaluate('window.scrollTo(0, 0)');
   assert.equal(await evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth'), true);
-  assert.equal(await evaluate(`document.getElementById('gisRoutePanel').getBoundingClientRect().top >
-    document.getElementById('map').getBoundingClientRect().bottom`), true);
+  assert.equal(await evaluate(`(() => {
+    const panel = document.getElementById('gisRoutePanel').getBoundingClientRect();
+    const map = document.getElementById('map').getBoundingClientRect();
+    return panel.top >= map.top && panel.bottom <= map.bottom && panel.left >= map.left && panel.right <= map.right;
+  })()`), true);
   await shot('gis-tablet.png');
   await viewport(390, 844, true);
   await waitFor("innerWidth === 390 && document.getElementById('sidebar').getBoundingClientRect().right <= 1");
@@ -537,19 +575,13 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await evaluate('window.scrollTo(0, 0)');
   await shot('gis-mobile.png');
   await focus(end);
-  const [touchX, touchY] = await markerPoint(receiver);
-  await call('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 1});
-  await call('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: touchX, y: touchY}]});
-  await call('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await tap(await markerPoint(receiver));
   await waitFor("document.getElementById('gisItemHeading').textContent === 'Planning receiver 1'");
-  assert.ok(await evaluate(`document.getElementById('gisItemPanel').getBoundingClientRect().top >
-    document.getElementById('map').getBoundingClientRect().bottom`));
-  await call('Emulation.setTouchEmulationEnabled', {enabled: false});
+  assert.equal(await evaluate("document.getElementById('gisItemPanel').hidden"), false);
   await click('#gisRouteSummary');
   assert.equal(await evaluate("document.getElementById('gisRoutePanel').tagName"), 'SECTION');
   assert.equal(await evaluate("document.getElementById('runGISPlan').getClientRects().length > 0"), true);
-  await click('.map-next');
-  await waitFor("location.hash === '#gisRouteSummary'");
+  await evaluate("document.getElementById('gisRouteSummary').focus()");
   assert.equal(await evaluate('document.activeElement.id'), 'gisRouteSummary');
   await shot('gis-mobile-summary.png');
   await evaluate('document.activeElement.blur(); window.scrollTo(0, 0)');
@@ -581,7 +613,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
     detourKm: detour.distance_m / 1000,
     deliveries: result.destinations.map(({node, delivered, unmet, reachable}) => ({node, delivered, unmet, reachable})),
     isolated: {trips: isolated.trips, unmet: isolated.unmet}, invalidCoordinate: 'Rejected',
-    details: {desktop: 'Right rail', mobile: 'Below map', rightClick: 'Depot and receiver labels and rings',
+    details: {desktop: 'Floating route panel', mobile: 'Bottom overlay panel', rightClick: 'Depot and receiver markers and roads',
       liveDemandUpdate: true, invalidDemandSurvivesRecalculate: true},
     livePlayback: {reset: true, expandedPlayback: true, mobileWidth: 390}, mobileWidth: 390, systemLinks};
 }

@@ -1,0 +1,87 @@
+/* Shared "map stage" layout: the map fills the screen and panels float above it as glass. */
+:root {
+    --glass: rgba(7, 25, 34, .6);
+    --glass-strong: rgba(7, 25, 34, .86);
+    --glass-border: rgba(150, 215, 225, .18);
+    --glass-field: rgba(255, 255, 255, .07);
+    --glass-field-hover: rgba(255, 255, 255, .15);
+    --stage-gap: 12px;
+    --stage-top: 72px;
+}
+
+body.stage-page { overflow: hidden; }
+body.stage-page .app { height: 100vh; height: 100dvh; min-height: 0; }
+body.stage-page .sidebar { height: 100%; }
+body.stage-page .content {
+    position: relative;
+    padding: 0;
+    overflow: hidden;
+    background: var(--color-map);
+}
+body.stage-page .menu-toggle { display: inline-flex; }
+@media (min-width: 1024px) {
+    body.sidebar-collapsed .sidebar { display: none; }
+}
+
+.visually-hidden {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Glass surface */
+.glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(14px) saturate(1.25);
+    backdrop-filter: blur(14px) saturate(1.25);
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .28);
+    color: var(--color-text);
+    pointer-events: auto;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass { background: var(--glass-strong); }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .glass { background: var(--glass-strong); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Secondary buttons on glass; primary ones keep the accent colour */
+.glass button {
+    min-height: 34px;
+    margin: 0;
+    padding: 6px 11px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-field);
+    color: var(--color-text);
+}
+.glass button:hover:not(:disabled) { background: var(--glass-field-hover); }
+.glass button.is-primary,
+.glass button.active,
+.glass button[aria-pressed="true"] {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+    font-weight: 700;
+}
+.glass button.menu-toggle { width: 34px; padding: 4px; background: transparent; border-color: transparent; }
+.glass a { color: var(--color-accent-bright); }
+
+/* Floating layers; the wrappers ignore the mouse so the map can still be dragged */
+.stage-top {
+    position: absolute; z-index: 4; top: var(--stage-gap); left: var(--stage-gap); right: var(--stage-gap);
+    display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px;
+    pointer-events: none;
+}
+.stage-title { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; min-width: 0; }
+.stage-title h1 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.25; }
+.stage-title p { margin: 0; color: var(--color-muted); font-size: 12px; overflow-wrap: anywhere; }
+.stage-group { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; }
+.stage-spacer { flex: 1 1 0; }
+
+.stage-panel { display: flex; flex-direction: column; min-width: 0; padding: 12px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel-head h2 { margin: 0; font-size: 16px; }
+.panel-fold { min-height: 28px; padding: 3px 9px; font-size: 12px; }
+.stage-panel-body { margin-top: 8px; overflow: auto; overscroll-behavior: contain; min-height: 0; }
+.stage-panel.is-collapsed .stage-panel-body { display: none; }
