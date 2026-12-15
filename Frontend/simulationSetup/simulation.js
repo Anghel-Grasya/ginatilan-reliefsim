@@ -94,6 +94,7 @@ function advanceStep() {
 stepButtons.forEach((button, index) => button.addEventListener("click", () => showStep(index)));
 previousStep.addEventListener("click", () => showStep(activeStep - 1));
 nextStep.addEventListener("click", advanceStep);
+byId("reviewDisaster").addEventListener("click", () => showStep(panels.length - 1));
 
 function setStatus(message, error = false) {
     setupStatus.textContent = message;
@@ -145,7 +146,15 @@ function renderSummary(state) {
         detail.hidden = !detail.textContent;
     }
     const demand = destinations.reduce((total, site) => total + site.demand, 0);
-    byId("previewDemand").textContent = `${demand.toLocaleString()} packs`;
+    const demandLabel = `${demand.toLocaleString()} packs`;
+    byId("previewDemand").textContent = demandLabel;
+    byId("planDemand").textContent = destinations.length ? demandLabel : "Choose receivers";
+    byId("planCapacity").textContent = `${state.fleetCapacity.toLocaleString()} packs`;
+    const shortfall = byId("planShortfall");
+    const gap = Math.max(0, demand - packs);
+    shortfall.textContent = !destinations.length ? "Choose receivers"
+        : packsInput.validity.valid ? `${gap.toLocaleString()} packs` : "Check supply";
+    shortfall.classList.toggle("closure-help", packsInput.validity.valid && gap > 0);
     const missingClosures = Boolean(world) && state.roadCondition === "Interrupted" && blocked.length === 0;
     const conditionMessage = missingClosures ? reviewClosureHelp.textContent : defaultConditionHelp;
     if (conditionHelp.textContent !== conditionMessage) conditionHelp.textContent = conditionMessage;
@@ -249,6 +258,31 @@ form.addEventListener("submit", async event => {
     }
 });
 
+async function showOpenRoutes(preview, selection) {
+    const access = byId("planAccess");
+    access.textContent = "Checking routes…";
+    try {
+        // The route preview uses zero demand. Keep the actual assumptions from GIS.
+        const {destinations} = await preview;
+        const reachable = destinations.filter(site => site.reachable).length;
+        const rows = destinations.map(({name, reachable, distance_m}, index) => {
+            const row = document.createElement("div");
+            const label = document.createElement("dt");
+            const status = document.createElement("dd");
+            const demand = selection.destinations[index].demand;
+            label.textContent = `${index + 1}. ${name} · ${demand.toLocaleString()} packs`;
+            status.textContent = reachable ? `Reachable · ${distance_m.toLocaleString()} m` : "Unreachable";
+            status.classList.toggle("closure-help", !reachable);
+            row.append(label, status);
+            return row;
+        });
+        byId("planRoutes").replaceChildren(...rows);
+        access.textContent = `${reachable} reachable · ${destinations.length - reachable} unreachable`;
+    } catch (error) {
+        access.textContent = `Check unavailable. ${error.message}`;
+    }
+}
+
 async function initializeMap() {
     try {
         world = await loadWorld();
@@ -261,10 +295,17 @@ async function initializeMap() {
         const map = createRoutePreview(world, selection);
         const roadCount = world.metadata.road_features.toLocaleString();
         mapStatus.textContent = `${roadCount} road features · Choose warehouse and receiving points in GIS Road Network.`;
-        if (!hasDistinctReceivers(selection)) return;
+        if (!hasDistinctReceivers(selection)) {
+            byId("planAccess").textContent = "Choose a depot and distinct receivers in GIS";
+            return;
+        }
+        // Reuse the scenario preview unless saved closures require a separate open-road check.
+        const scenarioPreview = previewRoutes(selection, state);
+        const openPreview = selection.blocked.length ? previewRoutes({...selection, blocked: []}, state) : scenarioPreview;
+        showOpenRoutes(openPreview, selection);
         mapStatus.textContent = `${roadCount} road features · Checking the selected routes…`;
         try {
-            const result = await previewRoutes(selection, state);
+            const result = await scenarioPreview;
             const paths = Object.values(result.playback.routes);
             map.showRoutes(paths.map(route => route.nodes));
             const count = result.destinations.length - paths.length;
@@ -273,6 +314,7 @@ async function initializeMap() {
             mapStatus.textContent = `${roadCount} road features · Route unavailable. ${error.message}`;
         }
     } catch (error) {
+        byId("planAccess").textContent = "Road network unavailable. Reload to retry.";
         mapStatus.textContent = `Road network unavailable. Open this page through the Python server and reload. ${error.message}`;
     }
 }
