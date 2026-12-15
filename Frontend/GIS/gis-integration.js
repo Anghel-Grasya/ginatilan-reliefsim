@@ -20,6 +20,9 @@ let world, scene, selection, preview;
 let mode = "start", view = "roads", viewRequest = 0;
 let mapAssets, assetRequest;
 let revision = 0, running = false, requestFailed = false, referenceSites = [];
+let inspectedItem = null;
+const invalidDemandDrafts = new Map();
+const demandError = "Enter a whole number from 0 to 100,000.";
 const coordinate = ([lon, lat]) => `${lat.toFixed(5)}° N, ${lon.toFixed(5)}° E`;
 const number = value => value.toLocaleString();
 const paths = () => Object.values(preview?.playback.routes ?? {});
@@ -70,20 +73,89 @@ function selectRow(id) {
     row.scrollIntoView({block: "nearest"});
 }
 
+function showItemDetails(title, rows, label, onClick) {
+    text("gisItemHeading", title);
+    const entries = rows.map(([term, value]) => {
+        const entry = makeElement("div");
+        entry.append(makeElement("dt", term), makeElement("dd", value));
+        return entry;
+    });
+    $("gisItemDetails").replaceChildren(...entries);
+    const button = $("gisItemAction");
+    button.hidden = !onClick;
+    button.textContent = label ?? "";
+    button.onclick = onClick ?? null;
+    $("gisItemPanel").hidden = false;
+}
+
+function renderItemDetails() {
+    $("gisItemPanel").hidden = true;
+    if (!inspectedItem) return;
+    const {kind, key} = inspectedItem;
+    if (kind === "road") {
+        const blocked = selection.blocked.includes(key);
+        showItemDetails("Road link " + key, [
+            ["Road class", world.edges[key][3]],
+            ["Status", blocked ? "Hypothetical closure" : "Open"],
+        ], blocked ? "Reopen road" : "Block road", () => toggleClosure(key));
+        return;
+    }
+
+    const row = $(kind + "-" + key);
+    if (!row) {
+        inspectedItem = null;
+        return;
+    }
+    if (kind === "reference") {
+        const site = referenceSites[key];
+        const notes = Array.from(row.querySelectorAll("small"), note => ["Reference detail", note.textContent]);
+        showItemDetails(site.name, [["Site type", "2022 LGU reference"], ...notes]);
+        return;
+    }
+
+    const sites = kind === "depot" ? selection.depotCandidates : selection.destinations;
+    const index = sites.findIndex(site => site.node === key);
+    const site = sites[index];
+    const rows = [
+        ["Site type", kind === "receiver" ? "Illustrative receiver" :
+            key === selection.start ? "Active dispatch depot" : "Alternative dispatch depot"],
+        ["Road node", String(key)],
+        ["Coordinates", coordinate(world.nodes[key])],
+    ];
+    if (kind === "receiver") {
+        rows.push(["Assumed packs", invalidDemandDrafts.has(key) ? "Invalid demand" : number(site.demand)],
+            ["Route", row.querySelector(".receiver-route").textContent]);
+        const result = row.querySelector(".receiver-result").textContent;
+        if (result) rows.push(["Deliveries", result]);
+    }
+    const name = kind === "depot" ? candidateName(index, site) : receiverName(index, site);
+    showItemDetails(name, rows, "Edit " + kind, () => selectRow(row.id));
+}
+
+function inspectMapItem(kind, key) {
+    inspectedItem = {kind, key};
+    renderItemDetails();
+    const heading = $("gisItemHeading");
+    heading.focus({preventScroll: true});
+    heading.scrollIntoView({block: "nearest"});
+}
+
 function redrawMarkers() {
     const depots = selection.depotCandidates.map((site, index) => ({
         node: site.node, name: candidateName(index, site), shortName: site.node === selection.start ? "W" : `W${index + 1}`,
-        color: site.node === selection.start ? color.depot : color.candidate, onSelect: () => selectRow(`depot-${site.node}`),
+        color: site.node === selection.start ? color.depot : color.candidate,
+        onSelect: () => inspectMapItem("depot", site.node), onContext: () => inspectMapItem("depot", site.node),
     }));
     const routes = routeByNode();
     const receivers = selection.destinations.map((site, index) => ({
         node: site.node, name: receiverName(index, site), shortName: `R${index + 1}`,
         color: routes.get(site.node)?.reachable === false ? color.disconnected : color.receiver,
-        onSelect: () => selectRow(`receiver-${site.node}`),
+        onSelect: () => inspectMapItem("receiver", site.node), onContext: () => inspectMapItem("receiver", site.node),
     }));
     const references = referenceSites.flatMap((site, index) => site.point ? [{
         node: site.node, point: site.point, name: `2022 · ${site.name}`, shortName: `L${index + 1}`,
-        color: color.reference, onSelect: () => selectRow(`reference-${index}`),
+        color: color.reference, onSelect: () => inspectMapItem("reference", index),
+        onContext: () => inspectMapItem("reference", index),
     }] : []);
     scene.showSites([...depots, ...receivers, ...references]);
 }
@@ -170,6 +242,7 @@ function renderDepots() {
                 saveSelection();
                 renderDepots();
                 redrawMarkers();
+                renderItemDetails();
                 $("gisDepotsSummary").focus();
             }));
             item.append(controls);
@@ -192,22 +265,39 @@ function renderSites() {
         fields.prepend(makeElement("small", `${coordinate(world.nodes[node])} · Illustrative site`));
         const label = makeElement("label", "Assumed packs");
         const input = makeElement("input");
-        Object.assign(input, {type: "number", min: "0", max: "100000", step: "1", required: true, value: demand});
+        Object.assign(input, {type: "number", min: "0", max: "100000", step: "1", required: true,
+            value: invalidDemandDrafts.get(node) ?? demand});
         input.setAttribute("aria-label", `Assumed packs for ${name}`);
+        const error = makeElement("p", "", "demand-error");
+        error.id = "receiver-demand-error-" + node;
+        input.setAttribute("aria-describedby", error.id);
+        const renderDemandError = () => {
+            const invalid = invalidDemandDrafts.has(node);
+            input.setAttribute("aria-invalid", String(invalid));
+            error.textContent = invalid ? demandError : "";
+        };
         input.oninput = () => {
-            if (input.validity.valid && site.demand !== input.valueAsNumber) {
-                site.demand = input.valueAsNumber;
-                saveSelection();
+            if (input.validity.valid) {
+                invalidDemandDrafts.delete(node);
+                if (site.demand !== input.valueAsNumber) {
+                    site.demand = input.valueAsNumber;
+                    saveSelection();
+                }
+            } else {
+                invalidDemandDrafts.set(node, input.value);
             }
+            renderDemandError();
             renderRouteResults();
         };
+        renderDemandError();
         label.append(input);
         const remove = action("Remove", `Remove ${name}`, () => {
+            invalidDemandDrafts.delete(node);
             selection.destinations.splice(index, 1);
             recalculate();
             $("gisReceiversSummary").focus();
         });
-        fields.append(label);
+        fields.append(label, error);
         const controls = makeElement("div", undefined, "location-actions");
         controls.append(makeElement("small", "", "receiver-route"), remove);
         item.append(controls, makeElement("small", "", "receiver-result"));
@@ -227,10 +317,10 @@ function recentResult() {
 
 function renderRouteResults() {
     const total = totalDemand();
-    const valid = demandFields().every(field => field.validity.valid);
+    const valid = invalidDemandDrafts.size === 0 && demandFields().every(field => field.validity.valid);
     text("warehouseLocation", selection.start === null ? "Choose in 2D" : activeDepotName(selection));
     text("gisReceiverCount", number(selection.destinations.length));
-    text("gisDemandCount", number(total));
+    text("gisDemandCount", valid ? number(total) : "—");
     text("demandTotal", !valid ? "Enter whole numbers from 0 to 100,000 packs."
         : total > 100000 ? "Total assumed demand must be 100,000 packs or less." : "");
     $("runGISPlan").disabled = running || !preview || !valid || total > 100000;
@@ -239,7 +329,8 @@ function renderRouteResults() {
     const speed = VEHICLE_SPEED_KPH[store.getState().vehicleType.toLowerCase()];
     for (const {node, demand} of selection.destinations) {
         const row = $(`receiver-${node}`);
-        row.querySelector(".location-badge").textContent = `${number(demand)} packs`;
+        row.querySelector(".location-badge").textContent = invalidDemandDrafts.has(node)
+            ? "Invalid demand" : `${number(demand)} packs`;
         const route = routes.get(node);
         const note = row.querySelector(".receiver-route");
         const km = route?.distance_m / 1000;
@@ -253,6 +344,7 @@ function renderRouteResults() {
         row.querySelector(".receiver-result").textContent = result
             ? `Last matching run · ${number(result.delivered)} delivered · ${number(result.unmet)} remaining` : "";
     }
+    renderItemDetails();
 }
 
 function setRouteStatus(message, warning = false) {
@@ -334,7 +426,7 @@ function pick(hit) {
             return;
         }
         if (selection.depotCandidates.some(site => site.node === node)) {
-            selectRow(`depot-${node}`);
+            inspectMapItem("depot", node);
             return;
         }
         selection.depotCandidates.push({node, name: ""});
@@ -381,6 +473,7 @@ async function inspectReference() {
             return item;
         }));
         redrawMarkers();
+        renderItemDetails();
     } catch (error) {
         text("referenceStatus", error.message);
     } finally {
@@ -389,14 +482,15 @@ async function inspectReference() {
 }
 
 async function startRun() {
-    if (!preview || running || totalDemand() > 100000 || !demandFields().every(field => field.reportValidity())) return;
+    if (!preview || running || invalidDemandDrafts.size || totalDemand() > 100000 ||
+        !demandFields().every(field => field.reportValidity())) return;
     const ticket = revision;
     running = true;
     renderRouteResults();
     text("gisRunStatus", "Running the selected plan in Python…");
     try {
         const run = await runGISPlan(selection, store.getState());
-        if (ticket !== revision || !matchesPlan(run, selection, store.getState())) {
+        if (ticket !== revision || invalidDemandDrafts.size || !matchesPlan(run, selection, store.getState())) {
             text("gisRunStatus", "The plan changed while Python was running. Run it again.");
             return;
         }
@@ -469,6 +563,7 @@ async function initialize() {
         selection = store.getGISSelection(world);
         scene = createScene();
         scene.reportEmptyPicks = true;
+        scene.onContextPick = hit => inspectMapItem("road", hit.edge);
         scene.controls.enableRotate = false;
         scene.controls.mouseButtons.LEFT = scene.controls.mouseButtons.RIGHT;
         scene.controls.touches.ONE = TOUCH.PAN;

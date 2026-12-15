@@ -54,9 +54,9 @@
             <p>Monitor scenarios, resources, and receiving centers across Ginatilan.</p>
         </section>
 
-        <section class="alert-banner" id="scenarioAlert" role="status" aria-label="Scenario warning">
+        <section class="alert-banner" id="scenarioAlert" role="status" aria-label="Scenario warning" hidden>
             <span class="alert-icon" aria-hidden="true"><i data-lucide="triangle-alert"></i></span>
-            <div><strong>Scenario warning</strong><p>Road closure active in <b>Road Test</b> scenario. Check alternate routes before rerunning.</p></div>
+            <div><strong>Scenario warning</strong><p>Road closure active in <b>the latest</b> scenario. Check alternate routes before rerunning.</p></div>
             <a href="../GIS/gis.html">Review road network <span aria-hidden="true">→</span></a>
         </section>
 
@@ -67,12 +67,13 @@
                 <p>A GIS-based 3D disaster relief simulator for distribution, route planning, and scenario analysis in Ginatilan, Cebu.</p>
                 <div class="hero-actions">
                     <a class="hero-button" href="../simulationSetup/simulation.html"><i data-lucide="plus" aria-hidden="true"></i>New Simulation</a>
+                    <button class="hero-button secondary" id="loadScenarioBtn" type="button" hidden><i data-lucide="folder" aria-hidden="true"></i>Resume Saved Setup</button>
                     <a class="hero-button secondary" href="../results.html"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>View Results</a>
                 </div>
             </div>
             <aside class="last-simulation" aria-labelledby="lastSimulationTitle">
-                <div class="last-simulation-heading"><span id="lastSimulationTitle">LAST SIMULATION</span><span class="status-badge completed" id="lastRunStatus">Completed</span></div>
-                <h3 id="lastRunName">—</h3>
+                <div class="last-simulation-heading"><span id="lastSimulationTitle">LAST SIMULATION</span><span class="status-badge completed" id="lastRunStatus">No runs</span></div>
+                <h3 id="lastRunName">No simulations yet</h3>
                 <dl>
                     <div><dt>Strategy</dt><dd id="lastRunStrategy">—</dd></div>
                     <div><dt>Packs delivered</dt><dd id="lastRunPacks">—</dd></div>
@@ -85,32 +86,36 @@
         <section class="cards" aria-label="Simulation statistics">
             <a class="card stat-card" href="../results.html">
                 <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19.5V12m5 7.5V8m5 11.5V4m5 15.5V10"/><path d="M3 20h18"/></svg></span>
-                <span class="stat-label">Simulation runs</span><strong class="stat-value" id="runCount">0</strong><span class="stat-note" id="runCountNote">—</span>
+                <span class="stat-label">Simulation runs</span><strong class="stat-value" id="runCount">0</strong><span class="stat-note" id="runCountNote">No runs yet</span>
             </a>
             <a class="card stat-card" href="../simulationSetup/simulation.html">
                 <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h11v11H3zM14 11h4l3 3v4h-7zM7 18a2 2 0 1 0 4 0m5 0a2 2 0 1 0 4 0M14 14h7"/></svg></span>
-                <span class="stat-label">Configured vehicles</span><strong class="stat-value" data-simulation-field="vehicleCount">2</strong><span class="stat-note" data-simulation-field="vehicleSummary">Relief trucks</span>
+                <span class="stat-label">Configured vehicles</span><strong class="stat-value" id="vehicleCount" data-simulation-field="vehicleCount">2</strong><span class="stat-note" id="vehicleSummary" data-simulation-field="vehicleSummary">Relief trucks</span>
             </a>
             <a class="card stat-card resource-card" href="../simulationSetup/simulation.html">
                 <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m4 7 8-4 8 4-8 4-8-4Zm0 0v10l8 4 8-4V7M12 11v10m-4-12 8-4"/></svg></span>
-                <span class="stat-label">Relief resources</span><strong class="stat-value" data-simulation-field="availablePacks">400</strong><span class="stat-note">Available packs</span>
-                <span class="resource-progress" role="img" aria-label="400 of 600 packs allocated"><span id="resourceProgress"></span></span><span class="progress-caption" id="resourceCaption">400 allocated · 200 remaining</span>
+                <span class="stat-label">Relief resources</span><strong class="stat-value" id="resourceCount" data-simulation-field="availablePacks">400</strong><span class="stat-note">Available packs</span>
+                <span class="resource-progress" role="img" aria-label="0 of 400 packs allocated"><span id="resourceProgress"></span></span><span class="progress-caption" id="resourceCaption">0 allocated · 400 remaining</span>
             </a>
             <a class="card stat-card" href="../GIS/gis.html">
                 <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
-                <span class="stat-label">Receiving centers</span><strong class="stat-value" id="centerCount">0</strong><span class="stat-note">In latest run</span>
+                <span class="stat-label">Receiving centers</span><strong class="stat-value" id="centerCount">0</strong><span class="stat-note" id="centerCountDetail">No completed run in this session</span>
             </a>
         </section>
 
         <section class="insights" aria-label="Simulation insights">
-            <article class="insight-card"><span class="insight-mark" aria-hidden="true">↗</span><div><span>Best scenario so far</span><strong id="bestScenario">—</strong></div></article>
-            <article class="insight-card"><span class="insight-mark" aria-hidden="true">◷</span><div><span>Average delivery time</span><strong id="averageTime">—</strong></div></article>
-            <article class="insight-card"><span class="insight-mark" aria-hidden="true">●</span><div><span>Last run</span><strong id="relativeLastRun">—</strong></div></article>
+            <article class="insight-card"><span class="insight-mark" aria-hidden="true">↗</span><div><span>Best scenario so far</span><strong id="bestScenario">No completed runs</strong></div></article>
+            <article class="insight-card"><span class="insight-mark" aria-hidden="true">◷</span><div><span>Average delivery time</span><strong id="averageTime">No completed runs</strong></div></article>
+            <article class="insight-card"><span class="insight-mark" aria-hidden="true">●</span><div><span>Last run</span><strong id="relativeLastRun">No runs yet</strong></div></article>
         </section>
 
         <section class="quick-actions" aria-labelledby="quickActionsTitle">
             <h2 id="quickActionsTitle">Quick actions</h2>
             <a href="../simulationSetup/simulation.html"><i data-lucide="rotate-cw" aria-hidden="true"></i>Re-run last scenario</a>
+            <a href="../simulationSetup/simulation.html"><i data-lucide="settings" aria-hidden="true"></i>Set up simulation</a>
+            <a href="../GIS/gis.html"><i data-lucide="map" aria-hidden="true"></i>Open GIS map</a>
+            <a href="../Live%20Simulation/live-simulation.html"><i data-lucide="circle-play" aria-hidden="true"></i>Run live simulation</a>
+            <a href="../results.html"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>View results</a>
             <a href="../comparison.html"><i data-lucide="git-compare-arrows" aria-hidden="true"></i>Compare latest two runs</a>
         </section>
 
@@ -141,6 +146,14 @@
                 </div>
                 <div class="empty-state" id="emptySimulations" hidden><span aria-hidden="true">◌</span><strong>No simulations yet</strong><p>Set up your first scenario to see run details here.</p><a href="../simulationSetup/simulation.html">Start a simulation</a></div>
             </article>
+        </section>
+
+        <section class="scenario-shortcuts" aria-labelledby="scenarioShortcutsTitle">
+            <h2 id="scenarioShortcutsTitle">Scenario shortcuts</h2>
+            <div class="scenario-shortcut-list">
+                <a href="/index.html?scenario=odette"><i data-lucide="wind" aria-hidden="true"></i><span><strong>Odette scenario</strong><small>LGU reference (Dec 2021)</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></a>
+                <a href="../simulationSetup/simulation.html"><i data-lucide="layers" aria-hidden="true"></i><span><strong>Custom scenario</strong><small>Create a new configuration</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></a>
+            </div>
         </section>
 
         <footer class="dashboard-footer"><span>Ginatilan ReliefSim 3D</span><span>Planning data from completed Python runs · Mock locations</span></footer>

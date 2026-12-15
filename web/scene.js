@@ -186,16 +186,21 @@ export class GISScene {
     this.resize();
     canvas.addEventListener('pointerdown', event => {
       this.cameraMotion = null;
-      this.down = onPick && event.isPrimary && event.button === 0 ? [event.clientX, event.clientY] : null;
+      const canPick = event.button === 0 ? onPick : event.button === 2 && this.onContextPick;
+      this.down = canPick && event.isPrimary ? [event.clientX, event.clientY, event.button] : null;
     });
     const moved = event => this.down && Math.hypot(event.clientX - this.down[0], event.clientY - this.down[1]) > 5;
     canvas.addEventListener('pointermove', event => { if (moved(event)) this.down = null; });
     canvas.addEventListener('pointerup', event => {
-      const pickOnRelease = this.down && event.isPrimary && event.button === 0 && !moved(event);
+      const pickOnRelease = this.down && event.isPrimary && event.button === this.down[2] && !moved(event);
       this.down = null;
       if (!pickOnRelease) return;
       const selection = this.pick(event.clientX, event.clientY);
-      if (selection || this.reportEmptyPicks) onPick(selection);
+      if (event.button === 2) {
+        if (selection) this.onContextPick(selection);
+      } else if (selection || this.reportEmptyPicks) {
+        onPick(selection);
+      }
     });
     canvas.addEventListener('pointercancel', () => { this.down = null; });
     canvas.addEventListener('webglcontextlost', event => {
@@ -514,7 +519,7 @@ export class GISScene {
     removeContents(this.facilities);
     for (const label of this.labels.filter(item => item.facility)) label.element.remove();
     this.labels = this.labels.filter(item => !item.facility);
-    for (const {node, point, name, color, onSelect, shortName} of sites) {
+    for (const {node, point, name, color, onSelect, onContext, shortName} of sites) {
       if (node === null && !point) continue;
       const [x, , z] = node === null ? this.project.toLocal(point) : this.points[node];
       const elevation = this.sampleLocal(x, z);
@@ -525,7 +530,7 @@ export class GISScene {
       const segments = perimeter.map((at, i) => [at, perimeter[(i + 1) % perimeter.length]]);
       // Keep the marker open so a parked truck can occupy the actual connected node.
       this.facilities.add(new THREE.Mesh(ribbonGeometry(segments, 7, this.grid), roadMaterial(color, 5)));
-      const label = this.addLabel(name, new THREE.Vector3(x, elevation + 72, z), 'facility-label', true, onSelect);
+      const label = this.addLabel(name, new THREE.Vector3(x, elevation + 72, z), 'facility-label', true, onSelect, onContext);
       label.element.style.setProperty('--facility-color', color);
       if (shortName) {
         label.element.dataset.shortName = shortName;
@@ -636,11 +641,17 @@ export class GISScene {
     this.requestRender();
   }
 
-  addLabel(text, position, className, facility = false, onSelect) {
+  addLabel(text, position, className, facility = false, onSelect, onContext) {
     const element = document.createElement(onSelect ? 'button' : 'span');
     if (onSelect) {
       element.type = 'button';
       element.addEventListener('click', onSelect);
+    }
+    if (onContext) {
+      element.addEventListener('contextmenu', event => {
+        event.preventDefault();
+        onContext();
+      });
     }
     element.className = `scene-label ${className}`;
     element.textContent = text;

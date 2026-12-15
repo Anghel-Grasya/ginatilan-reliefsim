@@ -51,4 +51,27 @@ async function initializePlayback() {
     }
 }
 
+const expand = byId("expandPlayback");
+const expanded = byId("expandedPlayback");
+const replay = expand.closest(".replay");
+const nextPanel = replay.nextElementSibling;
+if (typeof expanded.showModal === "function") {
+    expand.hidden = false;
+    expand.onclick = () => {
+        if (expanded.open) {
+            expanded.close();
+            return;
+        }
+        expanded.append(replay);
+        expanded.showModal();
+        expand.textContent = "Close expanded view";
+        expand.focus();
+    };
+    expanded.addEventListener("close", () => {
+        liveRun.insertBefore(replay, nextPanel);
+        expand.textContent = "Expand playback";
+        expand.focus();
+    });
+}
+
 initializePlayback();

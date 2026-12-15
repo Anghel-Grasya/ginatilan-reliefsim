@@ -2,6 +2,14 @@ const stateStore = window.ReliefSimSimulationState;
 
 document.addEventListener("DOMContentLoaded", () => {
     if (window.lucide) window.lucide.createIcons();
+
+    const loadScenario = document.getElementById("loadScenarioBtn");
+    if (loadScenario) {
+        loadScenario.addEventListener("click", () => {
+            window.location.href = "../simulationSetup/simulation.html";
+        });
+    }
+
     renderDashboard();
 });
 
@@ -31,6 +39,7 @@ function renderDashboard() {
     const last = completed[0] || rows[0];
     const best = completed.reduce((winner, run) => !winner || run.packsDelivered > winner.packsDelivered ||
         (run.packsDelivered === winner.packsDelivered && run.deliverySeconds < winner.deliverySeconds) ? run : winner, null);
+    const state = stateStore?.getState?.() || {};
 
     setText("runCount", String(rows.length));
     setText("runCountNote", completed.length ? `${completed.length} completed` : "No runs yet");
@@ -40,20 +49,28 @@ function renderDashboard() {
     setText("lastRunTime", last?.deliveryTime || "—");
     setText("lastRunStatus", last?.status || "No runs");
     setText("bestScenario", best ? `${best.scenario} · ${best.packsDelivered} packs` : "No completed runs");
+
     const timed = completed.filter((run) => Number.isFinite(run.deliverySeconds));
     const average = timed.length ? timed.reduce((sum, run) => sum + run.deliverySeconds, 0) / timed.length : null;
     setText("averageTime", average === null ? "No completed runs" : formatDuration(average));
     setText("relativeLastRun", last ? relativeTime(last.date) : "No runs yet");
 
-    const state = stateStore?.getState?.() || {};
+    setText("vehicleCount", Number.isInteger(state.vehicleCount) ? String(state.vehicleCount) : "Not set");
+    setText("vehicleSummary", state.vehicleCount && state.vehicleType
+        ? `${state.vehicleCount} ${state.vehicleType}${state.vehicleCount === 1 ? "" : "s"} in current setup`
+        : "Current setup");
+    setText("resourceCount", Number.isInteger(state.availablePacks) ? String(state.availablePacks) : "Not set");
+    const receivingCenters = Array.isArray(last?.result?.destinations) ? last.result.destinations.length : 0;
+    setText("centerCount", String(receivingCenters));
+    setText("centerCountDetail", last ? "From most recent Python run" : "No completed run in this session");
+
     const totalSupply = Number.isFinite(last?.result?.demand) ? last.result.demand : (state.availablePacks || 0);
     const allocated = Number.isFinite(last?.result?.delivered) ? last.result.delivered : 0;
     const progress = document.getElementById("resourceProgress");
     if (progress) progress.style.width = `${totalSupply ? Math.max(0, Math.min(100, allocated / totalSupply * 100)) : 0}%`;
     const progressTrack = document.querySelector(".resource-progress");
     progressTrack?.setAttribute("aria-label", `${allocated} of ${totalSupply} packs allocated`);
-    setText("resourceCaption", `${allocated} allocated · ${totalSupply - allocated} remaining`);
-    setText("centerCount", String(last?.result?.destinations?.length || 0));
+    setText("resourceCaption", `${allocated} allocated · ${Math.max(0, totalSupply - allocated)} remaining`);
 
     const alert = document.getElementById("scenarioAlert");
     const blocked = last?.result?.blocked?.length || 0;
@@ -62,6 +79,9 @@ function renderDashboard() {
         const message = alert.querySelector("p");
         if (message) message.innerHTML = `Road closure active in <b>${escapeHtml(last?.scenario || "the latest")}</b> scenario. Check alternate routes before rerunning.`;
     }
+
+    const loadScenario = document.getElementById("loadScenarioBtn");
+    if (loadScenario) loadScenario.hidden = !stateStore?.hasSavedSetup?.();
 
     const tbody = document.getElementById("simulationRows");
     const emptyState = document.getElementById("emptySimulations");
@@ -75,7 +95,7 @@ function renderDashboard() {
         const destination = "../results.html";
         row.tabIndex = 0;
         row.setAttribute("role", "link");
-        row.setAttribute("aria-label", `${run.scenario}, ${run.status}. Open ${run.status === "Draft" ? "simulation setup" : "results"}`);
+        row.setAttribute("aria-label", `${run.scenario}, ${run.status}. Open results`);
         row.dataset.destination = destination;
         const cells = [run.scenario, run.strategy, run.dateLabel, run.deliveryTime,
             run.distanceKm === null ? "—" : `${run.distanceKm.toFixed(1)} km`, `${run.packsDelivered.toLocaleString()}`];
@@ -90,8 +110,7 @@ function renderDashboard() {
         badge.textContent = run.status;
         status.append(badge);
         row.append(status);
-        const actionCell = document.createElement("td");
-        row.append(actionCell);
+        row.append(document.createElement("td"));
         row.addEventListener("click", () => { window.location.href = destination; });
         row.addEventListener("keydown", (event) => {
             if (event.key === "Enter" || event.key === " ") {
@@ -125,7 +144,9 @@ function formatDuration(seconds) {
 
 function relativeTime(dateValue) {
     if (!dateValue) return "—";
-    const days = Math.floor((Date.now() - new Date(dateValue).getTime()) / 86400000);
+    const timestamp = new Date(dateValue).getTime();
+    if (Number.isNaN(timestamp)) return "—";
+    const days = Math.floor((Date.now() - timestamp) / 86400000);
     if (days <= 0) return "Today";
     if (days === 1) return "1 day ago";
     if (days < 7) return `${days} days ago`;
