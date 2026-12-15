@@ -12,7 +12,7 @@ const liveRun = byId("liveRun");
 // Perspective and presentation belong to Live 3D. The planner keeps its 2D camera.
 class LiveScene extends GISScene {
     constructor(world, terrain) {
-        super(byId("map"), byId("sceneLabels"), world, null, terrain, {perspective: true});
+        super(byId("map"), byId("sceneLabels"), world, null, terrain, {perspective: true, rural: true});
         lightLandscape(this);
         this.camera.fov = 37;
         this.camera.updateProjectionMatrix();
@@ -30,10 +30,6 @@ class LiveScene extends GISScene {
         this.scene.add(this.otherRoutes, this.nearRoute);
         this.ready = true;
         this.preset("overview", false);
-    }
-
-    buildRoads() {
-        super.buildRoads(true);
     }
 
     get reduced() { return this.reduceMotion.matches || document.documentElement.dataset.motion === "reduced"; }
@@ -143,9 +139,10 @@ class LiveScene extends GISScene {
         target.y += 10 * scale;
         const wide = this.camera.aspect >= 1;
         this.camera.position.copy(model.position).addScaledVector(forward, (wide ? -78 : -89) * scale);
-        this.camera.position.x += forward.z * 30 * scale;
-        this.camera.position.z -= forward.x * 30 * scale;
-        this.camera.position.y += 29 * scale;
+        const side = (wide ? 24 : 12) * scale;
+        this.camera.position.x += forward.z * side;
+        this.camera.position.z -= forward.x * side;
+        this.camera.position.y += (wide ? 34 : 39) * scale;
         if (this.cameraMotion) {
             this.cameraMotion.to = this.cameraPose();
             this.animateCamera(performance.now());
@@ -169,9 +166,20 @@ class LiveScene extends GISScene {
             const height = this.sampleLocal(target.x + (eye.x - target.x) * t, target.z + (eye.z - target.z) * t);
             eye.y = Math.max(eye.y, target.y + (height + Math.min(6, 12 * t) - target.y) / t);
         }
+        // Reserve clearance through the line of sight, including the camera's near plane.
+        if (distance < 300 && this.scenery.visible && this.buildingBounds?.length) {
+            const sight = new THREE.Ray(target, eye.clone().sub(target).normalize());
+            const hit = new THREE.Vector3();
+            for (const bounds of this.buildingBounds) {
+                if (!sight.intersectBox(bounds, hit)) continue;
+                const fraction = hit.distanceTo(target) / distance;
+                if (fraction > 1 || fraction < .05) continue;
+                eye.y = Math.max(eye.y, target.y + (bounds.max.y + 2 - target.y) / fraction);
+            }
+        }
         camera.lookAt(target);
         this.scene.fog.near = Math.max(130, distance - span * .36);
-        this.scene.fog.far = distance + (distance < 1000 ? 4800 : span * 1.06);
+        this.scene.fog.far = distance + (distance < 1000 ? 4200 : span * 1.25);
         const close = distance < 1200;
         this.nearRoute.visible = close && this.routesEnabled;
         this.routeLayer.visible = !close && this.routesEnabled;
@@ -180,8 +188,8 @@ class LiveScene extends GISScene {
             this.close = close;
             this.roadLayer.children.forEach((mesh, i) => {
                 const overview = i < 3 ? "#ead6a7" : "#cdd7d0";
-                const pavement = i < 3 ? "#4c5861" : "#596366";
-                const casing = close ? "#abae9b" : "#344044";
+                const pavement = mesh.name.endsWith('track') ? '#897a63' : i < 3 ? '#636564' : '#75736a';
+                const casing = close ? "#958367" : "#344044";
                 mesh.material.color.set(mesh.name ? (close ? pavement : overview) : casing);
             });
         }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {OrbitControls} from '../vendor/OrbitControls.js';
 import {projection, polygons, ROAD_STYLES} from './geo.mjs';
 import {buildingHeight, drapePolygon} from './terrain.mjs';
-import {buildVegetation} from './landscape.js';
+import {addHouse, buildVegetation} from './landscape.js';
 
 const vector = coordinates => new THREE.Vector3(...coordinates);
 const ROAD_LIFT = 0.9;
@@ -137,7 +137,30 @@ function makeVehicle(type, color) {
   return model;
 }
 
-function ribbonGeometry(segments, width, grid, bevel = false) {
+// Join each chamfered pavement edge to the DEM with a sloping gravel apron.
+// Interpolate the fall after clipping so the outer edge follows every DEM facet.
+function addShoulder(shoulder, corners, a, b, width, grid) {
+  const outer = corners.map(([x, z], i) => {
+    const end = i < 4 ? a : b;
+    return [x + (x - end[0]) * 5 / width, z + (z - end[2]) * 5 / width];
+  });
+  for (let i = 0; i < corners.length; i++) {
+    const j = (i + 1) % corners.length;
+    const [x, z] = corners[i], dx = corners[j][0] - x, dz = corners[j][1] - z;
+    const across = (px, pz) => dx * (pz - z) - dz * (px - x);
+    const span = across(...outer[i]);
+    if (!span) continue;
+    const strip = drapePolygon([corners[i], corners[j], outer[j], outer[i]], grid, ROAD_LIFT);
+    for (const [px, py, pz] of strip) {
+      const t = THREE.MathUtils.clamp(across(px, pz) / span, 0, 1);
+      shoulder.positions.push(px, py - t * (ROAD_LIFT - .02), pz);
+      shoulder.uv.push(t, 0);
+    }
+  }
+}
+
+function ribbonGeometry(segments, width, grid, shoulder = null) {
+  const uv = [];
   const vertices = [];
   for (const [a, b] of segments) {
     const dx = b[0] - a[0], dz = b[2] - a[2];
@@ -147,7 +170,7 @@ function ribbonGeometry(segments, width, grid, bevel = false) {
     const x = -dz * half, z = dx * half;
     // Chamfer the enlarged road ends for close perspective views. The
     // original centreline and DEM triangle clipping are shared with GIS.
-    const corners = bevel && grid ? [
+    const corners = shoulder ? [
       [a[0] + x, a[2] + z], [a[0] - z*.86 + x*.5, a[2] + x*.86 + z*.5],
       [a[0] - z*.86 - x*.5, a[2] + x*.86 - z*.5], [a[0] - x, a[2] - z],
       [b[0] - x, b[2] - z], [b[0] + z*.86 - x*.5, b[2] - x*.86 - z*.5],
@@ -160,10 +183,18 @@ function ribbonGeometry(segments, width, grid, bevel = false) {
     ];
     const surface = grid ? drapePolygon(corners, grid, ROAD_LIFT)
       : [corners[0], corners[1], corners[2], corners[0], corners[2], corners[3]].map(([x, z]) => [x, ROAD_LIFT, z]);
-    for (const point of surface) vertices.push(...point);
+    if (shoulder) addShoulder(shoulder, corners, a, b, width, grid);
+    for (const point of surface) {
+      vertices.push(...point);
+      if (shoulder) {
+        const lateral = ((point[0] - a[0]) * -dz + (point[2] - a[2]) * dx) / length;
+        uv.push(lateral / (width / 2), width / 2);
+      }
+    }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  if (shoulder) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return geometry;
 }
 
@@ -179,12 +210,13 @@ function removeContents(group) {
 }
 
 export class GISScene {
-  constructor(canvas, labelLayer, world, onPick, context = null, {terrainInspection = false, perspective = terrainInspection} = {}) {
+  constructor(canvas, labelLayer, world, onPick, context = null, {terrainInspection = false, perspective = terrainInspection, rural = false} = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     this.world = world;
     this.project = projection(world.metadata.origin);
     this.context = context;
+    this.rural = rural;
     const sample = context?.sample ?? (() => 0);
     this.elevation = coordinate => sample(coordinate) ?? 0;
     this.sampleLocal = (x, z) => this.elevation(this.project.toGeographic([x, 0, z]));
@@ -225,7 +257,8 @@ export class GISScene {
     if (!terrainInspection && context?.buildings.features.length) this.buildBuildings(context.buildings);
     if (!terrainInspection && context?.texture) {
       const vegetation = buildVegetation(this.grid, context.texture.image, this.points, world.edges,
-        this.buildingFootprints ?? [], this.sampleLocal, this.town);
+        this.buildingFootprints ?? [], this.sampleLocal, this.town, rural);
+      if (rural) this.treeSites = vegetation.sites;
       this.scenery.add(...vegetation.meshes);
       this.trees = vegetation.count;
     }
@@ -404,6 +437,7 @@ export class GISScene {
     const roofs = ['#9d7464', '#a09f8d', '#b89a86', '#797e77'].map(value => new THREE.Color(value));
     const tagged = new THREE.Color('#82bbcb');
     this.buildingFootprints = [];
+    this.buildingBounds = [];
     for (const [index, feature] of data.features.entries()) {
       const rings = feature.geometry.coordinates;
       const local = rings.map(ring => ring.map(c => this.project.toLocal(c)));
@@ -415,6 +449,18 @@ export class GISScene {
       const ground = rings[0].map(this.elevation);
       const base = Math.min(...ground) - 1;
       const depth = Math.max(...ground) + height - base;
+      const [anchor] = local[0];
+      const key = `${Math.floor(anchor[0] / 500)},${Math.floor(anchor[2] / 500)}`;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(anchor);
+      if (this.rural) {
+        const bounds = new THREE.Box3().setFromArray(local[0].flat());
+        bounds.min.y = base;
+        bounds.max.y = base + depth;
+        this.buildingBounds.push(bounds);
+        if (local.length === 1 && local[0].length === 5 && !basis.startsWith('OSM height')
+            && addHouse(local[0], base, base + depth, height, index, feature.properties, vertices, colors)) continue;
+      }
       const geometry = new THREE.ExtrudeGeometry(shape, {depth, bevelEnabled: false, steps: 1});
       geometry.rotateX(-Math.PI / 2);
       geometry.translate(0, base, 0);
@@ -429,10 +475,6 @@ export class GISScene {
         }
       }
       geometry.dispose();
-      const [anchor] = local[0];
-      const key = `${Math.floor(anchor[0] / 500)},${Math.floor(anchor[2] / 500)}`;
-      if (!cells.has(key)) cells.set(key, []);
-      cells.get(key).push(anchor);
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
@@ -441,6 +483,7 @@ export class GISScene {
     const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({vertexColors: true}));
     mesh.name = 'OSM buildings with illustrative roofs';
     mesh.castShadow = true;
+    mesh.receiveShadow = this.rural;
     this.scenery.add(mesh);
 
     const cluster = [...cells.values()].reduce((largest, cell) => cell.length > largest.length ? cell : largest, []);
@@ -493,16 +536,26 @@ export class GISScene {
     this.requestRender();
   }
 
-  buildRoads(bevel = false) {
+  buildRoads() {
+    const shoulder = this.rural && this.grid ? {positions: [], uv: []} : null;
     const casing = [];
     for (const [type, style] of Object.entries(ROAD_STYLES)) {
       const segments = this.world.edges.filter(e => e[3] === type).map(e => [this.points[e[0]], this.points[e[1]]]);
-      const outline = ribbonGeometry(segments, style.width + 5, this.grid, bevel);
-      casing.push(outline.getAttribute('position').array);
-      outline.dispose();
-      const mesh = new THREE.Mesh(ribbonGeometry(segments, style.width, this.grid, bevel), roadMaterial(style.color, 2));
+      if (!shoulder) {
+        const outline = ribbonGeometry(segments, style.width + 5, this.grid);
+        casing.push(outline.getAttribute('position').array);
+        outline.dispose();
+      }
+      const mesh = new THREE.Mesh(ribbonGeometry(segments, style.width, this.grid, shoulder), roadMaterial(style.color, 2));
       mesh.name = `GIS roads: ${type}`;
       this.roadLayer.add(mesh);
+    }
+    if (shoulder) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(shoulder.positions, 3));
+      geometry.setAttribute('uv', new THREE.Float32BufferAttribute(shoulder.uv, 2));
+      this.roadLayer.add(new THREE.Mesh(geometry, roadMaterial(ROAD_CASING, 1)));
+      return;
     }
     const vertices = new Float32Array(casing.reduce((total, positions) => total + positions.length, 0));
     let offset = 0;
