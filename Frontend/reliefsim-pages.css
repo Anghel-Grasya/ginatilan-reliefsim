@@ -982,7 +982,7 @@ html[data-accent] { --teal: var(--color-accent); --purple: var(--chart-series-b)
 .results-page #vehicleTable,
 .results-page #vehicleDetailTable,
 .results-page #vehicleFuelTable { min-width: 760px; }
-.results-page .timeline-grid { display: grid; gap: 12px; }
+.results-page .timeline-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .results-page .timeline-grid .chart { min-height: 240px; padding: 10px; }
 .results-page .timeline-grid .chart svg { min-height: 220px; }
 .results-page .events-card { margin: 0; padding: 15px; }

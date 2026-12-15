@@ -230,15 +230,21 @@ import {projection} from "../web/geo.mjs";
     const fuelInfeasible = result.travel?.fuel_feasible === false
       || (Array.isArray(result.vehicles) && result.vehicles.some(vehicle => vehicle.fuel_feasible === false));
     const vehicles = Array.isArray(result.vehicles) ? result.vehicles : [];
-    const dispatchedVehicles = new Set(events.filter(event => event.type === "DEPART" && Number.isInteger(event.vehicle))
-      .map(event => event.vehicle));
+    const travel = result.travel;
+    // Flat runs record real trips in the timeline but leave terrain counters at their defaults.
+    const departures = new Map();
+    for (const event of events) {
+      if (event.type === "DEPART" && Number.isInteger(event.vehicle)) {
+        departures.set(event.vehicle, (departures.get(event.vehicle) ?? 0) + 1);
+      }
+    }
+    const tripsFor = vehicle => travel ? vehicle.trips : departures.get(vehicle.id) ?? 0;
     const vehiclesUsed = vehicles.length
-      ? vehicles.filter(vehicle => Number.isFinite(vehicle.trips) && vehicle.trips > 0).length
-      : dispatchedVehicles.size;
-    const remainingFuelKnown = vehicles.length > 0 && vehicles.every(vehicle => Number.isFinite(vehicle.remaining_fuel_l));
+      ? vehicles.filter(vehicle => tripsFor(vehicle) > 0).length
+      : departures.size;
+    const remainingFuelKnown = travel && vehicles.length > 0 && vehicles.every(vehicle => Number.isFinite(vehicle.remaining_fuel_l));
     const remainingFuel = remainingFuelKnown
       ? `${vehicles.reduce((total, vehicle) => total + vehicle.remaining_fuel_l, 0).toFixed(2)} L` : "Not reported";
-    const travel = result.travel;
     const servedPercent = result.demand > 0 ? Math.max(0, Math.min(100, result.delivered / result.demand * 100)) : null;
     const fuelText = travel && Number.isFinite(travel.fuel_l) ? `${travel.fuel_l.toFixed(2)} L` : "Not reported";
     const vehicleLabel = vehicles[0]?.label || result.vehicle || "vehicle";
@@ -328,37 +334,36 @@ import {projection} from "../web/geo.mjs";
       `<tr>${row.map(cell => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody>`;
     const renderEmptyTable = (headers, message) => `<thead><tr>${headers.map(cell => `<th scope="col">${esc(cell)}</th>`).join("")}</tr></thead><tbody><tr><td class="table-empty" colspan="${headers.length}">${esc(message)}</td></tr></tbody>`;
     if (vehicles.length) {
-      const vehicleRows = vehicles.map(vehicle => [
-        `V${number(vehicle.id)} · ${vehicle.label || vehicle.type}`,
-        number(vehicle.trips),
-        `${vehicle.distance_km.toFixed(2)} km`,
-        `${vehicle.driving_min.toFixed(1)} min`,
-        vehicle.average_speed_kph === null ? "—" : `${vehicle.average_speed_kph.toFixed(1)} km/h`,
-        `${vehicle.fuel_used_l.toFixed(2)} L`,
-        `${vehicle.remaining_fuel_l.toFixed(2)} L`,
-      ]);
+      const metric = (value, decimals, unit) => travel && Number.isFinite(value)
+        ? `${value.toFixed(decimals)} ${unit}` : "—";
+      const vehicleTitle = vehicle => `V${number(vehicle.id)} · ${vehicle.label || vehicle.type}`;
+      const fuelUsed = vehicle => metric(vehicle.fuel_used_l, 2, "L");
+      const fuelLeft = vehicle => metric(vehicle.remaining_fuel_l, 2, "L");
+      const performance = (vehicle, detailed = false) => [
+        number(tripsFor(vehicle)),
+        metric(vehicle.distance_km, 2, "km"),
+        metric(vehicle.driving_min, 1, "min"),
+        metric(vehicle.average_speed_kph, 1, "km/h"),
+        fuelUsed(vehicle),
+        detailed && vehicle.fuel_feasible === false ? `${fuelLeft(vehicle)} · insufficient` : fuelLeft(vehicle),
+      ];
       $("vehicleTable").innerHTML = renderTable(
-        ["Vehicle", "Trips", "Distance", "Driving Time", "Avg. Speed", "Fuel Used", "Fuel Remaining"], vehicleRows);
+        ["Vehicle", "Trips", "Distance", "Driving Time", "Avg. Speed", "Fuel Used", "Fuel Remaining"],
+        vehicles.map(vehicle => [vehicleTitle(vehicle), ...performance(vehicle)]));
       $("vehicleDetailTable").innerHTML = renderTable(
         ["Vehicle", "Capacity", "Trips", "Distance", "Driving Time", "Avg. Speed", "Fuel Used", "Fuel Remaining"],
         vehicles.map(vehicle => [
-          `V${number(vehicle.id)} · ${vehicle.label || vehicle.type}`,
-          `${number(vehicle.capacity_packs)} packs`,
-          number(vehicle.trips),
-          `${vehicle.distance_km.toFixed(2)} km`,
-          `${vehicle.driving_min.toFixed(1)} min`,
-          vehicle.average_speed_kph === null ? "—" : `${vehicle.average_speed_kph.toFixed(1)} km/h`,
-          `${vehicle.fuel_used_l.toFixed(2)} L`,
-          `${vehicle.remaining_fuel_l.toFixed(2)} L${vehicle.fuel_feasible === false ? " · insufficient" : ""}`,
+          vehicleTitle(vehicle), `${number(vehicle.capacity_packs)} packs`, ...performance(vehicle, true),
         ]));
       $("vehicleFuelTable").innerHTML = renderTable(
         ["Vehicle", "Tank Capacity", "Fuel Used", "Fuel Remaining", "Fuel Feasibility"],
         vehicles.map(vehicle => [
-          `V${number(vehicle.id)} · ${vehicle.label || vehicle.type}`,
+          vehicleTitle(vehicle),
           `${number(vehicle.tank_litres)} L`,
-          `${vehicle.fuel_used_l.toFixed(2)} L`,
-          `${vehicle.remaining_fuel_l.toFixed(2)} L`,
-          vehicle.fuel_feasible === false ? "Insufficient" : "Feasible",
+          fuelUsed(vehicle),
+          fuelLeft(vehicle),
+          vehicle.fuel_feasible === false ? "Insufficient"
+            : travel && vehicle.fuel_feasible === true ? "Feasible" : "Not reported",
         ]));
     } else {
       $("vehicleTable").innerHTML = renderEmptyTable(
@@ -370,6 +375,10 @@ import {projection} from "../web/geo.mjs";
       $("vehicleFuelTable").innerHTML = renderEmptyTable(
         ["Vehicle", "Tank Capacity", "Fuel Used", "Fuel Remaining", "Fuel Feasibility"],
         "Per-vehicle fuel detail was not included in this Python result.");
+    }
+    if (!travel) {
+      $("panel-vehicles").querySelector(".hint").textContent =
+        "Trips come from Python departures. Flat mode omits per-vehicle travel and fuel estimates.";
     }
     $("vehicleMetrics").hidden = false;
     $("vehicleFuelMetrics").hidden = false;
@@ -406,7 +415,7 @@ import {projection} from "../web/geo.mjs";
       [`${served} of demand satisfied`, `${number(result.delivered)} of ${number(result.demand)} requested packs were delivered.`],
       [`${number(result.unmet)} packs unmet`, result.unreachable_demand > 0
         ? `${number(result.unreachable_demand)} packs of demand were unreachable.` : "This is the remaining demand reported by Python."],
-      [`${number(result.trips)} trips dispatched`, `Fleet: ${result.fleet} ${result.vehicle}${result.fleet === 1 ? "" : "s"}.`],
+      [`${number(result.trips)} trips dispatched`, `Fleet: ${vehicleDisplay}.`],
       [result.delivered > result.stock ? "Delivered exceeds stock" : `${number(result.stock - result.delivered)} packs unused`,
         `Python returned ${number(result.stock)} packs of available supply.`],
     ];
