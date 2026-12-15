@@ -670,7 +670,8 @@ export class GISScene {
     if (onContext) {
       element.addEventListener('contextmenu', event => {
         event.preventDefault();
-        onContext();
+        event.stopPropagation();
+        onContext(event);
       });
     }
     element.className = `scene-label ${className}`;
