@@ -35,6 +35,7 @@
     pointer-events: none;
 }
 .stage-side .stage-panel { max-height: 100%; }
+.stage-side .planning-section { display: none; } /* only Route summary stays; markup is kept because gis-integration.js uses it */
 #gisRouteSummary { scroll-margin-top: 12px; }
 #runGISPlan { width: 100%; }
 #warehouseLocation { overflow-wrap: anywhere; }
