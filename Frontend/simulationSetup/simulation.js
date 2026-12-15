@@ -8,6 +8,7 @@ const form = byId("setupForm");
 const nameInput = byId("scenarioName");
 const descriptionInput = byId("scenarioDescription");
 const packsInput = byId("availablePacks");
+const packWeightInput = byId("packWeightKg");
 const runButton = byId("runSimulation");
 const decrease = byId("decreaseFleet");
 const increase = byId("increaseFleet");
@@ -35,8 +36,9 @@ const capacities = {
 const conditions = {Normal: "Open", Interrupted: "Interrupted", "Under Clearing": "Under Clearing"};
 const strategyLabels = {"Closest-first": "Closest-first", "Highest-need-first": "Highest-unmet-need-first"};
 const fieldChecks = [
-    { input: nameInput, isValid: () => Boolean(nameInput.value.trim()), message: "Enter a scenario name." },
-    { input: packsInput, isValid: () => packsInput.validity.valid, message: "Enter a whole number from 0 to 100,000." },
+    { step: 0, input: nameInput, isValid: () => Boolean(nameInput.value.trim()), message: "Enter a scenario name." },
+    { step: 1, input: packsInput, isValid: () => packsInput.validity.valid, message: "Enter a whole number from 0 to 100,000." },
+    { step: 1, input: packWeightInput, isValid: () => packWeightInput.validity.valid, message: "Enter a pack weight from 0.1 to 100 kg." },
 ];
 let {vehicleCount} = stateStore.getState();
 let activeStep = 0;
@@ -44,7 +46,12 @@ let world;
 let busy = false;
 
 function renderProgress() {
-    const valid = [...fieldChecks.map(check => check.isValid()), Boolean(form.elements.strategy.value), false];
+    const valid = [
+        fieldChecks.filter(check => check.step === 0).every(check => check.isValid()),
+        fieldChecks.filter(check => check.step === 1).every(check => check.isValid()),
+        Boolean(form.elements.strategy.value),
+        false,
+    ];
     stepButtons.forEach((button, index) => {
         const active = index === activeStep;
         const completed = !active && confirmedSteps.has(index) && valid[index];
@@ -80,13 +87,13 @@ function showFieldError(check, show) {
 }
 
 function focusInvalidField(check) {
-    showStep(fieldChecks.indexOf(check), false);
+    showStep(check.step, false);
     showFieldError(check, true);
     check.input.focus();
 }
 
 function advanceStep() {
-    const check = fieldChecks[activeStep];
+    const check = fieldChecks.find(field => field.step === activeStep && !field.isValid());
     if (check && !check.isValid()) {
         focusInvalidField(check);
         return;
@@ -112,6 +119,7 @@ function saveDraft() {
         vehicleType,
         vehicleCount,
         capacityPerVehicle: capacities[vehicleType],
+        packWeightKg: packWeightInput.valueAsNumber,
         roadCondition: form.elements.roadCondition.value,
         strategy: form.elements.strategy.value,
     };
@@ -132,6 +140,7 @@ function renderSummary(state) {
         condition: conditions[state.roadCondition],
         fleet: `${state.vehicleCount} × ${state.vehicleType} · ${state.capacityPerVehicle} packs each`,
         packs: packsInput.validity.valid ? `${packs.toLocaleString()} packs` : "Enter 0–100,000",
+        payload: `${state.packWeightKg.toFixed(1)} kg/pack · up to ${(Math.min(packs, state.capacityPerVehicle) * state.packWeightKg).toFixed(1)} kg per trip`,
         strategy: strategyLabels[state.strategy],
         warehouse: start === null ? "Choose in GIS" : activeDepotName(selection),
         receiver: destinations.length ? `${destinations.length} selected in GIS` : "Choose in GIS",
@@ -174,6 +183,7 @@ function applyDraft(state) {
     nameInput.value = state.scenarioName;
     descriptionInput.value = state.scenarioDescription;
     packsInput.value = Math.min(state.availablePacks, 100000);
+    packWeightInput.value = state.packWeightKg;
     form.elements.vehicleType.value = state.vehicleType;
     form.elements.roadCondition.value = state.roadCondition;
     form.elements.strategy.value = state.strategy;
@@ -272,7 +282,10 @@ async function initializeMap() {
             const paths = Object.values(result.playback.routes);
             map.showRoutes(paths.map(route => route.nodes));
             const count = result.destinations.length - paths.length;
-            mapStatus.textContent = `${roadCount} road features · ${paths.length} selected routes available · ${count} unreachable.`;
+            const estimates = result.destinations.filter(site => site.reachable).map(site =>
+                `${site.name}: ${site.travel_min.toFixed(1)} min, ${site.average_speed_kph.toFixed(1)} km/h, ${site.fuel_l.toFixed(2)} L outbound`);
+            mapStatus.textContent = `${roadCount} road features · ${paths.length} selected routes available · ${count} unreachable. ` +
+                `Rated-capacity estimates: ${estimates.join("; ") || "no reachable routes"}.`;
         } catch (error) {
             mapStatus.textContent = `${roadCount} road features · Route unavailable. ${error.message}`;
         }

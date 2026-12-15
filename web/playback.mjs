@@ -82,7 +82,8 @@ export class Playback {
       const [x, , z] = this.points[vehicle.start_node];
       return [vehicle.id, {...vehicle, status: 'Available', cargo: 0, loading: 0,
         destination: null, destinationId: null, leg: null, outboundFuelL: 0, returnFuelL: 0,
-        completedFuelL: 0, activeTripFuelL: 0, stationary: {x, z, heading: 0}}];
+        completedFuelL: 0, activeTripFuelL: 0, activeSpeedKph: 0, cargoKg: 0,
+        stationary: {x, z, heading: 0}}];
     }));
   }
 
@@ -133,11 +134,16 @@ export class Playback {
       case 'LOAD_COMPLETE':
         vehicle.loading = 0;
         vehicle.cargo = event.quantity;
+        vehicle.cargoKg = Number.isFinite(event.cargo_weight_kg) ? event.cargo_weight_kg : 0;
         vehicle.status = 'Loaded';
         break;
       case 'DEPART':
         vehicle.status = 'Outbound';
-        vehicle.leg = {path: paths.outbound, start: event.minute, end: this.arrivals.get(event.trip_id)};
+        const outboundPath = Array.isArray(event.outbound_cumulative_min)
+          ? buildPath(this.points, this.timeline.routes[event.destination_id].nodes, event.outbound_cumulative_min)
+          : paths.outbound;
+        vehicle.leg = {path: outboundPath, start: event.minute, end: this.arrivals.get(event.trip_id)};
+        vehicle.activeSpeedKph = Number.isFinite(event.average_speed_kph) ? event.average_speed_kph : 0;
         vehicle.outboundFuelL = this.tripOutboundFuel.get(event.trip_id)
           ?? (this.tripFuel.get(event.trip_id) ?? 0) / 2;
         vehicle.activeTripFuelL = vehicle.outboundFuelL;
@@ -146,6 +152,7 @@ export class Playback {
         vehicle.status = 'Unloading';
         vehicle.stationary = samplePath(paths.outbound, 1);
         vehicle.leg = null;
+        vehicle.activeSpeedKph = 0;
         this.completedFuelL += vehicle.outboundFuelL || 0;
         vehicle.completedFuelL += vehicle.outboundFuelL || 0;
         vehicle.outboundFuelL = 0;
@@ -155,11 +162,16 @@ export class Playback {
         this.delivered += event.quantity;
         this.demand -= event.quantity;
         vehicle.cargo = 0;
+        vehicle.cargoKg = 0;
         vehicle.status = 'Delivered';
         break;
       case 'RETURN_DEPART':
         vehicle.status = 'Returning';
-        vehicle.leg = {path: paths.returning, start: event.minute, end: this.returns.get(event.trip_id)};
+        const returnPath = Array.isArray(event.return_cumulative_min)
+          ? buildPath(this.points, this.timeline.routes[event.destination_id].return_nodes, event.return_cumulative_min)
+          : paths.returning;
+        vehicle.leg = {path: returnPath, start: event.minute, end: this.returns.get(event.trip_id)};
+        vehicle.activeSpeedKph = Number.isFinite(event.average_speed_kph) ? event.average_speed_kph : 0;
         vehicle.returnFuelL = this.tripReturnFuel.get(event.trip_id)
           ?? (this.tripFuel.get(event.trip_id) ?? 0) / 2;
         vehicle.activeTripFuelL = vehicle.returnFuelL;
@@ -168,6 +180,7 @@ export class Playback {
         this.completedTrips++;
         vehicle.stationary = samplePath(paths.returning, 1);
         vehicle.leg = null;
+        vehicle.activeSpeedKph = 0;
         this.completedFuelL += vehicle.returnFuelL || 0;
         vehicle.completedFuelL += vehicle.returnFuelL || 0;
         vehicle.returnFuelL = 0;
@@ -208,6 +221,7 @@ export class Playback {
     const profile = vehicle.destinationId == null ? null
       : this.result.route_profiles?.[vehicle.destinationId];
     if (!path.times || path.times.length < 2) {
+      if (vehicle.activeSpeedKph) return vehicle.activeSpeedKph;
       if (profile) return vehicle.status === 'Outbound'
         ? (profile.avg_out_kph ?? this.result.speed_kph ?? 0)
         : (profile.avg_return_kph ?? this.result.speed_kph ?? 0);

@@ -62,6 +62,7 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     if (!player) return;
     const poses = [];
     let cargo = 0;
+    let cargoKg = 0;
     let loading = 0;
     let watchedSpeed = 0;
     let liveFuel = 0;
@@ -70,11 +71,14 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
       const speed = player.speedKph(vehicle);
       const fuel = player.liveFuelL(vehicle);
       poses.push([vehicle.id, {...player.pose(vehicle), status: vehicle.status,
-        loading: vehicle.loading, cargo: vehicle.cargo, speedKph: speed, fuelL: fuel}]);
+        loading: vehicle.loading, cargo: vehicle.cargo, cargoKg: vehicle.cargoKg,
+        speedKph: speed, fuelL: fuel}]);
       cargo += vehicle.cargo;
+      cargoKg += vehicle.cargoKg;
       loading += vehicle.loading;
       const row = vehicleRows.get(vehicle.id);
-      const load = vehicle.loading ? `${format(vehicle.loading)} packs loading` : `${format(vehicle.cargo)} packs on board`;
+      const load = vehicle.loading ? `${format(vehicle.loading)} packs loading`
+        : `${format(vehicle.cargo)} packs / ${vehicle.cargoKg.toFixed(1)} kg on board`;
       liveFuel += fuel;
       if (vehicle.id === watchedId) watchedSpeed = speed;
       const description = `${vehicle.status} · ${speed.toFixed(1)} km/h · ${fuel.toFixed(2)} L · ${load}${vehicle.destination ? ` · ${vehicle.destination}` : ''}`;
@@ -84,6 +88,7 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     renderVehicleRoute();
     text('simClock', `${player.minute.toFixed(2)} min`);
     text('liveCargo', format(cargo));
+    text('liveCargoKg', `${cargoKg.toFixed(1)} kg`);
     text('liveLoading', format(loading));
     text('liveDelivered', format(player.delivered));
     text('liveSupply', format(player.supply));
@@ -141,7 +146,7 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     for (const id of ['vehicleRows', 'followVehicle', 'playbackEvents']) $(id).replaceChildren();
     text('mapEvent', '');
     for (const id of ['simClock', 'liveCargo', 'liveLoading', 'liveDelivered', 'liveSupply', 'liveDemand',
-      'liveTrips', 'unreachableDestinations']) text(id, '—');
+      'liveTrips', 'liveCargoKg', 'unreachableDestinations']) text(id, '—');
     updateControls();
   }
 

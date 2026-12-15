@@ -120,6 +120,26 @@ class APITests(unittest.TestCase):
                 self.assertEqual(output['unmet'], 300)
                 self.assertEqual(sum(e['quantity'] for e in output['events'] if e['type'] == 'ARRIVE_AND_DELIVER'), 500)
 
+    def test_payload_metrics_are_returned_and_invalid_pack_weight_is_rejected(self):
+        payload = {
+            'scenario_id': 'http-payload-metrics', 'start': 3215,
+            'destinations': [{'id': 'receiver', 'node': 2924, 'demand': 70}],
+            'vehicle': 'elf_van', 'fleet': 1, 'stock': 70, 'pack_weight_kg': 12.5,
+            'include_playback': True,
+        }
+        status, _, data = self.request('/api/simulate', payload)
+        self.assertEqual(status, 200)
+        result = json.loads(data)
+        trip = result['trip_metrics'][0]
+        self.assertEqual(result['vehicle_label'], 'Isuzu Elf Closed Van')
+        self.assertEqual(trip['cargo_weight_kg'], 875.0)
+        self.assertAlmostEqual(trip['return_fuel_l'], result['return_fuel_l'], delta=0.01)
+        self.assertAlmostEqual(result['fuel_consumed_l'],
+                               result['outbound_fuel_l'] + result['return_fuel_l'], places=2)
+        status, _, data = self.request('/api/simulate', {**payload, 'pack_weight_kg': 0})
+        self.assertEqual(status, 400)
+        self.assertIn('pack_weight_kg', json.loads(data)['error'])
+
     def test_invalid_selections_return_400(self):
         for path, payload in (
             ('/api/route', {'start': 0}),

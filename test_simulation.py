@@ -1,5 +1,5 @@
 import unittest
-from simulation import RoadGraph,simulate
+from simulation import CAPACITY, RoadGraph, simulate
 
 class EngineTests(unittest.TestCase):
     @classmethod
@@ -29,6 +29,16 @@ class EngineTests(unittest.TestCase):
         self.assertLess(uphill_speed, flat_speed)
         self.assertGreater(uphill_time, flat_time)
         self.assertGreater(uphill_fuel, flat_fuel)
+        empty_speed, _, empty_fuel = self.graph.edge_metrics(
+            1000, 'secondary', 0.0, 'l300', load_kg=0)
+        loaded_speed, _, loaded_fuel = self.graph.edge_metrics(
+            1000, 'secondary', 0.0, 'l300', load_kg=CAPACITY['l300'] * 10)
+        self.assertLess(loaded_speed, empty_speed)
+        self.assertGreater(loaded_fuel, empty_fuel)
+        track_speed, _, track_fuel = self.graph.edge_metrics(
+            1000, 'track', 0.0, 'l300', load_kg=0)
+        self.assertLess(track_speed, empty_speed)
+        self.assertGreater(track_fuel, empty_fuel)
         truck = self.graph.edge_metrics(1000, 'residential', 0.0, 'six_wheeler')
         self.assertLess(truck[0], flat_speed)
         self.assertGreater(truck[2], flat_fuel)

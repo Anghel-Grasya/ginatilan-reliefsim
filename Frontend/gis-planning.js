@@ -41,6 +41,7 @@ function requestFor(selection, state) {
         destinations: destinations.map((site, i) =>
             ({id: `synthetic-node-${site.node}`, node: site.node, demand: site.demand, name: receiverName(i, site)})),
         stock: state.availablePacks,
+        pack_weight_kg: state.packWeightKg,
         vehicle: VEHICLE_KEYS[state.vehicleType] || state.vehicleType.toLowerCase(),
         fleet: Math.min(state.vehicleCount, 10),
         strategy: strategies[state.strategy],
@@ -50,7 +51,8 @@ function requestFor(selection, state) {
 
 function matchesRequest(result, request) {
     return result?.graph_sha256 === request.graph_sha256 && result.start === request.start
-        && result.stock === request.stock && result.vehicle === request.vehicle
+        && result.stock === request.stock && result.pack_weight_kg === request.pack_weight_kg
+        && result.vehicle === request.vehicle
         && result.fleet === request.fleet && result.strategy === request.strategy
         && Array.isArray(result.blocked) && result.blocked.length === request.blocked.length
         && request.blocked.every((edge, i) => result.blocked[i] === edge)

@@ -179,6 +179,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
     });
 
+    try {
+        const run = window.ReliefSimSimulationState?.getPreviewRun();
+        const result = run?.result;
+        if (result) {
+            const text = (id, value) => {
+                document.getElementById(id).textContent = value;
+            };
+            const fixed = (value, digits = 1) => Number.isFinite(value) ? value.toFixed(digits) : "N/A";
+            const formatDuration = minutes => Number.isFinite(minutes) ? `${minutes.toFixed(1)} min` : "N/A";
+            text("latestVehicle", `${result.fleet} × ${result.vehicle_label || result.vehicle}`);
+            text("latestPacks", `${Number(result.total_packs_carried ?? result.delivered).toLocaleString()} packs`);
+            text("latestCargo", `${fixed(result.total_cargo_weight_kg)} kg`);
+            text("latestSpeed", `${fixed(result.outbound_average_speed_kph)} / ${fixed(result.return_average_speed_kph)} km/h`);
+            text("latestTravel", `${formatDuration(result.outbound_travel_min)} / ${formatDuration(result.return_travel_min)}`);
+            text("latestFuelLegs", `${fixed(result.outbound_fuel_l, 2)} / ${fixed(result.return_fuel_l, 2)} L`);
+            text("latestFuel", `${fixed(result.fuel_consumed_l ?? result.fuel_used_l, 2)} L`);
+            text("latestDeliveryTime", formatDuration(result.total_delivery_time_min ?? result.delivery_completed_min));
+            document.getElementById("latestRun").hidden = false;
+        }
+    } catch (error) {
+        console.error("Could not display the latest ReliefSim run.", error);
+    }
+
 
 
 

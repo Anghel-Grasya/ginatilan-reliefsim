@@ -2,7 +2,7 @@
 import unittest
 
 import terrain
-from simulation import RoadGraph, SPEED, CAPACITY, simulate
+from simulation import RoadGraph, SPEED, CAPACITY, VEHICLES, simulate
 
 
 class SpeedFactorTests(unittest.TestCase):
@@ -21,6 +21,15 @@ class SpeedFactorTests(unittest.TestCase):
 
     def test_trucks_lose_more_speed_on_a_climb_than_motorcycles(self):
         self.assertLess(terrain.speed_factor('truck', 0.08), terrain.speed_factor('motorcycle', 0.08))
+
+    def test_each_vehicle_has_its_own_terrain_and_load_profile(self):
+        vehicles = ('elf_van', 'l300', 'elf_dropside', 'six_wheeler', 'hilux', 'innova', 'vios')
+        self.assertEqual(len({terrain.TERRAIN_SENSITIVITY[v] for v in vehicles}), len(vehicles))
+        for vehicle in vehicles:
+            with self.subTest(vehicle=vehicle):
+                capacity_kg = CAPACITY[vehicle] * 10
+                self.assertLess(terrain.load_speed_factor(vehicle, capacity_kg, capacity_kg), 1.0)
+                self.assertLess(terrain.speed_factor(vehicle, 0.08), 1.0)
 
 
 class FuelFactorTests(unittest.TestCase):
@@ -60,6 +69,31 @@ class TerrainEngineTests(unittest.TestCase):
             'blocked': [4654], **overrides,
         })
 
+    def test_flat_uphill_and_downhill_segments_change_trip_speed_and_fuel(self):
+        class StraightGraph:
+            nodes = [(0, 0), (0, 0.01)]
+            edges = [(0, 1, 1000.0, 'secondary')]
+            adj = [[0], [0]]
+
+            def __init__(self, elevations):
+                self.elevations = elevations
+
+            def node_elevations(self):
+                return self.elevations
+
+        model = terrain.TerrainModel({
+            'bounds': {'west': 0, 'east': 1, 'south': 0, 'north': 1},
+            'width': 2, 'height': 2, 'heights': [0, 0, 0, 0],
+        })
+        flat = model.leg(StraightGraph([0, 0]), [0, 1], 'elf_van', 40, 0, 1400)
+        uphill = model.leg(StraightGraph([0, 5]), [0, 1], 'elf_van', 40, 0, 1400)
+        downhill = model.leg(StraightGraph([5, 0]), [0, 1], 'elf_van', 40, 0, 1400)
+        self.assertAlmostEqual(flat['out_min'], flat['return_min'])
+        self.assertGreater(uphill['out_min'], flat['out_min'])
+        self.assertLess(downhill['out_min'], flat['out_min'])
+        self.assertGreater(uphill['fuel_km_out'], flat['fuel_km_out'])
+        self.assertLess(downhill['fuel_km_out'], flat['fuel_km_out'])
+
     def test_terrain_grid_loads_and_covers_every_graph_node(self):
         self.assertIsNotNone(self.graph.terrain)
         heights = self.graph.node_elevations()
@@ -74,6 +108,65 @@ class TerrainEngineTests(unittest.TestCase):
         self.assertAlmostEqual(profile['out_min'], flat, places=2)
         self.assertEqual(profile['out_min'], profile['return_min'])
         self.assertNotIn('outbound_cumulative_min', result['playback']['routes']['receiver'])
+
+    def test_actual_payload_mass_slows_and_increases_outbound_fuel_for_each_vehicle(self):
+        for vehicle, profile in VEHICLES.items():
+            if vehicle not in ('elf_van', 'l300', 'elf_dropside', 'six_wheeler', 'hilux', 'innova', 'vios'):
+                continue
+            capacity = profile['capacity']
+
+            def trip(packs):
+                return simulate(self.graph, {
+                    'scenario_id': f'payload-{vehicle}', 'start': 3215,
+                    'destinations': [{'id': 'receiver', 'node': 2924, 'demand': packs}],
+                    'vehicle': vehicle, 'fleet': 1, 'stock': packs,
+                    'pack_weight_kg': 12.5, 'terrain_model': False, 'include_playback': True,
+                })
+
+            half = trip(capacity // 2)['trip_metrics'][0]
+            full = trip(capacity)['trip_metrics'][0]
+            with self.subTest(vehicle=vehicle):
+                self.assertEqual(full['cargo_weight_kg'], capacity * 12.5)
+                self.assertLess(full['outbound_average_speed_kph'], half['outbound_average_speed_kph'])
+                self.assertGreater(full['outbound_fuel_l'], half['outbound_fuel_l'])
+                self.assertEqual(full['return_travel_min'], half['return_travel_min'])
+                self.assertEqual(full['return_fuel_l'], half['return_fuel_l'])
+
+    def test_capacity_is_enforced_by_multiple_rated_load_dispatches(self):
+        result = simulate(self.graph, {
+            'scenario_id': 'capacity-test', 'start': 3215,
+            'destinations': [{'id': 'receiver', 'node': 2924, 'demand': 300}],
+            'vehicle': 'elf_van', 'fleet': 1, 'stock': 300,
+            'pack_weight_kg': 12.5, 'terrain_model': False,
+        })
+        self.assertEqual(result['delivered'], 300)
+        self.assertEqual(len(result['trip_metrics']), 3)
+        self.assertTrue(all(trip['packs'] <= 140 for trip in result['trip_metrics']))
+        self.assertTrue(all(trip['cargo_weight_kg'] <= trip['capacity_kg'] for trip in result['trip_metrics']))
+
+    def test_total_fuel_is_outbound_plus_empty_return_and_playback_uses_trip_metrics(self):
+        result = simulate(self.graph, {
+            'scenario_id': 'trip-metric-parity', 'start': 3215,
+            'destinations': [{'id': 'receiver', 'node': 2924, 'demand': 70}],
+            'vehicle': 'elf_van', 'fleet': 1, 'stock': 70,
+            'pack_weight_kg': 10, 'terrain_model': True, 'include_playback': True,
+        })
+        trip = result['trip_metrics'][0]
+        events = result['playback']['events']
+        depart = next(event for event in events if event['type'] == 'DEPART')
+        returning = next(event for event in events if event['type'] == 'RETURN_DEPART')
+        arrival = next(event for event in events if event['type'] == 'ARRIVE')
+        return_arrival = next(event for event in events if event['type'] == 'RETURN_ARRIVE')
+        self.assertEqual(depart['cargo_weight_kg'], trip['cargo_weight_kg'])
+        self.assertEqual(returning['cargo_weight_kg'], 0)
+        self.assertAlmostEqual(arrival['minute'] - depart['minute'], trip['outbound_travel_min'], places=2)
+        self.assertAlmostEqual(return_arrival['minute'] - returning['minute'], trip['return_travel_min'], places=2)
+        self.assertAlmostEqual(result['fuel_consumed_l'], result['outbound_fuel_l'] + result['return_fuel_l'], places=2)
+
+    def test_pack_weight_is_validated(self):
+        for weight in (0, 100.1, True, float('nan')):
+            with self.subTest(weight=weight), self.assertRaises(ValueError):
+                self.run_scenario(pack_weight_kg=weight)
 
     def test_terrain_slows_the_climb_and_the_return_is_faster_than_the_outbound(self):
         flat = self.run_scenario(terrain_model=False)

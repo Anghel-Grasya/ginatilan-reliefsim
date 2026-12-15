@@ -10,6 +10,7 @@
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[char]);
   const number = value => Number.isFinite(value) ? value.toLocaleString() : "N/A";
+  const metric = (value, digits = 1) => Number.isFinite(value) ? value.toFixed(digits) : "N/A";
   const percent = (part, total) => total > 0 ? `${(part / total * 100).toFixed(1)}%` : "N/A";
   const duration = minutes => {
     if (!Number.isFinite(minutes) || minutes < 0) return "N/A";
@@ -68,6 +69,9 @@
       throw new Error("The aggregate totals do not match the receiving center data.");
     }
     const events = result.playback.events;
+    if (result.trip_metrics !== undefined && !Array.isArray(result.trip_metrics)) {
+      throw new Error("Python returned invalid per-trip vehicle metrics.");
+    }
     const deliveries = events.filter(event => event.type === "DELIVER");
     const timelineTotal = deliveries.reduce((sum, event) => sum + (Number.isFinite(event.quantity) ? event.quantity : NaN), 0);
     if (!Number.isFinite(timelineTotal) || timelineTotal !== result.delivered ||
@@ -112,6 +116,7 @@
     const strategy = result.strategy === "nearest" ? "Closest-first" : result.strategy === "priority" ? "Highest-need-first" : result.strategy;
     $("summary").innerHTML = [
       ["SCENARIO", scenario.name], ["VEHICLES", `${result.fleet} × ${result.vehicle_label || result.vehicle}`],
+      ["VEHICLE PROFILE", `${result.vehicle_profile?.speed ?? "N/A"} km/h base · ${result.vehicle_profile?.capacity_packs ?? "N/A"} packs / ${metric(result.vehicle_profile?.max_payload_kg, 1)} kg rated payload`],
       ["AVAILABLE SUPPLY", `${number(result.stock)} food packs`], ["DELIVERY STRATEGY", strategy],
       ["ACTIVE DEPOT", scenario.depotName || `Illustrative warehouse · road node ${result.start}`],
     ].map(([label, value]) => `<div><div class="hint">${esc(label)}</div><b>${esc(value)}</b></div>`).join("") +
@@ -119,10 +124,20 @@
 
     const served = percent(result.delivered, result.demand);
     const fuelUsed = Number.isFinite(result.fuel_consumed_l) ? result.fuel_consumed_l : result.fuel_used_l;
+    const deliveryTime = Number.isFinite(result.total_delivery_time_min)
+      ? result.total_delivery_time_min : result.delivery_completed_min;
     const stats = [
       ["Food packs delivered", number(result.delivered), `${served} of demand satisfied`, ""],
       ["Unmet demand", number(result.unmet), `${percent(result.unmet, result.demand)} remaining`, "warn"],
-      ["Delivery completion time", duration(result.delivery_completed_min), "Python modeled unloading completion", ""],
+      ["Total cargo carried", `${metric(result.total_cargo_weight_kg, 1)} kg`,
+        `${number(result.total_packs_carried ?? result.delivered)} pack dispatches at ${metric(result.vehicle_profile?.pack_weight_kg, 1)} kg each`, ""],
+      ["Outbound average speed", `${metric(result.outbound_average_speed_kph)} km/h`, "Payload- and route-adjusted", ""],
+      ["Return average speed", `${metric(result.return_average_speed_kph)} km/h`, "Empty vehicle · route- and terrain-adjusted", ""],
+      ["Outbound travel time", duration(result.outbound_travel_min), "Sum of loaded trip drive times", ""],
+      ["Return travel time", duration(result.return_travel_min), "Sum of empty return drive times", ""],
+      ["Outbound fuel", `${metric(result.outbound_fuel_l, 2)} L`, "Loaded trips", ""],
+      ["Return fuel", `${metric(result.return_fuel_l, 2)} L`, "Empty return trips", ""],
+      ["Total delivery time", duration(deliveryTime), "Time until the final delivery is unloaded", ""],
       ["Total trips", number(result.trips), "Python dispatch count", ""],
       ...(Number.isFinite(fuelUsed) ? [["Estimated fuel consumed", `${fuelUsed.toFixed(2)} L`,
         result.terrain_model?.enabled ? "Outbound and return · terrain-adjusted illustrative estimate" : "Outbound and return · flat-ground illustrative estimate", ""]] : []),
@@ -131,9 +146,9 @@
     $("stats").innerHTML = stats.map(([label, value, note, cls]) =>
       `<div class="stat ${cls}"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${esc(note)}</div></div>`).join("");
 
-    $("centerHint").textContent = `${number(result.destinations.length)} receiving point(s) · unreachable sites remain unmet`;
+    $("centerHint").textContent = `${number(result.destinations.length)} receiving point(s) · route estimates use rated vehicle capacity; trip metrics show actual load · unreachable sites remain unmet`;
     const rows = [["Receiving center / location", "Demand", "Delivered", "Remaining", "Served",
-      "Route (one-way)", "Travel time", "Avg speed", "Outbound fuel"]];
+      "Route (one-way)", "Travel time (rated load)", "Avg speed (rated load)", "Outbound fuel (rated load)"]];
     for (const site of result.destinations) {
       const remaining = site.demand - site.delivered;
       rows.push([`${site.name || site.id || `Node ${site.node}`}${site.reachable === false ? " (unreachable)" : ""}`,
@@ -147,6 +162,22 @@
     $("centerTable").innerHTML = rows.map((row, index) => `<tr${index === rows.length - 1 ? ' class="total"' : ""}>${row.map((cell, col) =>
       index === 0 ? `<th>${esc(cell)}</th>` : `<td class="${col === 2 || col === 4 ? "teal" : col === 3 ? "amber" : ""}">${esc(cell)}</td>`).join("")}</tr>`).join("");
 
+    const tripRows = [["Trip", "Destination", "Packs", "Cargo (kg)", "Outbound avg (km/h)",
+      "Return avg (km/h)", "Outbound time", "Return time", "Outbound fuel", "Return fuel", "Total fuel"]];
+    for (const trip of result.trip_metrics || []) {
+      const destination = result.destinations.find(site => site.id === trip.destination_id);
+      tripRows.push([
+        number(trip.trip_id), destination?.name || trip.destination_id || "N/A",
+        number(trip.packs), metric(trip.cargo_weight_kg, 1),
+        metric(trip.outbound_average_speed_kph), metric(trip.return_average_speed_kph),
+        duration(trip.outbound_travel_min), duration(trip.return_travel_min),
+        `${metric(trip.outbound_fuel_l, 2)} L`, `${metric(trip.return_fuel_l, 2)} L`,
+        `${metric(trip.total_fuel_l, 2)} L`,
+      ]);
+    }
+    $("tripTable").innerHTML = tripRows.map((row, index) =>
+      `<tr>${row.map(cell => index === 0 ? `<th scope="col">${esc(cell)}</th>` : `<td>${esc(cell)}</td>`).join("")}</tr>`).join("");
+
     renderChart(events, result.delivered);
     const chronological = [...events].sort((a, b) => a.minute - b.minute || (a.vehicle || 0) - (b.vehicle || 0));
     const eventRows = [];
@@ -154,7 +185,11 @@
       const vehicle = event.vehicle == null ? "" : `Vehicle ${event.vehicle} - `;
       eventRows.push({category: eventCategory(event.type), cells: [
         `${Number(event.minute).toFixed(2)} min`, phases[event.type] || event.type,
-        `${vehicle}${event.destination || ""}${Number.isFinite(event.quantity) ? ` - ${number(event.quantity)} packs` : ""}`,
+        `${vehicle}${event.destination || ""}${Number.isFinite(event.quantity) ? ` - ${number(event.quantity)} packs` : ""}` +
+          `${Number.isFinite(event.cargo_weight_kg) ? ` · ${event.cargo_weight_kg.toFixed(1)} kg cargo` : ""}` +
+          `${Number.isFinite(event.average_speed_kph) ? ` · ${event.average_speed_kph.toFixed(1)} km/h` : ""}` +
+          `${Number.isFinite(event.outbound_fuel_l) ? ` · outbound ${event.outbound_fuel_l.toFixed(2)} L` : ""}` +
+          `${Number.isFinite(event.return_fuel_l) ? ` · return ${event.return_fuel_l.toFixed(2)} L` : ""}`,
       ]});
     }
     $("events").innerHTML = `<thead><tr>${["Time (sim)", "Event", "Details"].map(cell => `<th scope="col">${cell}</th>`).join("")}</tr></thead><tbody>${eventRows.map(({category, cells}) =>

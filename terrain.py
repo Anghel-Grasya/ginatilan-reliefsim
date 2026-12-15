@@ -33,6 +33,22 @@ FUEL_L_PER_100KM = {
     'six_wheeler': 23.0, 'hilux': 9.5, 'innova': 8.5, 'vios': 7.5,
     'car': 9.0, 'motorcycle': 3.0,
 }
+# Illustrative per-vehicle response to grade and lower-than-base travel speeds.
+TERRAIN_SENSITIVITY = {
+    'truck': 1.15, 'elf_van': 1.08, 'l300': 0.96, 'elf_dropside': 1.12,
+    'six_wheeler': 1.24, 'hilux': 0.91, 'innova': 0.82, 'vios': 0.76,
+    'car': 0.84, 'motorcycle': 1.05,
+}
+SPEED_FUEL_SENSITIVITY = {
+    'truck': 0.36, 'elf_van': 0.34, 'l300': 0.30, 'elf_dropside': 0.35,
+    'six_wheeler': 0.40, 'hilux': 0.29, 'innova': 0.26, 'vios': 0.24,
+    'car': 0.27, 'motorcycle': 0.20,
+}
+FULL_LOAD_SPEED_RATIO = {
+    'truck': 1.00, 'elf_van': 0.92, 'l300': 0.95, 'elf_dropside': 0.92,
+    'six_wheeler': 0.88, 'hilux': 0.96, 'innova': 0.97, 'vios': 0.98,
+    'car': 0.97, 'motorcycle': 0.98,
+}
 EMPTY_FUEL_RATIO = {
     'truck': 0.70, 'elf_van': 0.70, 'l300': 0.90, 'elf_dropside': 0.70,
     'six_wheeler': 0.70, 'hilux': 0.90, 'innova': 0.90, 'vios': 0.90,
@@ -53,11 +69,16 @@ def speed_factor(vehicle, grade):
         table = SPEED_FACTOR['truck' if vehicle in HEAVY_VEHICLES else 'car']
     grade = max(-MAX_GRADE, min(MAX_GRADE, grade))
     if grade <= table[0][0]:
-        return table[0][1]
-    for (g0, f0), (g1, f1) in zip(table, table[1:]):
-        if grade <= g1:
-            return f0 + (f1 - f0) * (grade - g0) / (g1 - g0)
-    return table[-1][1]
+        factor = table[0][1]
+    else:
+        factor = table[-1][1]
+        for (g0, f0), (g1, f1) in zip(table, table[1:]):
+            if grade <= g1:
+                factor = f0 + (f1 - f0) * (grade - g0) / (g1 - g0)
+                break
+    sensitivity = TERRAIN_SENSITIVITY.get(
+        vehicle, TERRAIN_SENSITIVITY['truck' if vehicle in HEAVY_VEHICLES else 'car'])
+    return max(0.05, 1.0 + (factor - 1.0) * sensitivity)
 
 
 def road_speed_factor(highway):
@@ -88,6 +109,18 @@ def load_fraction_factor(vehicle, load, capacity):
     return empty + (1.0 - empty) * fill
 
 
+def load_speed_factor(vehicle, load, capacity):
+    """Speed multiplier based on actual cargo mass and rated cargo mass."""
+    fill = 0.0 if capacity <= 0 else max(0.0, min(1.0, load / capacity))
+    return 1.0 - (1.0 - FULL_LOAD_SPEED_RATIO[vehicle]) * fill
+
+
+def speed_fuel_factor(vehicle, base_speed_kph, actual_speed_kph):
+    if actual_speed_kph <= 0:
+        return 1.0
+    return (base_speed_kph / actual_speed_kph) ** SPEED_FUEL_SENSITIVITY.get(vehicle, 0.3)
+
+
 def trip_fuel_l(vehicle, capacity, load, leg):
     return sum(trip_fuel_breakdown_l(vehicle, capacity, load, leg).values())
 
@@ -99,10 +132,18 @@ def trip_fuel_breakdown_l(vehicle, capacity, load, leg):
     return {'outbound_l': outbound, 'return_l': returning}
 
 
-def flat_leg(distance_m, speed_kph):
-    minutes = distance_m / 1000 / speed_kph * 60
+def flat_leg(distance_m, speed_kph, vehicle=None, load=0, capacity=1):
+    outbound_speed = speed_kph * (load_speed_factor(vehicle, load, capacity) if vehicle else 1.0)
+    return_speed = speed_kph
     km = distance_m / 1000
-    return {'out_min': minutes, 'return_min': minutes, 'fuel_km_out': km, 'fuel_km_return': km,
+    out_min = km / outbound_speed * 60 if outbound_speed else 0.0
+    return_min = km / return_speed * 60 if return_speed else 0.0
+    return {'out_min': out_min, 'return_min': return_min,
+            'fuel_km_out': km * speed_fuel_factor(vehicle, speed_kph, outbound_speed)
+            if vehicle else km,
+            'fuel_km_return': km * speed_fuel_factor(vehicle, speed_kph, return_speed)
+            if vehicle else km,
+            'out_average_speed_kph': outbound_speed, 'return_average_speed_kph': return_speed,
             'ascent_m': 0.0, 'descent_m': 0.0, 'max_grade': 0.0}
 
 
@@ -144,7 +185,7 @@ class TerrainModel:
     def node_elevations(self, nodes):
         return [self.elevation(n[0], n[1]) for n in nodes]
 
-    def leg(self, graph, path, vehicle, speed_kph):
+    def leg(self, graph, path, vehicle, speed_kph, load=0, capacity=1):
         heights = graph.node_elevations()
         z = [heights[n] if heights[n] is not None else 0.0 for n in path]
         s = [0.0]
@@ -152,7 +193,8 @@ class TerrainModel:
             s.append(s[-1] + _link_length(graph, a, b))
         total = s[-1]
         if total <= 0 or len(path) < 2:
-            return {**flat_leg(0.0, speed_kph), 'out_cumulative_min': [0.0] * len(path),
+            return {**flat_leg(0.0, speed_kph, vehicle, load, capacity),
+                    'out_cumulative_min': [0.0] * len(path),
                     'return_cumulative_min': [0.0] * len(path)}
 
         def z_at(distance):
@@ -162,6 +204,7 @@ class TerrainModel:
             t = 0.0 if span <= 0 else (distance - s[i - 1]) / span
             return z[i - 1] + (z[i] - z[i - 1]) * t
 
+        loaded_speed = speed_kph * load_speed_factor(vehicle, load, capacity)
         out_min, out_fuel, ret_min, ret_fuel = [0.0], 0.0, [0.0], 0.0
         ascent = descent = max_grade = 0.0
         half = GRADE_WINDOW_M / 2
@@ -174,19 +217,23 @@ class TerrainModel:
             grade = max(-MAX_GRADE, min(MAX_GRADE, grade))
             km = length / 1000
             highway = _link_highway(graph, path[i - 1], path[i])
-            out_min.append(out_min[-1] + km / (speed_kph * speed_factor(vehicle, grade)
-                                                * road_speed_factor(highway)) * 60)
-            out_fuel += km * fuel_grade_factor(vehicle, grade) * road_fuel_factor(highway)
+            actual_speed = loaded_speed * speed_factor(vehicle, grade) * road_speed_factor(highway)
+            out_min.append(out_min[-1] + km / actual_speed * 60)
+            out_fuel += (km * fuel_grade_factor(vehicle, grade) * road_fuel_factor(highway)
+                         * speed_fuel_factor(vehicle, speed_kph, actual_speed))
             return_steps.append((km, -grade))
             ascent += max(0.0, grade) * length
             descent += max(0.0, -grade) * length
             max_grade = max(max_grade, abs(grade))
         for index, (km, grade) in reversed(list(enumerate(return_steps))):
             highway = _link_highway(graph, path[index], path[index + 1])
-            ret_min.append(ret_min[-1] + km / (speed_kph * speed_factor(vehicle, grade)
-                                                * road_speed_factor(highway)) * 60)
-            ret_fuel += km * fuel_grade_factor(vehicle, grade) * road_fuel_factor(highway)
+            actual_speed = speed_kph * speed_factor(vehicle, grade) * road_speed_factor(highway)
+            ret_min.append(ret_min[-1] + km / actual_speed * 60)
+            ret_fuel += (km * fuel_grade_factor(vehicle, grade) * road_fuel_factor(highway)
+                         * speed_fuel_factor(vehicle, speed_kph, actual_speed))
         return {'out_min': out_min[-1], 'return_min': ret_min[-1],
+                'out_average_speed_kph': (total / 1000 / out_min[-1] * 60) if out_min[-1] else 0.0,
+                'return_average_speed_kph': (total / 1000 / ret_min[-1] * 60) if ret_min[-1] else 0.0,
                 'fuel_km_out': out_fuel, 'fuel_km_return': ret_fuel,
                 'ascent_m': ascent, 'descent_m': descent, 'max_grade': max_grade,
                 'out_cumulative_min': [round(v, 4) for v in out_min],

@@ -20,6 +20,7 @@
         vehicleCount: 2,
         capacityPerVehicle: 140,
         availablePacks: 400,
+        packWeightKg: 10,
         strategy: "Closest-first",
         roadCondition: "Interrupted",
         selectedRoute: null,
@@ -77,6 +78,10 @@
             false,
         );
         const availablePacks = positiveInteger(source.availablePacks, defaults.availablePacks, true);
+        const weight = Number(source.packWeightKg);
+        const packWeightKg = Number.isFinite(weight) && weight >= 0.1 && weight <= 100
+            ? weight
+            : defaults.packWeightKg;
         const strategy = ["Closest-first", "Highest-need-first"].includes(source.strategy)
             ? source.strategy
             : defaults.strategy;
@@ -103,6 +108,7 @@
             fleetCapacity: capacityPerVehicle * vehicleCount,
             capacity: capacityPerVehicle * vehicleCount,
             availablePacks,
+            packWeightKg,
             strategy,
             roadCondition,
             selectedRoute,
@@ -138,6 +144,7 @@
             fleetCapacity: current.fleetCapacity,
             capacityPerVehicle: current.capacityPerVehicle,
             availablePacks: current.availablePacks,
+            packWeightKg: current.packWeightKg,
             strategy: current.strategy,
             roadCondition: current.roadCondition,
             vehicleSummary: `${current.vehicleCount} ${current.vehicleType}${current.vehicleCount === 1 ? "" : "s"}`,
