@@ -1,5 +1,10 @@
+import {loadWorld} from "../web/api.js";
+import {GISScene} from "../web/scene.js";
+import {projection} from "../web/geo.mjs";
+
 (() => {
   const $ = id => document.getElementById(id);
+  let routeScene = null;
   const phases = {
     REQUEST: "Demand recorded", LOAD: "Loading started", LOAD_COMPLETE: "Loading completed",
     DEPART: "Vehicle departed", ARRIVE: "Vehicle arrived", DELIVER: "Packs delivered",
@@ -36,6 +41,130 @@
       const selected = button.dataset.eventFilter === category;
       button.classList.toggle("active", selected);
       button.setAttribute("aria-pressed", String(selected));
+    });
+  }
+
+  function activateResultTab(tabName, focus = false) {
+    const tabs = [...document.querySelectorAll("[data-result-tab]")];
+    for (const tab of tabs) {
+      const selected = tab.dataset.resultTab === tabName;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      if (selected && focus) tab.focus();
+    }
+    document.querySelectorAll("[data-result-panel]").forEach(panel => {
+      panel.hidden = panel.dataset.resultPanel !== tabName;
+    });
+  }
+
+  function renderRouteMap(result, scenario) {
+    const status = $("routeMapStatus");
+    if (routeScene) return;
+    const routes = Object.values(result.playback.routes || {})
+      .filter(route => Array.isArray(route.nodes) && route.nodes.length > 1)
+      .map(route => route.nodes);
+    if (!routes.length) {
+      status.textContent = "No route geometry was included in this run.";
+      return;
+    }
+    loadWorld().then(world => {
+      const graphId = world.metadata.sha256?.["ginatilan_roads_clipped.geojson"];
+      if (result.graph_sha256 && graphId !== result.graph_sha256) {
+        throw new Error("The saved route does not match the currently loaded road network.");
+      }
+      if (routes.some(nodes => nodes.some(node => !Number.isInteger(node) || node < 0 || node >= world.nodes.length))) {
+        throw new Error("The saved route contains an invalid road-network node.");
+      }
+      const canvas = $("routeMapCanvas");
+      const mapProjection = projection(world.metadata.origin);
+      const boundaryCoordinates = world.boundary.features.flatMap(feature => collectCoordinates(feature.geometry.coordinates));
+      const mapCoordinates = [...world.nodes, ...boundaryCoordinates].map(point => mapProjection.toLocal(point));
+      const bounds = mapCoordinates.reduce((box, [x, , z]) => ({
+        minX: Math.min(box.minX, x), maxX: Math.max(box.maxX, x),
+        minZ: Math.min(box.minZ, z), maxZ: Math.max(box.maxZ, z),
+      }), {minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity});
+      const mapWidth = 1000, mapHeight = 600, padding = 28;
+      const scale = Math.min((mapWidth - padding * 2) / (bounds.maxX - bounds.minX),
+        (mapHeight - padding * 2) / (bounds.maxZ - bounds.minZ));
+      const offsetX = (mapWidth - (bounds.maxX - bounds.minX) * scale) / 2;
+      const offsetY = (mapHeight - (bounds.maxZ - bounds.minZ) * scale) / 2;
+      const mapPoint = node => {
+        const [x, , z] = mapProjection.toLocal(world.nodes[node]);
+        return [offsetX + (x - bounds.minX) * scale, offsetY + (z - bounds.minZ) * scale];
+      };
+      const pathMarkup = routes.map(nodes => {
+        const points = nodes.map(mapPoint);
+        const path = points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+        return `<path class="route-outline" d="${path}"/><path class="route-line" d="${path}"/>`;
+      }).join("");
+      const depot = Number.isInteger(result.start) && result.start >= 0 && result.start < world.nodes.length
+        ? mapPoint(result.start) : null;
+      const receivers = result.destinations.filter(destination =>
+        Number.isInteger(destination.node) && destination.node >= 0 && destination.node < world.nodes.length)
+        .map(destination => mapPoint(destination.node));
+      const marker = ([x, y], kind) => `<circle class="route-marker ${kind}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="10"/>`;
+      $("routeMapOverlay").innerHTML = `${pathMarkup}${depot ? marker(depot, "depot") : ""}${receivers.map(point => marker(point, "receiver")).join("")}`;
+      routeScene = new GISScene(canvas, $("routeMapLabels"), world, () => {});
+      routeScene.controls.enableRotate = false;
+      routeScene.setView("top");
+      routeScene.setMapMode("roads");
+      routeScene.showRoutes(routes);
+      const sites = [];
+      const themeColors = getComputedStyle(document.documentElement);
+      const depotColor = themeColors.getPropertyValue("--color-accent-bright").trim();
+      const receiverColor = themeColors.getPropertyValue("--chart-series-b").trim();
+      if (Number.isInteger(result.start) && result.start >= 0 && result.start < world.nodes.length) {
+        sites.push({node: result.start, name: scenario.depotName || "Active depot", shortName: "Depot", color: depotColor});
+      }
+      for (const [index, destination] of result.destinations.entries()) {
+        if (Number.isInteger(destination.node) && destination.node >= 0 && destination.node < world.nodes.length) {
+          sites.push({node: destination.node, name: destination.name || `Receiving center ${index + 1}`,
+            shortName: `Receiver ${index + 1}`, color: receiverColor});
+        }
+      }
+      routeScene.showSites(sites);
+      status.textContent = `North-up road map · ${number(routes.length)} route(s) · ${number(result.destinations.length)} receiver(s).`;
+    }).catch(error => {
+      status.textContent = `Route map unavailable. ${error.message}`;
+    });
+  }
+
+  function collectCoordinates(value, coordinates = []) {
+    if (!Array.isArray(value)) return coordinates;
+    if (value.length >= 2 && Number.isFinite(value[0]) && Number.isFinite(value[1])) {
+      coordinates.push(value);
+      return coordinates;
+    }
+    for (const child of value) collectCoordinates(child, coordinates);
+    return coordinates;
+  }
+
+  function downloadRun(run, scenarioName) {
+    const fileName = (scenarioName || "simulation-results")
+      .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "simulation-results";
+    const url = URL.createObjectURL(new Blob([JSON.stringify(run, null, 2)], {type: "application/json"}));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${fileName}-results.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  for (const tab of document.querySelectorAll("[data-result-tab]")) {
+    tab.addEventListener("click", () => activateResultTab(tab.dataset.resultTab));
+    tab.addEventListener("keydown", event => {
+      const tabs = [...document.querySelectorAll("[data-result-tab]")];
+      const index = tabs.indexOf(tab);
+      let next = null;
+      if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
+      else if (event.key === "ArrowLeft") next = tabs[(index - 1 + tabs.length) % tabs.length];
+      else if (event.key === "Home") next = tabs[0];
+      else if (event.key === "End") next = tabs[tabs.length - 1];
+      if (!next) return;
+      event.preventDefault();
+      activateResultTab(next.dataset.resultTab, true);
     });
   }
 
@@ -100,66 +229,159 @@
     const strategy = result.strategy === "nearest" ? "Closest-first" : result.strategy === "priority" ? "Highest-need-first" : result.strategy;
     const fuelInfeasible = result.travel?.fuel_feasible === false
       || (Array.isArray(result.vehicles) && result.vehicles.some(vehicle => vehicle.fuel_feasible === false));
-    if (fuelInfeasible) {
-      $("fuelFeasibilityWarning").hidden = false;
-      $("resultBadge").textContent = "NOT FUEL-FEASIBLE";
-      $("resultBadge").classList.add("fuel-infeasible");
-      document.querySelector(".subtitle").textContent =
-        "Model output only — this run is not a valid completed real-world delivery.";
+    const vehicles = Array.isArray(result.vehicles) ? result.vehicles : [];
+    const travel = result.travel;
+    // Flat runs record real trips in the timeline but leave terrain counters at their defaults.
+    const departures = new Map();
+    for (const event of events) {
+      if (event.type === "DEPART" && Number.isInteger(event.vehicle)) {
+        departures.set(event.vehicle, (departures.get(event.vehicle) ?? 0) + 1);
+      }
     }
-    $("summary").innerHTML = [
-      ["SCENARIO", scenario.name], ["VEHICLES", `${result.fleet} × ${result.vehicle}`],
-      ["AVAILABLE SUPPLY", `${number(result.stock)} food packs`], ["DELIVERY STRATEGY", strategy],
-      ["ACTIVE DEPOT", scenario.depotName || `Illustrative warehouse · road node ${result.start}`],
-      ["PACK MASS", `${result.pack_kg ?? 10} kg per pack`],
-    ].map(([label, value]) => `<div><div class="hint">${esc(label)}</div><b>${esc(value)}</b></div>`).join("") +
-      `<span class="pill${fuelInfeasible ? " fuel-infeasible" : ""}">${fuelInfeasible
-        ? "NOT FUEL-FEASIBLE" : "✓ Run completed"}</span>`;
+    const tripsFor = vehicle => travel ? vehicle.trips : departures.get(vehicle.id) ?? 0;
+    const vehiclesUsed = vehicles.length
+      ? vehicles.filter(vehicle => tripsFor(vehicle) > 0).length
+      : departures.size;
+    const remainingFuelKnown = travel && vehicles.length > 0 && vehicles.every(vehicle => Number.isFinite(vehicle.remaining_fuel_l));
+    const remainingFuel = remainingFuelKnown
+      ? `${vehicles.reduce((total, vehicle) => total + vehicle.remaining_fuel_l, 0).toFixed(2)} L` : "Not reported";
+    const servedPercent = result.demand > 0 ? Math.max(0, Math.min(100, result.delivered / result.demand * 100)) : null;
+    const fuelText = travel && Number.isFinite(travel.fuel_l) ? `${travel.fuel_l.toFixed(2)} L` : "Not reported";
+    const vehicleLabel = vehicles[0]?.label || result.vehicle || "vehicle";
+    const vehicleName = vehicleLabel.replace(/_/g, " ");
+    const simulatedAt = run.savedAt ? new Date(run.savedAt) : null;
+    const hasDate = simulatedAt && Number.isFinite(simulatedAt.getTime());
+
+    $("runStamp").hidden = false;
+    $("resultBadge").hidden = false;
+    $("resultBadge").textContent = fuelInfeasible ? "NOT FUEL-FEASIBLE" : result.unmet ? "PARTIALLY COMPLETED" : "COMPLETED";
+    $("resultBadge").classList.toggle("fuel-infeasible", fuelInfeasible);
+    $("simulatedAt").textContent = hasDate
+      ? `Simulated on ${new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"}).format(simulatedAt)}`
+      : "";
+    $("fuelFeasibilityWarning").hidden = !fuelInfeasible;
+    document.querySelector(".subtitle").textContent = fuelInfeasible
+      ? "Model output only — this run is not a valid completed real-world delivery."
+      : "Delivery outcomes, travel performance, and resource utilization for the configured scenario.";
+
+    const bannerMetrics = [
+      ["Delivered", `${number(result.delivered)} packs`],
+      ["Unmet demand", `${number(result.unmet)} packs`],
+      ["Fuel used", fuelText],
+    ];
+    $("deliveryBanner").classList.toggle("fuel-infeasible", fuelInfeasible);
+    $("deliveryBanner").innerHTML = `<div class="completion-banner-copy">
+      <span class="completion-icon" aria-hidden="true">${fuelInfeasible ? "!" : "✓"}</span>
+      <div><h2>${fuelInfeasible ? "Fuel feasibility warning" : result.unmet ? "Delivery Partially Completed" : "Delivery Completed"}</h2>
+      <p>${number(result.delivered)} of ${number(result.demand)} requested packs were delivered; ${number(result.unmet)} remain unmet.</p></div>
+    </div><div class="completion-metrics">${bannerMetrics.map(([label, value]) =>
+      `<div><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join("")}</div>`;
+    $("deliveryBanner").hidden = false;
+    const stats = [
+      ["Total Distance", travel ? `${travel.distance_km.toFixed(2)} km` : "Not reported", "Across dispatched trips", "map-pin", "violet"],
+      ["Average Speed", travel?.average_speed_kph === null ? "—" : travel ? `${travel.average_speed_kph.toFixed(1)} km/h` : "Not reported", "Terrain-aware average", "gauge", "blue"],
+      ["Driving Time", travel ? `${travel.driving_min.toFixed(1)} min` : "Not reported", "Driving only · excludes handling", "clock-3", "aqua"],
+      ["Fuel Used", fuelText, "Outbound and empty return", "fuel", "purple"],
+      ["Fuel Remaining", remainingFuel, "Python vehicle total", "battery-charging", "green"],
+      ["Vehicles Used", `${number(vehiclesUsed)} / ${number(result.fleet)}`, "Vehicles with a dispatched trip", "truck", "blue"],
+    ];
+    $("stats").innerHTML = stats.map(([label, value, note, icon, tone]) =>
+      `<div class="stat ${tone}"><i data-lucide="${icon}" aria-hidden="true"></i><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${esc(note)}</div></div>`).join("");
 
     const served = percent(result.delivered, result.demand);
-    const stats = [
-      ["Food packs delivered", number(result.delivered), `${served} of demand satisfied`, ""],
-      ["Unmet demand", number(result.unmet), `${percent(result.unmet, result.demand)} remaining`, "warn"],
-      ["Delivery completion time", duration(result.delivery_completed_min), "Python modeled unloading completion", ""],
-      ["Total trips", number(result.trips), "Python dispatch count", ""],
-      ["Demand satisfied", served, "Delivered ÷ total demand", ""],
+    const vehicleDisplay = `${number(result.fleet)} × ${vehicleName}`;
+    const scenarioRows = [
+      ["Scenario", scenario.name],
+      ["Strategy", strategy],
+      ["Travel Model", travel?.model === "terrain-v1" ? "Terrain-aware" : "Flat baseline"],
+      ["Road Condition", scenario.condition || "Not reported"],
+      ["Depot", scenario.depotName || `Illustrative warehouse · road node ${result.start}`],
+      ["Receivers", `${number(result.destinations.length)} selected (${number(result.demand)} packs demand)`],
+      ["Fleet", vehicleDisplay],
+      ["Available Supply", `${number(result.stock)} food packs`],
     ];
-    $("stats").innerHTML = stats.map(([label, value, note, cls]) =>
-      `<div class="stat ${cls}"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${esc(note)}</div></div>`).join("");
+    $("summary").innerHTML = scenarioRows.map(([label, value]) =>
+      `<div class="scenario-row"><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join("");
 
-    if (result.travel) {
-      const travel = result.travel;
-      const metrics = [
-        ["Total distance", `${travel.distance_km.toFixed(2)} km`, ""],
-        ["Total driving time", `${travel.driving_min.toFixed(2)} min`, "Sum across vehicles"],
-        ["Average driving speed", travel.average_speed_kph === null
-          ? "—" : `${travel.average_speed_kph.toFixed(1)} km/h`, "Distance divided by driving time"],
-        ["Estimated fuel", `${travel.fuel_l.toFixed(2)} L`,
-          `${travel.outbound_fuel_l.toFixed(2)} L outbound · ${travel.return_fuel_l.toFixed(2)} L empty return`],
+    $("deliveryRing").style.setProperty("--completion", `${servedPercent ?? 0}%`);
+    $("deliveryRing").setAttribute("aria-label", servedPercent === null
+      ? "No demand reported" : `${servedPercent.toFixed(1)}% of demand delivered`);
+    $("deliveryPercent").textContent = servedPercent === null ? "N/A" : `${servedPercent.toFixed(0)}%`;
+    $("deliveryLegend").innerHTML = [
+      ["Delivered", `${number(result.delivered)} packs`, "delivered"],
+      ["Unmet Demand", `${number(result.unmet)} packs`, "unmet"],
+      ["Fuel Used", fuelText, "fuel"],
+    ].map(([label, value, tone]) =>
+      `<div class="delivery-legend-row ${tone}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("");
+    $("deliveryDetails").innerHTML = [
+      ["Demand satisfied", served],
+      ["Completion time", duration(result.delivery_completed_min)],
+      ["Total trips", number(result.trips)],
+    ].map(([label, value]) =>
+      `<div><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join("");
+
+    const travelMetrics = [
+      ["Total distance", travel ? `${travel.distance_km.toFixed(2)} km` : "Not reported", ""],
+      ["Total driving time", travel ? `${travel.driving_min.toFixed(2)} min` : "Not reported", "Sum across vehicles"],
+      ["Average driving speed", travel?.average_speed_kph === null ? "—" : travel ? `${travel.average_speed_kph.toFixed(1)} km/h` : "Not reported", "Distance divided by driving time"],
+      ["Estimated fuel", fuelText, travel ? `${travel.outbound_fuel_l.toFixed(2)} L outbound · ${travel.return_fuel_l.toFixed(2)} L empty return` : ""],
+    ];
+    $("travelStats").innerHTML = travelMetrics.map(([label, value, note]) =>
+      `<div class="stat"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${esc(note)}</div></div>`).join("");
+    $("travelMetrics").hidden = !travel;
+
+    const renderTable = (headers, rows) => `<thead><tr>${headers.map(cell => `<th scope="col">${esc(cell)}</th>`).join("")}</tr></thead><tbody>${rows.map(row =>
+      `<tr>${row.map(cell => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+    const renderEmptyTable = (headers, message) => `<thead><tr>${headers.map(cell => `<th scope="col">${esc(cell)}</th>`).join("")}</tr></thead><tbody><tr><td class="table-empty" colspan="${headers.length}">${esc(message)}</td></tr></tbody>`;
+    if (vehicles.length) {
+      const metric = (value, decimals, unit) => travel && Number.isFinite(value)
+        ? `${value.toFixed(decimals)} ${unit}` : "—";
+      const vehicleTitle = vehicle => `V${number(vehicle.id)} · ${vehicle.label || vehicle.type}`;
+      const fuelUsed = vehicle => metric(vehicle.fuel_used_l, 2, "L");
+      const fuelLeft = vehicle => metric(vehicle.remaining_fuel_l, 2, "L");
+      const performance = (vehicle, detailed = false) => [
+        number(tripsFor(vehicle)),
+        metric(vehicle.distance_km, 2, "km"),
+        metric(vehicle.driving_min, 1, "min"),
+        metric(vehicle.average_speed_kph, 1, "km/h"),
+        fuelUsed(vehicle),
+        detailed && vehicle.fuel_feasible === false ? `${fuelLeft(vehicle)} · insufficient` : fuelLeft(vehicle),
       ];
-      $("travelStats").innerHTML = metrics.map(([label, value, note]) =>
-        `<div class="stat"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${esc(note)}</div></div>`).join("");
-      $("travelMetrics").hidden = false;
+      $("vehicleTable").innerHTML = renderTable(
+        ["Vehicle", "Trips", "Distance", "Driving Time", "Avg. Speed", "Fuel Used", "Fuel Remaining"],
+        vehicles.map(vehicle => [vehicleTitle(vehicle), ...performance(vehicle)]));
+      $("vehicleDetailTable").innerHTML = renderTable(
+        ["Vehicle", "Capacity", "Trips", "Distance", "Driving Time", "Avg. Speed", "Fuel Used", "Fuel Remaining"],
+        vehicles.map(vehicle => [
+          vehicleTitle(vehicle), `${number(vehicle.capacity_packs)} packs`, ...performance(vehicle, true),
+        ]));
+      $("vehicleFuelTable").innerHTML = renderTable(
+        ["Vehicle", "Tank Capacity", "Fuel Used", "Fuel Remaining", "Fuel Feasibility"],
+        vehicles.map(vehicle => [
+          vehicleTitle(vehicle),
+          `${number(vehicle.tank_litres)} L`,
+          fuelUsed(vehicle),
+          fuelLeft(vehicle),
+          vehicle.fuel_feasible === false ? "Insufficient"
+            : travel && vehicle.fuel_feasible === true ? "Feasible" : "Not reported",
+        ]));
+    } else {
+      $("vehicleTable").innerHTML = renderEmptyTable(
+        ["Vehicle", "Trips", "Distance", "Driving Time", "Avg. Speed", "Fuel Used", "Fuel Remaining"],
+        "Per-vehicle detail was not included in this Python result.");
+      $("vehicleDetailTable").innerHTML = renderEmptyTable(
+        ["Vehicle", "Capacity", "Trips", "Distance", "Driving Time", "Avg. Speed", "Fuel Used", "Fuel Remaining"],
+        "Per-vehicle detail was not included in this Python result.");
+      $("vehicleFuelTable").innerHTML = renderEmptyTable(
+        ["Vehicle", "Tank Capacity", "Fuel Used", "Fuel Remaining", "Fuel Feasibility"],
+        "Per-vehicle fuel detail was not included in this Python result.");
     }
-
-    if (Array.isArray(result.vehicles) && result.vehicles.length) {
-      const rows = [["Vehicle", "Capacity", "Trips", "Distance", "Average speed", "Fuel used", "Fuel remaining"]];
-      for (const vehicle of result.vehicles) {
-        rows.push([
-          `V${vehicle.id} · ${vehicle.label || vehicle.type}`,
-          `${number(vehicle.capacity_packs)} packs`,
-          number(vehicle.trips),
-          `${vehicle.distance_km.toFixed(2)} km`,
-          vehicle.average_speed_kph === null ? "—" : `${vehicle.average_speed_kph.toFixed(1)} km/h`,
-          `${vehicle.fuel_used_l.toFixed(2)} L`,
-          `${vehicle.remaining_fuel_l.toFixed(2)} L${vehicle.fuel_feasible === false ? " · insufficient" : ""}`,
-        ]);
-      }
-      $("vehicleTable").innerHTML = rows.map((row, index) =>
-        `<tr>${row.map((cell, col) =>
-          index === 0 ? `<th>${esc(cell)}</th>` : `<td>${esc(cell)}</td>`).join("")}</tr>`).join("");
-      $("vehicleMetrics").hidden = false;
+    if (!travel) {
+      $("panel-vehicles").querySelector(".hint").textContent =
+        "Trips come from Python departures. Flat mode omits per-vehicle travel and fuel estimates.";
     }
+    $("vehicleMetrics").hidden = false;
+    $("vehicleFuelMetrics").hidden = false;
 
     $("centerHint").textContent = `${number(result.destinations.length)} receiving point(s) · unreachable sites remain unmet`;
     const rows = [["Receiving center / location", "Demand", "Delivered", "Remaining", "Served"]];
@@ -193,14 +415,18 @@
       [`${served} of demand satisfied`, `${number(result.delivered)} of ${number(result.demand)} requested packs were delivered.`],
       [`${number(result.unmet)} packs unmet`, result.unreachable_demand > 0
         ? `${number(result.unreachable_demand)} packs of demand were unreachable.` : "This is the remaining demand reported by Python."],
-      [`${number(result.trips)} trips dispatched`, `Fleet: ${result.fleet} ${result.vehicle}${result.fleet === 1 ? "" : "s"}.`],
+      [`${number(result.trips)} trips dispatched`, `Fleet: ${vehicleDisplay}.`],
       [result.delivered > result.stock ? "Delivered exceeds stock" : `${number(result.stock - result.delivered)} packs unused`,
         `Python returned ${number(result.stock)} packs of available supply.`],
     ];
     $("findings").innerHTML = findings.map(([title, detail]) => `<li><b>${esc(title)}</b><span>${esc(detail)}</span></li>`).join("");
     $("assumptions").textContent = result.assumptions || "Metrics reflect the Python simulation response and its stated assumptions.";
-    $("resultBadge").hidden = false;
     $("resultContent").hidden = false;
+    activateResultTab("overview");
+    renderRouteMap(result, scenario);
+    $("downloadReport").disabled = false;
+    $("downloadReport").onclick = () => downloadRun(run, scenario.name);
+    window.lucide?.createIcons?.();
   }
 
   try {
