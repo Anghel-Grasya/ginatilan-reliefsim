@@ -100,6 +100,19 @@
     const strategy = result.strategy === "nearest" ? "Closest-first" : result.strategy === "priority" ? "Highest-need-first" : result.strategy;
     const fuelInfeasible = result.travel?.fuel_feasible === false
       || (Array.isArray(result.vehicles) && result.vehicles.some(vehicle => vehicle.fuel_feasible === false));
+    const bannerMetrics = [
+      ["Delivered", `${number(result.delivered)} packs`],
+      ["Unmet demand", `${number(result.unmet)} packs`],
+      ...(result.travel ? [["Fuel used", `${result.travel.fuel_l.toFixed(2)} L`]] : []),
+    ];
+    $("deliveryBanner").classList.toggle("fuel-infeasible", fuelInfeasible);
+    $("deliveryBanner").innerHTML = `<div class="completion-banner-copy">
+      <span class="completion-icon" aria-hidden="true">${fuelInfeasible ? "!" : "✓"}</span>
+      <div><h2>${fuelInfeasible ? "Fuel feasibility warning" : "Simulation run completed"}</h2>
+      <p>Python delivered ${number(result.delivered)} of ${number(result.demand)} requested food packs; ${number(result.unmet)} remain unmet.</p></div>
+    </div><div class="completion-metrics">${bannerMetrics.map(([label, value]) =>
+      `<div><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join("")}</div>`;
+    $("deliveryBanner").hidden = false;
     if (fuelInfeasible) {
       $("fuelFeasibilityWarning").hidden = false;
       $("resultBadge").textContent = "NOT FUEL-FEASIBLE";

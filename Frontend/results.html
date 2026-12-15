@@ -42,8 +42,14 @@
     </div>
 </details></div>
     </div>
-    <h1>Simulation Results</h1><span class="badge" id="resultBadge" hidden>PYTHON RUN</span>
-    <p class="subtitle">Performance and outcomes of the completed relief distribution run.</p>
+    <section class="results-heading" aria-labelledby="resultsTitle">
+      <div>
+        <p class="results-eyebrow"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i> SIMULATION REPORT</p>
+        <h1 id="resultsTitle">Simulation Results</h1>
+        <p class="subtitle">Delivery outcomes, travel performance, and resource use for this scenario.</p>
+      </div>
+      <span class="badge" id="resultBadge" hidden>RUN COMPLETED</span>
+    </section>
     <section class="card fuel-feasibility-warning" id="fuelFeasibilityWarning" role="alert" hidden>
       <h2>NOT FUEL-FEASIBLE</h2>
       <p>This model run exceeds vehicle tank capacity. Its delivery totals are not a valid completed real-world delivery.</p>
@@ -61,9 +67,10 @@
     </section>
 
     <div id="resultContent" hidden>
-      <div class="card summary" id="summary"></div>
+      <section class="card summary" id="summary" aria-label="Scenario summary"></section>
+      <section class="completion-banner" id="deliveryBanner" aria-live="polite" hidden></section>
       <div class="storage-note">Run data is kept in this browser tab for the current session.</div>
-      <div class="stats" id="stats"></div>
+      <div class="stats" id="stats" role="group" aria-label="Delivery outcome summary"></div>
 
       <section class="card" id="travelMetrics" aria-labelledby="travelHeading" hidden>
         <h3 id="travelHeading">Terrain-aware travel estimates</h3>
@@ -71,22 +78,29 @@
         <p class="hint">The totals cover driving on all dispatched trips, including empty returns. <a href="/docs/TERRAIN_SPEED_FUEL.md">Model assumptions and formulas</a></p>
       </section>
 
-      <section class="card" id="vehicleMetrics" aria-labelledby="vehicleMetricsHeading" hidden>
-        <h3 id="vehicleMetricsHeading">Individual Vehicle Performance</h3>
-        <div class="table-wrap"><table id="vehicleTable"></table></div>
-      </section>
-
-      <div class="two">
-        <div class="card"><h3>Deliveries by Receiving Center</h3>
-          <div class="hint" id="centerHint"></div><div class="table-wrap"><table id="centerTable"></table></div></div>
-        <div class="card"><h3>Cumulative Deliveries Over Time</h3>
-          <div class="hint" id="chartHint"></div><div id="chart" class="chart"></div></div>
+      <div class="two results-layout">
+        <div class="results-primary">
+          <section class="card results-section" aria-labelledby="centerHeading">
+            <h3 id="centerHeading">Deliveries by Receiving Center</h3>
+            <div class="hint" id="centerHint"></div>
+            <div class="table-wrap"><table id="centerTable"></table></div>
+          </section>
+          <details class="card findings-card" open>
+            <summary class="disclosure-heading"><span><strong>Key Findings</strong><small>Quick summary of this run</small></span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+            <ul class="findings" id="findings"></ul>
+          </details>
+        </div>
+        <div class="results-support">
+          <section class="card results-section" aria-labelledby="chartHeading">
+            <h3 id="chartHeading">Cumulative Deliveries Over Time</h3>
+            <div class="hint" id="chartHint"></div><div id="chart" class="chart"></div>
+          </section>
+          <section class="card results-section" id="vehicleMetrics" aria-labelledby="vehicleMetricsHeading" hidden>
+            <h3 id="vehicleMetricsHeading">Individual Vehicle Performance</h3>
+            <div class="table-wrap"><table id="vehicleTable"></table></div>
+          </section>
+        </div>
       </div>
-
-      <details class="card findings-card" open>
-        <summary class="disclosure-heading"><span><strong>Key Findings</strong><small>Quick summary of this run</small></span><span class="disclosure-icon" aria-hidden="true"></span></summary>
-        <ul class="findings" id="findings"></ul>
-      </details>
 
       <section class="card events-card">
         <div class="section-heading">
