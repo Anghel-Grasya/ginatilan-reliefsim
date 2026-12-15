@@ -149,3 +149,121 @@ export function buildVegetation(grid, image, points, edges, footprints, sample, 
   trunk.name = 'Illustrative tree trunks';
   return {meshes: [canopy, trunk], count: sites.length};
 }
+
+// Subtle, neutral grain under magnification. Hardware mipmaps average it out
+// at map scales. This never changes terrain heights, land cover or route geometry.
+function addSurfaceGrain(meshes) {
+  const pixels = new Uint8Array(256 * 256);
+  let seed = 13;
+  for (let i = 0; i < pixels.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    pixels[i] = seed >>> 24;
+  }
+  const grain = new THREE.DataTexture(pixels, 256, 256, THREE.RedFormat);
+  grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
+  grain.magFilter = THREE.LinearFilter;
+  grain.minFilter = THREE.LinearMipmapLinearFilter;
+  grain.generateMipmaps = true;
+  grain.needsUpdate = true;
+  for (const mesh of meshes) {
+    mesh.material.onBeforeCompile = shader => {
+      shader.uniforms.surfaceGrain = {value: grain};
+      shader.vertexShader = 'varying vec2 ground;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\n ground = position.xz;');
+      shader.fragmentShader = 'uniform sampler2D surfaceGrain; varying vec2 ground;\n' +
+        shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          float fine = texture2D(surfaceGrain, ground / 48.).r - .5;
+          float broad = texture2D(surfaceGrain, ground / 390.).r - .5;
+          diffuseColor.rgb *= 1. + .28 * fine + .14 * broad;`);
+    };
+  }
+}
+
+// Live playback only. Light the source grid in metres without changing a vertex or UV.
+export function lightLandscape(view) {
+  const {scene, sun, grid, terrainMesh, span, center} = view;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(60000, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false,
+      vertexShader: `
+        varying vec3 ray;
+        void main() {
+          ray = position;
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.);
+        }`,
+      fragmentShader: `
+        varying vec3 ray;
+        void main() {
+          vec3 d = normalize(ray);
+          float t = smoothstep(0., 0.34, d.y);
+          vec3 sky = mix(vec3(.539,.716,.753), vec3(.078,.32,.59), pow(t,.48));
+          float glow = pow(max(0.,dot(d,normalize(vec3(-.65,.28,-.7)))),9.);
+          sky += vec3(.48,.29,.10)*glow*smoothstep(0.,.17,d.y);
+          gl_FragColor = vec4(sky,1.);
+          #include <colorspace_fragment>
+        }`,
+    }));
+  sky.frustumCulled = false;
+  sky.renderOrder = -10;
+  scene.add(sky);
+  scene.fog = new THREE.Fog('#c2dce1', 1000, 20000);
+  scene.children.find(light => light.isHemisphereLight).intensity = 1.35;
+  sun.color.set('#fff0ce');
+  sun.intensity = 3.65;
+  sun.position.copy(sun.target.position).add(new THREE.Vector3(-740, 630, -930));
+  if (!grid) return;
+  addSurfaceGrain([terrainMesh, ...view.roadLayer.children]);
+
+  // Ambient shading from nearby ridges, baked once. No displacement or synthetic hills.
+  const {width, height, heights} = grid;
+  const shade = terrainMesh.geometry.getAttribute('color');
+  const mapped = Boolean(view.context.texture);
+  for (let row = 0; row < height; row++) for (let col = 0; col < width; col++) {
+    const i = row * width + col, h = heights[i];
+    let shelter = 0;
+    for (const [u, v] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      let horizon = 0;
+      for (const step of [1, 3, 7, 15]) {
+        const x = col + u * step, z = row + v * step;
+        if (x < 0 || x >= width || z < 0 || z >= height) continue;
+        horizon = Math.max(horizon, (heights[z * width + x] - h) / (step * (u ? grid.dx : grid.dz)));
+      }
+      shelter += Math.atan(horizon);
+    }
+    const gain = Math.max(.48, 1 - shelter * .26);
+    if (mapped) shade.setXYZ(i, gain * 1.36, gain * 1.26, gain * 1.26);
+    else shade.setXYZ(i, gain * shade.getX(i), gain * shade.getY(i), gain * shade.getZ(i));
+  }
+  terrainMesh.material.vertexColors = true;
+  terrainMesh.material.needsUpdate = true;
+
+  // A dark, gridded survey base marks the extent of the available raster.
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(span * 12, span * 12),
+    new THREE.MeshBasicMaterial({color: '#123446'}));
+  base.rotation.x = -Math.PI / 2;
+  base.position.set(center.x, -46, center.z);
+  const lines = new THREE.GridHelper(40000, 80, '#598898', '#598898');
+  lines.material.transparent = true;
+  lines.material.opacity = .22;
+  lines.position.copy(base.position);
+  lines.position.y += 1;
+  scene.add(base, lines);
+  const edge = [], colors = [];
+  const positions = terrainMesh.geometry.getAttribute('position');
+  const rim = [];
+  for (let x = 0; x < width; x++) rim.push(x);
+  for (let z = 1; z < height; z++) rim.push(z * width + width - 1);
+  for (let x = width - 2; x >= 0; x--) rim.push((height - 1) * width + x);
+  for (let z = height - 2; z >= 0; z--) rim.push(z * width);
+  for (const [i, a] of rim.entries()) {
+    const b = rim[(i + 1) % rim.length];
+    for (const [id, top] of [[a,1],[a,0],[b,1],[a,0],[b,0],[b,1]]) {
+      edge.push(positions.getX(id), top ? heights[id] : -47, positions.getZ(id));
+      colors.push(...(top ? [.062,.124,.125] : [.009,.029,.05]));
+    }
+  }
+  const sides = new THREE.BufferGeometry();
+  sides.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3));
+  sides.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  terrainMesh.add(new THREE.Mesh(sides, new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide})));
+}
