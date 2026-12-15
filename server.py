@@ -1,5 +1,7 @@
 """Start with: python server.py — then open http://127.0.0.1:8000"""
 import csv
+import errno
+import socket
 import json
 import os
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -47,11 +49,34 @@ def lgu_folder():
     return private if private.is_dir() else ROOT / 'Ginatilan_LGU_Integration_Kit'
 
 
+class LocalThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = os.name != 'nt'
+
+    def server_bind(self):
+        if os.name == 'nt':
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 class Handler(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       '.js': 'text/javascript', '.mjs': 'text/javascript',
                       '.geojson': 'application/geo+json'}
     def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(ROOT),**kwargs)
+
+    def log_message(self, format, *args):
+        try:
+            super().log_message(format, *args)
+        except (BrokenPipeError, ValueError):
+            # A closed launcher console must not interrupt a local HTTP response.
+            pass
+
+    def end_headers(self):
+        path = unquote(self.path.partition('?')[0])
+        if self.command in ('GET', 'HEAD') and Path(path).suffix.lower() in {'.html', '.css', '.js', '.mjs'}:
+            # Revalidate frontend assets after a branch switch or update.
+            self.send_header('Cache-Control', 'no-cache')
+        super().end_headers()
 
     def send_head(self):
         raw_path, _, query = self.path.partition('?')
@@ -125,6 +150,17 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(status);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(body)
 
 if __name__=='__main__':
+    try:
+        httpd = LocalThreadingHTTPServer(('127.0.0.1', 8000), Handler)
+    except OSError as error:
+        if error.errno == errno.EADDRINUSE or getattr(error, 'winerror', None) == 10048:
+            raise SystemExit('Port 8000 is already in use; stop the existing server before retrying.') from error
+        raise
     print(f'Loaded {GRAPH.features} road features, {len(GRAPH.nodes)} nodes, {len(GRAPH.edges)} edges')
     print('Open http://127.0.0.1:8000 — press Ctrl+C to stop')
-    ThreadingHTTPServer(('127.0.0.1',8000),Handler).serve_forever()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()

@@ -61,7 +61,9 @@
       return;
     }
     $("comparisonContent").hidden = false;
-    for (const [id, selected] of [["selA", 0], ["selB", 1]]) {
+    const requested = Number(new URLSearchParams(location.search).get("run"));
+    const other = Number.isInteger(requested) && requested > 0 && requested < runs.length ? requested : 1;
+    for (const [id, selected] of [["selA", 0], ["selB", other]]) {
       $(id).innerHTML = runs.map((run, index) => `<option value="${index}" ${selected === index ? "selected" : ""}>${esc(label(run, index))}</option>`).join("");
       $(id).addEventListener("change", update);
     }

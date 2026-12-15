@@ -6,6 +6,7 @@ import {buildVegetation} from './landscape.js';
 
 const vector = coordinates => new THREE.Vector3(...coordinates);
 const ROAD_LIFT = 0.9;
+const SITE_RADIUS = 34, SITE_STROKE = 7;
 const ROAD_CASING = '#46413a';
 const WHEEL_X = 5.2, AXLE_Z = 8;
 
@@ -188,6 +189,10 @@ export class GISScene {
       const pickOnRelease = this.down && event.isPrimary && event.button === this.down[2] && !moved(event);
       this.down = null;
       if (!pickOnRelease) return;
+      if (event.button === 2) {
+        const marker = this.pickSite(event.clientX, event.clientY);
+        if (marker) return marker.onContext();
+      }
       const selection = this.pick(event.clientX, event.clientY);
       if (event.button === 2) {
         if (selection) this.onContextPick(selection);
@@ -517,11 +522,11 @@ export class GISScene {
       const elevation = this.sampleLocal(x, z);
       const perimeter = Array.from({length: 24}, (_, i) => {
         const angle = i / 24 * Math.PI * 2;
-        return [x + 34 * Math.cos(angle), 0, z + 34 * Math.sin(angle)];
+        return [x + SITE_RADIUS * Math.cos(angle), 0, z + SITE_RADIUS * Math.sin(angle)];
       });
       const segments = perimeter.map((at, i) => [at, perimeter[(i + 1) % perimeter.length]]);
       // Keep the marker open so a parked truck can occupy the actual connected node.
-      this.facilities.add(new THREE.Mesh(ribbonGeometry(segments, 7, this.grid), roadMaterial(color, 5)));
+      this.facilities.add(new THREE.Mesh(ribbonGeometry(segments, SITE_STROKE, this.grid), roadMaterial(color, 5)));
       const label = this.addLabel(name, new THREE.Vector3(x, elevation + 72, z), 'facility-label', true, onSelect, onContext);
       label.element.style.setProperty('--facility-color', color);
       if (shortName) {
@@ -600,8 +605,13 @@ export class GISScene {
   followVehicle(id) {
     if (!this.vehicles.has(id)) return;
     this.cameraMotion = null;
+    if (this.view !== 'follow') {
+      this.controls.update();
+      this.followSnapshot = {...this.cameraPose(), view: this.view};
+    }
     this.followed = id;
     this.view = 'follow';
+    this.onFollowChange?.(true);
     this.controls.enabled = false;
     this.camera.zoom = Math.min(85, this.fittedHalfHeight / 148);
     this.camera.updateProjectionMatrix();
@@ -624,7 +634,25 @@ export class GISScene {
     this.camera.lookAt(target);
   }
 
+  stopFollowing() {
+    if (this.view !== 'follow') return;
+    const snapshot = this.followSnapshot;
+    this.followSnapshot = null;
+    this.followed = null;
+    this.controls.enabled = true;
+    this.view = snapshot.view;
+    this.camera.position.copy(snapshot.position);
+    this.controls.target.copy(snapshot.target);
+    this.camera.zoom = snapshot.zoom;
+    this.camera.updateProjectionMatrix();
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
+    this.onFollowChange?.(false);
+    this.requestRender();
+  }
+
   freeOrbit() {
+    this.stopFollowing();
     this.cameraMotion = null;
     this.view = 'orbit';
     this.followed = null;
@@ -648,7 +676,7 @@ export class GISScene {
     element.className = `scene-label ${className}`;
     element.textContent = text;
     this.labelLayer.append(element);
-    const label = {element, position, facility};
+    const label = {element, position, facility, onContext};
     this.labels.push(label);
     return label;
   }
@@ -700,6 +728,8 @@ export class GISScene {
     this.cameraMotion = null;
     this.controls.enabled = true;
     this.followed = null;
+    this.followSnapshot = null;
+    this.onFollowChange?.(false);
     this.controls.reset();
     this.controls.target.copy(this.center);
     const offset = mode === 'top' ? new THREE.Vector3(0, 2, 0.000001)
@@ -787,6 +817,27 @@ export class GISScene {
     const rect = this.canvas.getBoundingClientRect();
     const [x, y] = this.projectRoadPoint(this.points[node], rect);
     return [rect.left + x, rect.top + y];
+  }
+
+  // The 2D site rings sit on the canvas below the clickable name buttons.
+  pickSite(clientX, clientY) {
+    if (!this.camera.isOrthographicCamera || !this.facilities.visible) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const scale = rect.height * this.camera.zoom / (this.camera.top - this.camera.bottom);
+    let distance = Math.max(5, (SITE_RADIUS + SITE_STROKE / 2) * scale);
+    let nearest = null;
+    for (const label of this.labels) {
+      if (!label.facility || !label.onContext || label.element.hidden) continue;
+      const point = label.position.clone().project(this.camera);
+      const x = rect.left + (1 + point.x) * rect.width / 2;
+      const y = rect.top + (1 - point.y) * rect.height / 2;
+      const offset = Math.hypot(clientX - x, clientY - y);
+      if (offset <= distance) {
+        nearest = label;
+        distance = offset;
+      }
+    }
+    return nearest;
   }
 
   pick(clientX, clientY) {

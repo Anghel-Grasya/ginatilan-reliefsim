@@ -623,3 +623,7 @@ html[data-theme="light"] .scenario-list button:first-child { border-color: var(-
     .panel-header { flex-wrap: wrap; gap: 6px 12px; }
     .simulations-panel td { overflow-wrap: anywhere; }
 }
+
+#latestRunNote { margin: 12px 0 0; color: var(--color-muted); font-size: 13px; }
+.simulations-panel td { overflow-wrap: anywhere; }
+.simulations-panel td a { color: var(--color-accent-bright); }

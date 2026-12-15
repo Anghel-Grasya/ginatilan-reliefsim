@@ -33,7 +33,14 @@
   <main class="main">
     <div class="topbar">
       <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
-      <div class="topbar-copy"><span>Results › Scenario Comparison</span><span>Project Team</span></div>
+      <div class="topbar-copy"><span>Results › Scenario Comparison</span><details class="project-menu">
+    <summary aria-label="Project Team"><span>Project Team</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+    <div class="project-info">
+        <strong>Ginatilan ReliefSim 3D</strong>
+        <p>Academic project for relief distribution and road access planning in Ginatilan, Cebu.</p>
+        <a href="/Frontend/about.html#team-title">Project team and roles</a>
+    </div>
+</details></div>
     </div>
     <h1>Scenario Comparison</h1>
     <p class="subtitle">Compare independently completed Python runs from this browser tab.</p>
@@ -45,20 +52,20 @@
       <a class="btn primary" href="simulationSetup/simulation.html">Run a Simulation</a>
     </section>
     <section id="comparisonContent" hidden>
-      <div class="card">
+      <div class="card comparison-picker">
         <div class="runs">
-          <label><span class="hint teal">SIMULATION RUN A</span><select id="selA"></select></label>
-          <label><span class="hint purple">SIMULATION RUN B</span><select id="selB"></select></label>
+          <label class="run-picker"><span class="run-picker-label teal">SIMULATION RUN A</span><select id="selA" aria-label="Simulation run A"></select></label>
+          <label class="run-picker"><span class="run-picker-label purple">SIMULATION RUN B</span><select id="selB" aria-label="Simulation run B"></select></label>
         </div>
       </div>
-      <div class="two">
-        <div class="card"><h3>Performance Comparison</h3><div class="table-wrap"><table id="perf"></table></div></div>
-        <div class="card"><h3>Cumulative Deliveries Over Time</h3>
+      <div class="two comparison-grid">
+        <div class="card comparison-panel performance-panel"><h3>Performance Comparison</h3><div class="table-wrap"><table id="perf"></table></div></div>
+        <div class="card comparison-panel chart-panel"><h3>Cumulative Deliveries Over Time</h3>
           <div class="hint" id="chartHint"></div><div id="chart" class="chart"></div>
           <div class="hint"><span class="teal">— Run A</span> &nbsp; <span class="purple">┅ Run B</span></div></div>
       </div>
-      <div class="card"><h3>Receiving Point Outcomes</h3><div class="table-wrap"><table id="centers"></table></div></div>
-      <div class="card"><h3>Observed Difference</h3><p id="diffText" class="hint"></p></div>
+      <div class="card comparison-panel outcomes-panel"><h3>Receiving Point Outcomes</h3><div class="table-wrap"><table id="centers"></table></div></div>
+      <div class="card comparison-panel difference-panel"><h3>Observed Difference</h3><p id="diffText" class="hint"></p></div>
     </section>
     <div class="actions">
       <a class="btn" href="results.html">← Back to Results</a>

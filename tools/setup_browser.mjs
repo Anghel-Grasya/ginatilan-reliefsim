@@ -69,7 +69,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await screenshot('dashboard-hotfix.png');
 
   await call('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
-  await waitFor('window.innerWidth === 390');
+  await waitFor("window.innerWidth === 390 && document.getElementById('sidebar').inert");
   assert.ok(await evaluate('document.documentElement.scrollWidth === 390'));
   await click('.menu-toggle');
   assert.ok(await evaluate('document.body.classList.contains("nav-open")'));
@@ -94,6 +94,8 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await waitFor(`location.pathname === '${setupPath}' && (${setupReady})`);
   assert.match(await read('mapStatus'), /road features.*Choose warehouse and receiving points/);
   assert.equal(await read('summaryWarehouse'), 'Choose in GIS');
+  assert.equal(await read('planShortfall'), 'Choose receivers');
+  assert.match(await read('planAccess'), /Choose a depot/);
   await assertStep(0, false);
   assert.deepEqual(await progress(), ['active', 'upcoming', 'upcoming', 'upcoming']);
   assert.equal(await read('conditionHelp'), missingClosures);
@@ -223,6 +225,45 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await click("[data-map-mode='end']");
   await mapClick(locations[1]);
   await waitFor("window.ReliefSimSimulationState.getState().gisSelection.end !== null");
+  // Change an actual GIS field, then review supply and fleet assumptions before blocking roads.
+  await click('#gisReceiversSummary');
+  await click('#receiverList .location-editor summary');
+  await evaluate(`(() => {
+    const field = document.querySelector('#receiverList input[type=number]');
+    field.value = '125';
+    field.dispatchEvent(new Event('input', {bubbles: true}));
+  })()`);
+  await click("a[href='../simulationSetup/simulation.html']:not(.sidebar a)");
+  await waitFor("document.getElementById('planAccess')?.textContent.includes('1 reachable')");
+  assert.equal(await read('planDemand'), '125 packs');
+  assert.equal(await read('planShortfall'), '69 packs');
+  const openRoute = await read('planRoutes');
+  assert.match(openRoute, /Planning receiver 1.*125 packs.*Reachable/);
+  await viewport(375, 812, true);
+  await selectStep(1);
+  await set('availablePacks', '');
+  assert.equal(await read('planShortfall'), 'Check supply');
+  await set('availablePacks', '130');
+  assert.equal(await read('planShortfall'), '0 packs');
+  await set('availablePacks', '0');
+  assert.equal(await read('planShortfall'), '125 packs');
+  await set('availablePacks', '56');
+  await click('#increaseFleet');
+  assert.equal(await read('planCapacity'), '90 packs');
+  await click('#decreaseFleet');
+  assert.equal(await read('planCapacity'), '60 packs');
+  await waitFor("document.getElementById('sidebar').getBoundingClientRect().right <= 1");
+  await click('.title a');
+  await waitFor("document.getElementById('summaryHeading').getBoundingClientRect().top < innerHeight");
+  assert.ok(await evaluate(`document.getElementById('summaryHeading').getBoundingClientRect().top >=
+    document.querySelector('.setup-navigation').getBoundingClientRect().bottom`));
+  await screenshot('preparedness-mobile.png', true);
+  await click('#reviewDisaster');
+  await assertStep(3);
+  assert.equal(await evaluate('ReliefSimSimulationState.getPreviewRuns().length'), 0);
+  await viewport(1366, 768);
+  await click('.summary a');
+  await waitFor("!!document.querySelector('[data-map-mode]:enabled')");
   await click("[data-map-mode='block']");
   await mapClick(locations[2]);
   await waitFor("window.ReliefSimSimulationState.getState().gisSelection.blocked.length === 1");
@@ -232,7 +273,10 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await waitFor("document.getElementById('mapStatus').textContent.includes('selected route')");
   assert.equal(await read('summaryWarehouse'), 'Planning depot 1');
   assert.equal(await read('summaryReceiver'), '1 selected in GIS');
-  assert.equal(await read('previewDemand'), '100 packs');
+  assert.equal(await read('previewDemand'), '125 packs');
+  await waitFor("document.getElementById('planAccess').textContent.includes('1 reachable')");
+  assert.equal(await read('planRoutes'), openRoute);
+  assert.equal(await read('planShortfall'), '69 packs');
   assert.equal(await evaluate("document.querySelector('.summary [data-node=warehouse]').textContent"), `Road node ${expected.start}`);
   assert.equal(await evaluate("document.querySelector('.summary [data-node=receiver]').textContent"), `Road node ${expected.end}`);
   assert.equal(await read('summaryClosures'), '1');
@@ -323,5 +367,25 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await waitFor('location.pathname.endsWith("/simulation.html") && document.getElementById("scenarioName")?.value === "Ginatilan road interruption"');
   assert.equal(await value('scenarioName'), 'Ginatilan road interruption');
   assert.equal(await evaluate('ReliefSimSimulationState.getPreviewRuns().length'), 2);
+  await call('Page.navigate', {url: new URL('/', baseUrl).href});
+  await waitFor("document.querySelectorAll('#recentSimulationBody a').length === 2");
+  assert.match(await read('latestRunNote'), /56 of 125 packs delivered.*69 unmet/);
+  assert.ok(await evaluate("ReliefSimSimulationState.getPreviewRuns().every(run => Number.isFinite(Date.parse(run.savedAt)))"));
+  await click('#recentSimulationBody tr:last-child a');
+  await waitFor("document.getElementById('comparisonContent')?.hidden === false");
+  assert.equal(await value('selB'), '1');
+  await click('.sidebar a[href="/Frontend/settings.html"]');
+  await waitFor("document.getElementById('resetAll') && document.readyState === 'complete'");
+  await click('[data-accent-option=ocean]');
+  await click('#resetAll');
+  await click('#cancelReset');
+  assert.equal(await evaluate('ReliefSimSimulationState.getPreviewRuns().length'), 2);
+  await click('#resetAll');
+  await click('#confirmReset');
+  assert.ok(await evaluate(`!ReliefSimSimulationState.hasSavedSetup() && !ReliefSimSimulationState.getPreviewRun()
+    && !ReliefSimSimulationState.getPreviewRuns().length && ReliefSimPreferences.read().accent === 'ocean'`));
+  await call('Page.navigate', {url: new URL('/', baseUrl).href});
+  await waitFor("document.getElementById('simulationRuns')?.textContent === '0'");
+  assert.ok(await evaluate("document.getElementById('loadScenarioBtn').hidden && document.documentElement.dataset.accent === 'ocean'"));
   return {dashboard, wizardSteps: panels, viewports: allWidths, gis: expected, runs, links};
 }

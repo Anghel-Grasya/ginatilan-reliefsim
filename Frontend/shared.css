@@ -31,6 +31,35 @@
     --chart-series-b: #b7a6ff;
 }
 
+html[data-accent="ocean"] {
+    --color-accent: #4f8fc9;
+    --color-accent-bright: #82b8e6;
+    --color-accent-ink: #081923;
+    --color-accent-soft: rgb(79 143 201 / 14%);
+    --chart-series-a: #72abd8;
+    --chart-series-b: #c1b5e7;
+}
+html[data-accent="lavender"] {
+    --color-accent: #8f7fc2;
+    --color-accent-bright: #b4a7e0;
+    --color-accent-ink: #171326;
+    --color-accent-soft: rgb(143 127 194 / 14%);
+    --chart-series-a: #ab9ce0;
+    --chart-series-b: #74c8b3;
+}
+html[data-accent="amber"] {
+    --color-accent: #bd9658;
+    --color-accent-bright: #dfbd7b;
+    --color-accent-ink: #21180d;
+    --color-accent-soft: rgb(189 150 88 / 14%);
+    --chart-series-a: #d7ad66;
+    --chart-series-b: #80c7b5;
+}
+
+html[data-theme="light"][data-accent="ocean"] { --color-accent: #236499; --color-accent-bright: #154f80; }
+html[data-theme="light"][data-accent="lavender"] { --color-accent: #7054a4; --color-accent-bright: #594187; }
+html[data-theme="light"][data-accent="amber"] { --color-accent: #905b09; --color-accent-bright: #704500; }
+html[data-theme="light"][data-accent] { --chart-series-a: var(--color-accent); }
 html[data-theme="light"] {
     color-scheme: light;
     --color-page: #f3f7f8;
@@ -421,4 +450,25 @@ html[data-motion="reduced"] *::after {
     .title h1 {
         font-size: 25px;
     }
+}
+
+.project-menu { position: relative; flex: none; margin-left: auto; }
+.project-menu summary {
+    display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer;
+    color: var(--color-nav-link); font-size: 13px; list-style: none;
+}
+.project-menu summary::-webkit-details-marker { display: none; }
+.project-menu .avatar { display: grid; place-items: center; color: var(--color-accent-ink); font-size: 11px; font-weight: 700; }
+.project-menu summary svg { width: 15px; height: 15px; }
+.project-menu[open] summary svg { transform: rotate(180deg); }
+.project-info {
+    position: absolute; z-index: 20; top: 100%; right: 0; width: min(280px, 85vw);
+    padding: 16px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-panel);
+    background: var(--color-panel); color: var(--color-text); box-shadow: 0 12px 28px #0003;
+    font-size: 13px; line-height: 1.5;
+}
+.project-info p { color: var(--color-muted); margin: 6px 0 10px; }
+.project-info a { color: var(--color-accent-bright); }
+@media (max-width: 540px) {
+    .project-menu .avatar + span, .project-menu .avatar ~ svg { display: none; }
 }

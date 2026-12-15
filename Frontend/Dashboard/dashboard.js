@@ -215,90 +215,48 @@ updateCards();
 // RECENT SIMULATIONS
 
 
-function loadRecent(){
+function loadRecent() {
+    const table = document.getElementById("recentSimulationBody");
+    const simulations = getRuns();
+    const note = document.getElementById("latestRunNote");
+    table.replaceChildren();
+    note.hidden = !simulations.length;
+    if (!simulations.length) {
+        const cell = table.insertRow().insertCell();
+        cell.colSpan = 4;
+        cell.textContent = "No completed simulation runs in this browser session.";
+        return;
+    }
 
-
-const table=
-document.getElementById("recentSimulationBody");
-
-
-if(!table)return;
-
-
-
-const simulations=getRuns();
-
-
-
-
-if(simulations.length===0){
-
-
-table.innerHTML=`
-
-<tr>
-
-<td colspan="4">No completed simulation runs in this browser session.</td>
-
-</tr>
-
-`;
-
-return;
-
+    const latest = simulations[0].result;
+    const blocked = latest.blocked?.length || 0;
+    note.textContent = `Latest run · ${latest.delivered} of ${latest.demand} packs delivered · ${latest.unmet} unmet`
+        + (blocked ? ` · ${blocked} blocked road link(s)` : "");
+    simulations.forEach(({scenario, result, savedAt}, index) => {
+        const row = table.insertRow();
+        const link = document.createElement("a");
+        link.href = index ? `/Frontend/comparison.html?run=${index}` : "/Frontend/results.html";
+        link.textContent = scenario.name;
+        link.title = index ? "Compare with the latest run" : "View latest results";
+        row.insertCell().append(link);
+        row.insertCell().textContent = strategyLabel(result.strategy);
+        const minutes = Number.isFinite(result.delivery_completed_min) && result.delivered > 0
+            ? ` · ${result.delivery_completed_min.toFixed(1)} min` : "";
+        row.insertCell().textContent = `${result.delivered} packs${minutes}`;
+        row.insertCell().textContent = savedAt && Number.isFinite(Date.parse(savedAt))
+            ? new Date(savedAt).toLocaleString("en-PH", {dateStyle: "medium", timeStyle: "short"})
+            : "This session";
+    });
 }
-
-
-
-
-
-table.textContent="";
-
-
-
-simulations.forEach(sim=>{
-
-
-const row=
-document.createElement("tr");
-
-
-
-const values=[
-sim.scenario.name,
-strategyLabel(sim.result.strategy),
-"Completed by Python",
-"Current browser session",
-];
-
-values.forEach(value=>{
-
-const cell=document.createElement("td");
-cell.textContent=String(value);
-row.appendChild(cell);
-
-});
-
-
-
-table.appendChild(row);
-
-
-});
-
-
-
-}
-
-
 
 loadRecent();
-
-
-
-
-
-
+window.addEventListener("pageshow", event => {
+    if (event.persisted) {
+        updateCards();
+        loadRecent();
+        updateResumeButton();
+    }
+});
 
 // CUSTOM SCENARIO
 

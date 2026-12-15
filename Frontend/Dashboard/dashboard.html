@@ -56,19 +56,14 @@ Dashboard
 </div>
 
 
-<div class="profile">
-
-<i data-lucide="bell"></i>
-
-<div class="avatar"></div>
-
-<span>
-Project Team
-</span>
-
-<i data-lucide="chevron-down"></i>
-
-</div>
+<details class="project-menu">
+    <summary aria-label="Project Team"><span class="avatar" aria-hidden="true">PT</span><span>Project Team</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+    <div class="project-info">
+        <strong>Ginatilan ReliefSim 3D</strong>
+        <p>Academic project for relief distribution and road access planning in Ginatilan, Cebu.</p>
+        <a href="/Frontend/about.html#team-title">Project team and roles</a>
+    </div>
+</details>
 
 
 </header>
@@ -318,7 +313,7 @@ Recent Simulations
 
 
 <a href="/Frontend/results.html">
-View All →
+Latest results →
 </a>
 
 
@@ -326,6 +321,7 @@ View All →
 
 
 
+<p id="latestRunNote" hidden></p>
 <table>
 
 
@@ -342,11 +338,11 @@ Strategy
 </th>
 
 <th>
-Outcome
+Delivery
 </th>
 
 <th>
-Record
+Run date
 </th>
 
 </tr>
