@@ -69,7 +69,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await click('[data-step="3"]');
   await waitFor("!document.getElementById('reviewSetup').hidden");
   await click('.actions a');
-  await waitFor("location.pathname.endsWith('/GIS/gis.html') && !document.getElementById('gisFit')?.disabled");
+  await waitFor("location.pathname.endsWith('/GIS/gis.html') && document.getElementById('gisFit')?.disabled === false");
   assert.equal(await read('gisScenarioName'), 'Multi-receiver Chrome check');
   assert.equal(await read('gisScenarioCondition'), 'Under Clearing');
   assert.equal(await read('gisScenarioSupply'), '300 packs in stock');
@@ -421,7 +421,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await click('#expandPlayback');
   await waitFor("!!document.querySelector('#liveRun .replay canvas')");
   await viewport(1280, 720);
-  await click('.sidebar a[href="../results.html"]');
+  await click('.sidebar a[href="/Frontend/results.html"]');
   await waitFor("location.pathname.endsWith('/results.html') && !document.getElementById('resultContent')?.hidden");
   const results = await read('centerTable');
   assert.match(results, /Planning receiver 3/);
@@ -452,7 +452,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await waitFor(`location.pathname === '${live}' && document.getElementById('playbackStatus')?.dataset.mode === 'ready'`);
   const isolated = await evaluate('window.ReliefSimSimulationState.getPreviewRun().result');
   assert.deepEqual([isolated.delivered, isolated.unmet, isolated.unreachable_demand, isolated.trips], [0, 215, 215, 0]);
-  await click('.sidebar a[href="../comparison.html"]');
+  await click('.sidebar a[href="/Frontend/comparison.html"]');
   await waitFor("document.getElementById('comparisonContent')?.hidden === false");
   assert.match(await read('perf'), /170/);
   assert.match(await read('centers'), /Upland planning stop/);

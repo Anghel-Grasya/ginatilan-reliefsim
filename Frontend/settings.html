@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · Ginatilan ReliefSim 3D</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="shared.css">
+  <link rel="stylesheet" href="settings.css">
+  <script defer src="../vendor/lucide.min.js"></script>
+  <script defer src="shared.js"></script>
+  <script defer src="settings.js"></script>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <a class="logo" href="/Frontend/Dashboard/dashboard.html" aria-label="Ginatilan ReliefSim 3D Dashboard">
+      <i data-lucide="map" aria-hidden="true"></i><div><h2>Ginatilan</h2><span>ReliefSim 3D</span></div>
+    </a>
+    <p class="menu-title">MAIN</p>
+    <nav aria-label="Main navigation">
+      <a href="/Frontend/Dashboard/dashboard.html"><i data-lucide="house" aria-hidden="true"></i>Dashboard</a>
+      <a href="/Frontend/simulationSetup/simulation.html"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Simulation Setup</a>
+      <a href="/Frontend/GIS/gis.html"><i data-lucide="map" aria-hidden="true"></i>GIS Road Network</a>
+      <a href="/Frontend/Live%20Simulation/live-simulation.html"><i data-lucide="circle-play" aria-hidden="true"></i>Live 3D Simulation</a>
+      <a href="/Frontend/results.html"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>Results</a>
+      <a href="/Frontend/comparison.html"><i data-lucide="layers" aria-hidden="true"></i>Scenario Comparison</a>
+    </nav>
+    <p class="menu-title system">SYSTEM</p>
+    <nav aria-label="System navigation">
+      <a href="/Frontend/about.html"><i data-lucide="info" aria-hidden="true"></i>About the Project</a>
+      <a href="/Frontend/settings.html" aria-current="page"><i data-lucide="settings" aria-hidden="true"></i>Settings</a>
+    </nav>
+  </aside>
+
+  <main class="content">
+    <header>
+      <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
+      <span class="page-name">Settings</span>
+    </header>
+
+    <section class="title">
+      <h1>Settings</h1>
+      <p>Preferences are saved in this browser.</p>
+    </section>
+
+    <section class="settings-list" aria-label="Application settings">
+      <article class="panel setting-card appearance-card">
+        <div class="setting-copy"><span class="setting-icon"><i data-lucide="sun-moon" aria-hidden="true"></i></span><div><h2>Appearance</h2><p>Choose the color theme used across the app.</p></div></div>
+        <fieldset class="theme-picker">
+          <legend>Color theme</legend>
+          <div class="theme-options">
+            <button class="theme-choice" type="button" data-theme-option="dark" aria-pressed="false">
+              <span class="theme-preview theme-preview-dark" aria-hidden="true"><span class="preview-sidebar"></span><span class="preview-main"><i></i><b></b><em></em><em></em></span></span>
+              <span class="theme-choice-copy"><strong>Dark</strong><small>Deep navy with teal accents</small></span>
+              <span class="theme-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+            <button class="theme-choice" type="button" data-theme-option="light" aria-pressed="false">
+              <span class="theme-preview theme-preview-light" aria-hidden="true"><span class="preview-sidebar"></span><span class="preview-main"><i></i><b></b><em></em><em></em></span></span>
+              <span class="theme-choice-copy"><strong>Light</strong><small>Soft neutral surfaces and teal accents</small></span>
+              <span class="theme-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+          </div>
+        </fieldset>
+      </article>
+
+      <article class="panel setting-card">
+        <div class="setting-copy"><span class="setting-icon"><i data-lucide="accessibility" aria-hidden="true"></i></span><div><h2>Motion</h2><p>Reduce transitions and animation across the interface.</p></div></div>
+        <label class="switch-row" for="reducedMotion"><span><strong>Reduce motion</strong><small>Shorten interface transitions. Vehicle speed is set in Live 3D.</small></span><input id="reducedMotion" type="checkbox" role="switch"></label>
+      </article>
+
+    </section>
+    <p class="settings-status" id="settingsStatus" role="status" aria-live="polite"></p>
+  </main>
+</div>
+</body>
+</html>
