@@ -3,11 +3,12 @@ import {loadReference, loadWorld} from "../../web/api.js";
 import {ROAD_STYLES} from "../../web/geo.mjs";
 import {loadLandscape} from "../../web/landscape.js";
 import {GISScene} from "../../web/scene.js";
-import {activeDepotName, candidateName, matchesPlan, previewRoutes, receiverName, runGISPlan, VEHICLE_SPEED_KPH} from "../gis-planning.js";
+import {activeDepotName, candidateName, matchesPlan, previewRoutes, receiverName, runGISPlan} from "../gis-planning.js";
 
 const $ = id => document.getElementById(id);
 const store = window.ReliefSimSimulationState;
 const modes = [...document.querySelectorAll("[data-map-mode]")];
+const contexts = document.querySelectorAll(".planning-section");
 const viewButtons = [...document.querySelectorAll("[data-gis-view]")];
 const color = {depot: "#8fbcff", candidate: "#c1e6ff", receiver: "#ffd278", disconnected: "#ff7d92", reference: "#c5a9ff"};
 const text = (id, value) => { $(id).textContent = value; };
@@ -21,6 +22,7 @@ let mode = "start", view = "roads", viewRequest = 0;
 let mapAssets, assetRequest;
 let revision = 0, running = false, requestFailed = false, referenceSites = [];
 let inspectedItem = null;
+let popover = null, contextPoint = null;
 const invalidDemandDrafts = new Map();
 const demandError = "Enter a whole number from 0 to 100,000.";
 const coordinate = ([lon, lat]) => `${lat.toFixed(5)}° N, ${lon.toFixed(5)}° E`;
@@ -35,10 +37,11 @@ function renderScenario(state) {
     $("scenarioCondition").value = state.roadCondition;
     text("gisScenarioName", state.scenarioName.trim() || "GIS planning scenario");
     text("gisScenarioCondition", state.roadCondition);
-    text("gisScenarioFleet", `${Math.min(state.vehicleCount, 10)} × ${state.vehicleType} · ${state.capacityPerVehicle} packs each`);
+    const profile = store.getVehicleProfile(state);
+    text("gisScenarioFleet", `${state.vehicleCount} × ${profile.label} · ${state.capacityPerVehicle} packs each`);
     text("gisScenarioStrategy", state.strategy);
     text("gisScenarioSupply", `${number(state.availablePacks)} packs in stock`);
-    const speed = VEHICLE_SPEED_KPH[state.vehicleType.toLowerCase()];
+    const speed = profile.speedKph;
     text("gisTravelAssumption", state.terrainModel
         ? "Terrain-aware estimates use road class and grade. Driving time excludes handling."
         : `Travel estimates use ${speed} km/h and exclude handling time.`);
@@ -64,25 +67,31 @@ function renderMapInstructions() {
     text("mapInstructions", `${modeHelp[mode]} Drag to pan and scroll to zoom.`);
 }
 
-function selectRow(id) {
-    const row = $(id);
-    if (!row) return;
-    const panel = row.closest("details");
-    if (panel) panel.open = true;
-    const editor = row.querySelector("details");
-    if (editor) editor.open = true;
-    row.focus({preventScroll: true});
-    row.scrollIntoView({block: "nearest"});
+function showContext(kind) {
+    inspectedItem = null;
+    $("gisContext").value = kind;
+    $("gisItemPanel").hidden = true;
+    for (const section of contexts) {
+        const active = section.dataset.context === kind;
+        section.hidden = !active;
+        section.open = active;
+        if (active) section.scrollTop = 0;
+        section.querySelector('[aria-current="true"]')?.removeAttribute("aria-current");
+        for (const editor of section.querySelectorAll(".location-editor[open]")) editor.open = false;
+    }
 }
 
-function showItemDetails(title, rows, label, onClick) {
-    text("gisItemHeading", title);
-    const entries = rows.map(([term, value]) => {
+function detailEntries(rows) {
+    return rows.map(([term, value]) => {
         const entry = makeElement("div");
         entry.append(makeElement("dt", term), makeElement("dd", value));
         return entry;
     });
-    $("gisItemDetails").replaceChildren(...entries);
+}
+
+function showItemDetails(title, rows, label, onClick) {
+    text("gisItemHeading", title);
+    $("gisItemDetails").replaceChildren(...detailEntries(rows));
     const button = $("gisItemAction");
     button.hidden = !onClick;
     button.textContent = label ?? "";
@@ -91,7 +100,6 @@ function showItemDetails(title, rows, label, onClick) {
 }
 
 function renderItemDetails() {
-    $("gisItemPanel").hidden = true;
     if (!inspectedItem) return;
     const {kind, key} = inspectedItem;
     if (kind === "road") {
@@ -100,24 +108,31 @@ function renderItemDetails() {
             ["Road class", world.edges[key][3]],
             ["Status", blocked ? "Hypothetical closure" : "Open"],
         ], blocked ? "Reopen road" : "Block road", () => toggleClosure(key));
+        text("lastRoadClass", world.edges[key][3]);
         return;
     }
 
     const row = $(kind + "-" + key);
     if (!row) {
         inspectedItem = null;
+        $("gisItemPanel").hidden = true;
         return;
     }
+    row.setAttribute("aria-current", "true");
     if (kind === "reference") {
         const site = referenceSites[key];
         const notes = Array.from(row.querySelectorAll("small"), note => ["Reference detail", note.textContent]);
         showItemDetails(site.name, [["Site type", "2022 LGU reference"], ...notes]);
         return;
     }
-
     const sites = kind === "depot" ? selection.depotCandidates : selection.destinations;
     const index = sites.findIndex(site => site.node === key);
     const site = sites[index];
+    if (!site) {
+        inspectedItem = null;
+        $("gisItemPanel").hidden = true;
+        return;
+    }
     const rows = [
         ["Site type", kind === "receiver" ? "Illustrative receiver" :
             key === selection.start ? "Active dispatch depot" : "Alternative dispatch depot"],
@@ -138,33 +153,38 @@ function renderItemDetails() {
         if (run) rows.push(["Last matching run", number(run.delivered) + " delivered · " + number(run.unused_stock) + " left in stock"]);
     }
     const name = kind === "depot" ? candidateName(index, site) : receiverName(index, site);
-    showItemDetails(name, rows, "Edit " + kind, () => selectRow(row.id));
+    showItemDetails(name, rows, "Edit " + kind, () => inspectMapItem(kind, key));
 }
 
 function inspectMapItem(kind, key) {
+    showContext(kind);
     inspectedItem = {kind, key};
     renderItemDetails();
-    const heading = $("gisItemHeading");
-    heading.focus({preventScroll: true});
-    $("gisItemPanel").scrollIntoView({block: "nearest"});
+    const row = kind === "road" ? $("gisItemHeading") : $(kind + "-" + key);
+    if (!row) return;
+    const editor = row.querySelector(".location-editor");
+    if (editor) editor.open = true;
+    row.focus({preventScroll: true});
+    row.scrollIntoView({block: "nearest"});
+    row.closest(".planning-section")?.scrollIntoView({block: "nearest"});
 }
 
 function redrawMarkers() {
     const depots = selection.depotCandidates.map((site, index) => ({
         node: site.node, name: candidateName(index, site), shortName: site.node === selection.start ? "W" : `W${index + 1}`,
         color: site.node === selection.start ? color.depot : color.candidate,
-        onSelect: () => inspectMapItem("depot", site.node), onContext: () => inspectMapItem("depot", site.node),
+        onSelect: () => inspectMapItem("depot", site.node), onContext: () => openItemPopover("depot", site.node),
     }));
     const routes = routeByNode();
     const receivers = selection.destinations.map((site, index) => ({
         node: site.node, name: receiverName(index, site), shortName: `R${index + 1}`,
         color: routes.get(site.node)?.reachable === false ? color.disconnected : color.receiver,
-        onSelect: () => inspectMapItem("receiver", site.node), onContext: () => inspectMapItem("receiver", site.node),
+        onSelect: () => inspectMapItem("receiver", site.node), onContext: () => openItemPopover("receiver", site.node),
     }));
     const references = referenceSites.flatMap((site, index) => site.point ? [{
         node: site.node, point: site.point, name: `2022 · ${site.name}`, shortName: `L${index + 1}`,
         color: color.reference, onSelect: () => inspectMapItem("reference", index),
-        onContext: () => inspectMapItem("reference", index),
+        onContext: () => openItemPopover("reference", index),
     }] : []);
     scene.showSites([...depots, ...receivers, ...references]);
 }
@@ -189,6 +209,197 @@ function action(label, name, onClick) {
     button.onclick = onClick;
     return button;
 }
+
+function openItemPopover(kind, key) {
+    const map = $("map").getBoundingClientRect();
+    const x = contextPoint?.clientX ?? map.left + map.width / 2;
+    const y = contextPoint?.clientY ?? map.top + map.height / 2;
+    openPopover(kind, key, x, y);
+}
+
+function routeNote(node) {
+    const route = routeByNode().get(node);
+    const speed = store.getVehicleProfile().speedKph;
+    if (!route) return {message: requestFailed ? "Route check failed" : ready() ? "Checking Python route…"
+        : "Select an active dispatch depot", cls: ""};
+    if (!route.reachable) return {message: selection.blocked.length ? "Unreachable with current closures"
+        : "Unreachable on this road network", cls: "unreachable-route"};
+    const km = route.distance_m / 1000;
+    const minutes = route.outbound_travel_min ?? km / speed * 60;
+    return {message: `Reachable · ${km.toFixed(2)} km · about ${Math.ceil(minutes)} min one way`, cls: "reachable-route"};
+}
+
+function refreshPopoverRoute() {
+    if (!popover || popover.kind !== "receiver") return;
+    const note = $("mapPopover").querySelector(".popover-route");
+    if (!note) return;
+    const {message, cls} = routeNote(popover.key);
+    note.textContent = message;
+    note.className = `popover-route ${cls}`;
+    const result = new Map(recentResult()?.destinations.map(site => [site.node, site])).get(popover.key);
+    const last = $("mapPopover").querySelector(".popover-last");
+    if (last) last.textContent = result
+        ? `Last matching run · ${number(result.delivered)} delivered · ${number(result.unmet)} remaining` : "";
+}
+
+function closePopover() {
+    popover = null;
+    $("mapPopover").hidden = true;
+    $("mapPopover").replaceChildren();
+}
+
+function popoverContent() {
+    const {kind, key} = popover;
+    const box = makeElement("div", undefined, "popover-body");
+    const head = makeElement("header");
+    const close = makeElement("button", "×", "popover-close");
+    close.type = "button";
+    close.setAttribute("aria-label", "Close details");
+    close.onclick = closePopover;
+    const nameField = (site, fallback) => {
+        const label = makeElement("label", "Name");
+        const input = makeElement("input");
+        Object.assign(input, {type: "text", maxLength: 100, value: site.name || "", placeholder: fallback});
+        input.onchange = () => {
+            site.name = input.value.trim();
+            input.value = site.name;
+            saveSelection();
+            redrawMarkers();
+            renderRouteResults();
+            heading.textContent = site.name || fallback;
+        };
+        label.append(input);
+        return label;
+    };
+    let heading;
+    if (kind === "depot") {
+        const index = selection.depotCandidates.findIndex(site => site.node === key);
+        if (index < 0) return null;
+        const site = selection.depotCandidates[index];
+        const fallback = candidateName(index);
+        const active = key === selection.start;
+        heading = makeElement("strong", site.name || fallback);
+        head.append(heading, close);
+        box.append(head, makeElement("small", `${active ? "Active depot" : "Alternative depot"} · ${coordinate(world.nodes[key])}`),
+            nameField(site, fallback));
+        const actions = makeElement("div", undefined, "popover-actions");
+        if (!active) {
+            actions.append(action("Set active", `Set ${candidateName(index, site)} active`, () => {
+                closePopover();
+                activeDepot(key);
+            }), action("Remove", `Remove ${candidateName(index, site)}`, () => {
+                selection.depotCandidates.splice(index, 1);
+                saveSelection();
+                closePopover();
+                renderSites();
+                redrawMarkers();
+            }));
+        }
+        box.append(actions);
+    } else if (kind === "receiver") {
+        const index = selection.destinations.findIndex(site => site.node === key);
+        if (index < 0) return null;
+        const site = selection.destinations[index];
+        const fallback = receiverName(index);
+        heading = makeElement("strong", site.name || fallback);
+        head.append(heading, close);
+        box.append(head, makeElement("small", `Receiving center · ${coordinate(world.nodes[key])} · Illustrative site`),
+            nameField(site, fallback));
+        const label = makeElement("label", "Assumed packs");
+        const input = makeElement("input");
+        Object.assign(input, {type: "number", min: "0", max: "100000", step: "1", required: true, value: site.demand});
+        input.setAttribute("aria-label", `Assumed packs for ${receiverName(index, site)}`);
+        const error = makeElement("small", "", "popover-error");
+        input.oninput = () => {
+            const valid = input.validity.valid && Number.isInteger(input.valueAsNumber);
+            error.textContent = valid ? "" : "Enter a whole number from 0 to 100,000.";
+            if (valid) {
+                invalidDemandDrafts.delete(key);
+                if (site.demand !== input.valueAsNumber) {
+                    site.demand = input.valueAsNumber;
+                    saveSelection();
+                }
+            } else {
+                invalidDemandDrafts.set(key, input.value);
+            }
+            renderRouteResults();
+        };
+        label.append(input);
+        box.append(label, error, makeElement("small", "", "popover-route"), makeElement("small", "", "popover-last"),
+            (() => {
+                const actions = makeElement("div", undefined, "popover-actions");
+                actions.append(action("Remove", `Remove ${receiverName(index, site)}`, () => {
+                    selection.destinations.splice(index, 1);
+                    closePopover();
+                    recalculate();
+                }));
+                return actions;
+            })());
+    } else if (kind === "reference") {
+        const site = referenceSites[key];
+        if (!site) return null;
+        heading = makeElement("strong", site.name);
+        head.append(heading, close);
+        box.append(head, makeElement("small", "2022 LGU reference"),
+            makeElement("small", site.point ? coordinate(site.point) : "Missing source coordinates"),
+            makeElement("small", site.warning || (site.reachable
+                ? `Reachable from the reference depot · ${(site.distance_m / 1000).toFixed(2)} km`
+                : "Unreachable from the reference depot")));
+        if (site.needs_verification) box.append(makeElement("small", "Source name or address needs verification."));
+    } else if (kind === "road") {
+        const blocked = selection.blocked.includes(key);
+        heading = makeElement("strong", `Road link ${key}`);
+        head.append(heading, close);
+        box.append(head, makeElement("small", `Class · ${world.edges[key][3]}`),
+            makeElement("small", blocked ? "Status · Hypothetical closure" : "Status · Open"));
+        const actions = makeElement("div", undefined, "popover-actions");
+        actions.append(action(blocked ? "Reopen road" : "Block road", blocked ? `Reopen link ${key}` : `Block link ${key}`, () => {
+            closePopover();
+            toggleClosure(key);
+        }));
+        box.append(actions);
+    }
+    return box;
+}
+
+function renderPopover() {
+    const holder = $("mapPopover");
+    const content = popover && popoverContent();
+    if (!content) return closePopover();
+    holder.replaceChildren(content);
+    holder.hidden = false;
+    const map = $("map").getBoundingClientRect();
+    const pad = 8, gap = 14;
+    let left = popover.x - map.left + gap, top = popover.y - map.top + gap;
+    left = Math.max(pad, Math.min(left, map.width - holder.offsetWidth - pad));
+    if (top + holder.offsetHeight > map.height - pad) top = popover.y - map.top - holder.offsetHeight - gap;
+    top = Math.max(pad, Math.min(top, map.height - holder.offsetHeight - pad));
+    holder.style.left = `${left}px`;
+    holder.style.top = `${top}px`;
+    refreshPopoverRoute();
+}
+
+function openPopover(kind, key, x, y) {
+    popover = {kind, key, x, y};
+    renderPopover();
+    $("mapPopover").querySelector("input, button")?.focus({preventScroll: true});
+}
+
+const mapElement = $("map");
+// Capture the pointer before GISScene handles right-button picks; its callbacks omit the event.
+mapElement.addEventListener("pointerup", event => {
+    if (event.button === 2) contextPoint = {clientX: event.clientX, clientY: event.clientY};
+}, true);
+mapElement.addEventListener("contextmenu", event => {
+    event.preventDefault();
+    contextPoint = {clientX: event.clientX, clientY: event.clientY};
+}, true);
+document.addEventListener("keydown", event => { if (event.key === "Escape") closePopover(); });
+document.addEventListener("pointerdown", event => {
+    if (popover && !(event.target instanceof Element && event.target.closest("#mapPopover, .scene-label"))) {
+        closePopover();
+    }
+});
 
 function locationRow(id, site, name, badgeText, expanded) {
     const item = makeElement("li", undefined, "receiver-row");
@@ -238,9 +449,10 @@ function renderDepots() {
     if (!selection.depotCandidates.length) depotList.append(makeElement("li", "Choose a depot on the map."));
     for (const [index, site] of selection.depotCandidates.entries()) {
         const active = site.node === selection.start;
-        const {item} = locationRow(`depot-${site.node}`, site, candidateName(index), active ? "Active" : "Alternative", expanded);
+        const {item, fields} = locationRow(`depot-${site.node}`, site, candidateName(index), active ? "Active" : "Alternative", expanded);
         item.classList.toggle("active-depot", active);
-        item.append(makeElement("small", coordinate(world.nodes[site.node])));
+        fields.prepend(makeElement("small", `Road node ${site.node} · ${coordinate(world.nodes[site.node])}`));
+        if (active) fields.append(makeElement("dl", undefined, "item-details"));
         if (!active) {
             const controls = makeElement("div", undefined, "location-actions");
             controls.append(action("Set active", `Set ${candidateName(index, site)} active`, () => {
@@ -251,7 +463,7 @@ function renderDepots() {
                 saveSelection();
                 renderDepots();
                 redrawMarkers();
-                renderItemDetails();
+                renderRouteResults();
                 $("gisDepotsSummary").focus();
             }));
             item.append(controls);
@@ -271,7 +483,7 @@ function renderSites() {
         const {node, demand} = site;
         const name = receiverName(index, site);
         const {item, fields} = locationRow(`receiver-${node}`, site, receiverName(index), `${number(demand)} packs`, expanded);
-        fields.prepend(makeElement("small", `${coordinate(world.nodes[node])} · Illustrative site`));
+        fields.prepend(makeElement("small", `Road node ${node} · ${coordinate(world.nodes[node])} · Illustrative site`));
         const label = makeElement("label", "Assumed packs");
         const input = makeElement("input");
         Object.assign(input, {type: "number", min: "0", max: "100000", step: "1", required: true,
@@ -334,8 +546,20 @@ function renderRouteResults() {
         : total > 100000 ? "Total assumed demand must be 100,000 packs or less." : "");
     $("runGISPlan").disabled = running || !preview || !valid || total > 100000;
     const routes = routeByNode();
-    const results = new Map(recentResult()?.destinations.map(site => [site.node, site]));
-    const speed = VEHICLE_SPEED_KPH[store.getState().vehicleType.toLowerCase()];
+    const run = recentResult();
+    const results = new Map(run?.destinations.map(site => [site.node, site]));
+    const depotDetails = $("depotList").querySelector(".active-depot .item-details");
+    if (depotDetails) {
+        const state = store.getState();
+        const rows = [
+            ["Assumed stock", number(state.availablePacks) + " packs"],
+            ["Fleet capacity", number(state.fleetCapacity) + " packs per wave"],
+            ["Receivers", selection.destinations.map((dest, i) => receiverName(i, dest)).join(", ") || "None selected"],
+        ];
+        if (run) rows.push(["Last matching run", number(run.delivered) + " delivered · " + number(run.unused_stock) + " left in stock"]);
+        depotDetails.replaceChildren(...detailEntries(rows));
+    }
+    const speed = store.getVehicleProfile().speedKph;
     for (const {node, demand} of selection.destinations) {
         const row = $(`receiver-${node}`);
         row.querySelector(".location-badge").textContent = invalidDemandDrafts.has(node)
@@ -355,6 +579,7 @@ function renderRouteResults() {
             ? `Last matching run · ${number(result.delivered)} delivered · ${number(result.unmet)} remaining` : "";
     }
     renderItemDetails();
+    refreshPopoverRoute();
 }
 
 function setRouteStatus(message, warning = false) {
@@ -392,6 +617,7 @@ function renderClosures() {
 async function recalculate() {
     const ticket = ++revision;
     preview = null;
+    if (popover && popover.kind !== "receiver") closePopover();
     requestFailed = false;
     saveSelection();
     renderSites();
@@ -421,6 +647,7 @@ async function recalculate() {
 }
 
 function pick(hit) {
+    closePopover();
     if (!hit) {
         text("mapStatus", "No mapped road at that point. Zoom in and click an existing link.");
         return;
@@ -445,6 +672,7 @@ function pick(hit) {
         } else {
             saveSelection();
             renderDepots();
+            renderRouteResults();
             redrawMarkers();
             text("mapStatus", "Alternative saved. Choose Set active in Dispatch depots to route from it.");
         }
@@ -516,6 +744,8 @@ async function startRun() {
 
 function createScene() {
     const canvas = makeElement("canvas");
+    // The canvas handles taps on pointerup. Suppress the follow-up click after scrolling to the editor.
+    canvas.addEventListener("touchend", event => event.preventDefault(), {passive: false});
     canvas.setAttribute("aria-label", "North-up Ginatilan road network");
     const labels = makeElement("div", undefined, "gis-labels");
     labels.id = "sceneLabels";
@@ -573,7 +803,7 @@ async function initialize() {
         selection = store.getGISSelection(world);
         scene = createScene();
         scene.reportEmptyPicks = true;
-        scene.onContextPick = hit => inspectMapItem("road", hit.edge);
+        scene.onContextPick = hit => openItemPopover("road", hit.edge);
         scene.controls.enableRotate = false;
         scene.controls.mouseButtons.LEFT = scene.controls.mouseButtons.RIGHT;
         scene.controls.touches.ONE = TOUCH.PAN;
@@ -589,6 +819,7 @@ async function initialize() {
             $("roadLegend").append(chip);
         }
         for (const control of document.querySelectorAll("[data-map-control]")) control.disabled = false;
+        showContext("");
         showView("roads", "Map ready · north up.");
         setMode(mode);
         recalculate();
@@ -598,7 +829,7 @@ async function initialize() {
 }
 
 for (const button of modes) button.onclick = () => setMode(button.dataset.mapMode);
-document.querySelector(".map-next").onclick = () => $("gisRouteSummary").focus({preventScroll: true});
+document.querySelector(".map-next")?.addEventListener("click", () => $("gisRouteSummary").focus({preventScroll: true}));
 for (const button of viewButtons) button.onclick = () => switchView(button.dataset.gisView);
 $("gisZoomIn").onclick = () => scene.zoom(1.35);
 $("gisZoomOut").onclick = () => scene.zoom(1 / 1.35);
@@ -617,10 +848,20 @@ $("loadGisExample").onclick = () => {
 $("recalculateRoutes").onclick = recalculate;
 $("runGISPlan").onclick = startRun;
 $("loadReferenceSites").onclick = inspectReference;
+$("gisContext").onchange = event => {
+    const kind = event.currentTarget.value;
+    showContext(kind);
+    document.querySelector(".planning-section:not([hidden])")?.scrollIntoView({block: "nearest"});
+};
 $("scenarioCondition").onchange = event => store.updateRoadCondition(event.currentTarget.value);
 let travelState = store.getState();
 store.subscribe(state => {
-    const travelChanged = state.terrainModel !== travelState.terrainModel || state.vehicleType !== travelState.vehicleType;
+    const profile = store.getVehicleProfile(state);
+    const previousProfile = store.getVehicleProfile(travelState);
+    const travelChanged = state.terrainModel !== travelState.terrainModel
+        || state.vehicleType !== travelState.vehicleType || state.packKg !== travelState.packKg
+        || profile.payloadKg !== previousProfile.payloadKg || profile.speedKph !== previousProfile.speedKph
+        || profile.fuelLPer100Km !== previousProfile.fuelLPer100Km;
     travelState = state;
     renderScenario(state);
     if (travelChanged && selection) recalculate();

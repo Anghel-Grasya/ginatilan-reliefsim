@@ -76,7 +76,8 @@ export class Playback {
       return [vehicle.id, {...vehicle, status: 'Available', cargo: 0, loading: 0,
         destination: null, destinationId: null, leg: null, trip: null, liveFuelL: 0,
         liveFuelSpentL: 0, cumulativeFuelL: 0,
-        baseSpeedKph: BASE_SPEED_KPH[vehicle.type] ?? null,
+        baseSpeedKph: this.result.vehicle_profiles?.[vehicle.type]?.base_speed_kph
+          ?? BASE_SPEED_KPH[vehicle.type] ?? null,
         stationary: {x, z, heading: 0}}];
     }));
   }

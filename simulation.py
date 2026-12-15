@@ -5,6 +5,7 @@ Requires Python standard library only.
 import hashlib
 import json, math, heapq, pathlib
 from collections import defaultdict
+from decimal import Decimal
 
 from gis import validate_selection
 from terrain import fuel_litres, load_terrain
@@ -99,6 +100,34 @@ def _label(value, field):
     return value
 
 
+_CUSTOM_TANK_LITRES = {'truck': 160, 'car': 50, 'motorcycle': 12}
+
+
+def _custom_vehicle_profile(vehicle, request, pack_kg):
+    if not isinstance(request.get('vehicle_profile'), dict):
+        raise ValueError('Custom vehicles require vehicle_profile')
+    profile = request['vehicle_profile']
+    category = profile.get('category')
+    if category not in ('truck', 'car', 'motorcycle') or vehicle != f'custom_{category}':
+        raise ValueError('Custom vehicle category must match its vehicle ID')
+    label = _label(profile.get('label'), 'vehicle_profile.label')
+    payload = profile.get('payload_kg')
+    if type(payload) not in (int, float) or not pack_kg <= payload <= 100000:
+        raise ValueError('Custom payload must carry at least one pack and be at most 100,000 kg')
+    capacity = int(Decimal(str(payload)) // Decimal(str(pack_kg)))
+    speed = profile.get('base_speed_kph')
+    fuel = profile.get('fuel_l_per_100km')
+    if type(speed) not in (int, float) or not 1 <= speed <= 150:
+        raise ValueError('Custom vehicle speed must be from 1 to 150 km/h')
+    if type(fuel) not in (int, float) or not .1 <= fuel <= 100:
+        raise ValueError('Custom vehicle fuel use must be from 0.1 to 100 L/100 km')
+    return {
+        'label': label, 'capacity_packs': capacity, 'payload_kg': payload,
+        'base_speed_kph': speed, 'fuel_l_per_100km': fuel,
+        'tank_litres': _CUSTOM_TANK_LITRES[category], 'category': category,
+    }
+
+
 def _fixed_destinations(graph, request):
     if request.get('end') is not None:
         raise ValueError('Use destinations or end, not both')
@@ -187,20 +216,35 @@ def simulate(graph, req):
 
     vehicle = req.get('vehicle', 'truck')
     strategy = req.get('strategy', 'nearest')
-    if not isinstance(vehicle, str) or vehicle not in SPEED or strategy not in ('nearest', 'priority'):
+    if not isinstance(vehicle, str) or strategy not in ('nearest', 'priority'):
+        raise ValueError('Unknown vehicle/strategy')
+    custom_profile = None
+    if vehicle.startswith('custom_'):
+        custom_profile = _custom_vehicle_profile(vehicle, req, pack_kg)
+        capacity, speed = custom_profile['capacity_packs'], custom_profile['base_speed_kph']
+    elif vehicle in SPEED:
+        capacity, speed = CAPACITY[vehicle], SPEED[vehicle]
+    else:
         raise ValueError('Unknown vehicle/strategy')
 
     return run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand,
                         vehicle, strategy, include_playback, scenario,
-                        capacity=CAPACITY[vehicle], speed=SPEED[vehicle], terrain_model=terrain_model,
-                        pack_kg=pack_kg)
+                        capacity=capacity, speed=speed, terrain_model=terrain_model,
+                        pack_kg=pack_kg, custom_profile=custom_profile)
 
 
 def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand,
                  vehicle, strategy, include_playback, scenario, *, capacity, speed,
-                 pack_service=None, facility_source='synthetic', terrain_model=False, pack_kg=10):
+                 pack_service=None, facility_source='synthetic', terrain_model=False, pack_kg=10,
+                 custom_profile=None):
     """Dispatch validated inputs. A site without a graph node remains unmet."""
+    if capacity < 1:
+        raise ValueError('Vehicles must have capacity for at least one pack')
     destinations = [site.copy() for site in destinations]
+    payload_kg = custom_profile['payload_kg'] if custom_profile else None
+    fuel_rate = custom_profile['fuel_l_per_100km'] if custom_profile else None
+    label = custom_profile['label'] if custom_profile else VEHICLES[vehicle]['label']
+    tank = custom_profile['tank_litres'] if custom_profile else TANK_LITRES[vehicle]
     routes = {}
     profiles = {}
     terrain_routes = {}
@@ -214,7 +258,8 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
         if terrain is not None and route is not None:
             # Preview at rated capacity; actual dispatches recalculate the
             # profile with their individual load.
-            profile = terrain.profile(graph, route, vehicle, speed, capacity, capacity, pack_kg)
+            profile = terrain.profile(graph, route, vehicle, speed, capacity, capacity, pack_kg,
+                                      payload_kg=payload_kg)
             terrain_routes[destination['id']] = route
             profiles[destination['id']] = profile
             destination['outbound_travel_min'] = profile['outbound_cumulative_min'][-1]
@@ -262,11 +307,11 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
     vehicle_stats = [{
         'id': i + 1,
         'type': vehicle,
-        'label': VEHICLES[vehicle]['label'],
+        'label': label,
         'capacity_packs': capacity,
-        'tank_litres': TANK_LITRES[vehicle],
+        'tank_litres': tank,
         'fuel_used_l': 0.0,
-        'remaining_fuel_l': TANK_LITRES[vehicle],
+        'remaining_fuel_l': tank,
         'fuel_feasible': True,
         'distance_km': 0.0,
         'driving_min': 0.0,
@@ -297,9 +342,11 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
             travel = dest['distance_m'] / 1000 / speed * 60
             if terrain_model:
                 profile = terrain.profile(graph, terrain_routes[dest['id']], vehicle, speed,
-                                          packs=load, capacity=capacity, pack_kg=pack_kg)
+                                          packs=load, capacity=capacity, pack_kg=pack_kg,
+                                          payload_kg=payload_kg)
                 travel = profile['outbound_cumulative_min'][-1]
-                out, back = fuel_litres(vehicle, capacity, load, profile, pack_kg)
+                out, back = fuel_litres(vehicle, capacity, load, profile, pack_kg,
+                                        fuel_rate=fuel_rate, payload_kg=payload_kg)
                 outbound_fuel += out
                 return_fuel += back
                 driving_min += travel + profile['return_cumulative_min'][-1]
@@ -380,6 +427,8 @@ def run_dispatch(graph, start, blocked, stock, fleet_count, destinations, demand
               'base_speed_kph': profile['speed'], 'fuel_l_per_100km': FUEL_L_PER_100KM[key]}
         for key, profile in VEHICLES.items()
     }
+    if custom_profile:
+        result['vehicle_profiles'][vehicle] = custom_profile
     result['pack_kg'] = pack_kg
     result['trip_stats'] = trip_stats
     result['vehicles'] = [{

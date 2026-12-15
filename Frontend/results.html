@@ -6,6 +6,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="shared.css">
   <link rel="stylesheet" href="reliefsim-pages.css">
+  <script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
   <script defer src="../vendor/lucide.min.js"></script>
   <script defer src="shared.js"></script>
 </head>
@@ -33,17 +34,34 @@
   <main class="main">
     <div class="topbar">
       <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
-      <div class="topbar-copy"><span>Simulation › Results</span><details class="project-menu">
-    <summary aria-label="Project Team"><span>Project Team</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
-    <div class="project-info">
-        <strong>Ginatilan ReliefSim 3D</strong>
-        <p>Academic project for relief distribution and road access planning in Ginatilan, Cebu.</p>
-        <a href="/Frontend/about.html#team-title">Project team and roles</a>
+      <div class="topbar-copy"><span><i data-lucide="house" aria-hidden="true"></i><span>Results</span></span></div>
+      <div class="results-top-meta">
+        <details class="project-menu">
+          <summary aria-label="Project Team"><span>Project Team</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+          <div class="project-info">
+            <strong>Ginatilan ReliefSim 3D</strong>
+            <p>Academic project for relief distribution and road access planning in Ginatilan, Cebu.</p>
+            <a href="/Frontend/about.html#team-title">Project team and roles</a>
+          </div>
+        </details>
+        <div class="run-stamp" id="runStamp" hidden>
+          <span class="badge" id="resultBadge" hidden>COMPLETED</span>
+          <span id="simulatedAt"></span>
+        </div>
+      </div>
     </div>
-</details></div>
-    </div>
-    <h1>Simulation Results</h1><span class="badge" id="resultBadge" hidden>PYTHON RUN</span>
-    <p class="subtitle">Performance and outcomes of the completed relief distribution run.</p>
+    <section class="results-heading" aria-labelledby="resultsTitle">
+      <div class="results-title-copy">
+        <p class="results-eyebrow"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i> SIMULATION REPORT</p>
+        <h1 id="resultsTitle">Simulation Results</h1>
+        <p class="subtitle">Delivery outcomes, travel performance, and resource use for this scenario.</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn" href="simulationSetup/simulation.html"><i data-lucide="file-text" aria-hidden="true"></i>View Setup</a>
+        <button class="btn" id="downloadReport" type="button" disabled><i data-lucide="download" aria-hidden="true"></i>Download Report</button>
+        <a class="btn primary" href="simulationSetup/simulation.html"><i data-lucide="play" aria-hidden="true"></i>Run Another Simulation</a>
+      </div>
+    </section>
     <section class="card fuel-feasibility-warning" id="fuelFeasibilityWarning" role="alert" hidden>
       <h2>NOT FUEL-FEASIBLE</h2>
       <p>This model run exceeds vehicle tank capacity. Its delivery totals are not a valid completed real-world delivery.</p>
@@ -61,51 +79,113 @@
     </section>
 
     <div id="resultContent" hidden>
-      <div class="card summary" id="summary"></div>
-      <div class="storage-note">Run data is kept in this browser tab for the current session.</div>
-      <div class="stats" id="stats"></div>
+      <section class="completion-banner" id="deliveryBanner" aria-live="polite" hidden></section>
+      <div class="stats" id="stats" role="group" aria-label="Travel and vehicle summary metrics"></div>
 
-      <section class="card" id="travelMetrics" aria-labelledby="travelHeading" hidden>
-        <h3 id="travelHeading">Terrain-aware travel estimates</h3>
-        <div class="stats travel-stats" id="travelStats"></div>
-        <p class="hint">The totals cover driving on all dispatched trips, including empty returns. <a href="/docs/TERRAIN_SPEED_FUEL.md">Model assumptions and formulas</a></p>
-      </section>
-
-      <section class="card" id="vehicleMetrics" aria-labelledby="vehicleMetricsHeading" hidden>
-        <h3 id="vehicleMetricsHeading">Individual Vehicle Performance</h3>
-        <div class="table-wrap"><table id="vehicleTable"></table></div>
-      </section>
-
-      <div class="two">
-        <div class="card"><h3>Deliveries by Receiving Center</h3>
-          <div class="hint" id="centerHint"></div><div class="table-wrap"><table id="centerTable"></table></div></div>
-        <div class="card"><h3>Cumulative Deliveries Over Time</h3>
-          <div class="hint" id="chartHint"></div><div id="chart" class="chart"></div></div>
+      <div class="result-tabs" role="tablist" aria-label="Simulation result sections">
+        <button id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="panel-overview" data-result-tab="overview"><i data-lucide="layout-dashboard" aria-hidden="true"></i>Overview</button>
+        <button id="tab-vehicles" type="button" role="tab" aria-selected="false" aria-controls="panel-vehicles" tabindex="-1" data-result-tab="vehicles"><i data-lucide="truck" aria-hidden="true"></i>Per-Vehicle</button>
+        <button id="tab-timeline" type="button" role="tab" aria-selected="false" aria-controls="panel-timeline" tabindex="-1" data-result-tab="timeline"><i data-lucide="route" aria-hidden="true"></i>Route &amp; Timeline</button>
+        <button id="tab-fuel" type="button" role="tab" aria-selected="false" aria-controls="panel-fuel" tabindex="-1" data-result-tab="fuel"><i data-lucide="fuel" aria-hidden="true"></i>Fuel Analysis</button>
       </div>
 
-      <details class="card findings-card" open>
-        <summary class="disclosure-heading"><span><strong>Key Findings</strong><small>Quick summary of this run</small></span><span class="disclosure-icon" aria-hidden="true"></span></summary>
-        <ul class="findings" id="findings"></ul>
-      </details>
+      <section class="tab-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" data-result-panel="overview">
+        <div class="overview-grid">
+          <section class="card overview-card scenario-card" aria-labelledby="scenarioHeading">
+            <h2 id="scenarioHeading"><i data-lucide="file-text" aria-hidden="true"></i>Scenario Summary</h2>
+            <div class="scenario-summary" id="summary"></div>
+          </section>
 
-      <section class="card events-card">
-        <div class="section-heading">
-          <div><h3>Event History</h3><div class="hint" id="eventHint" aria-live="polite"></div></div>
-          <span class="table-note">Choose an event type or scroll the list</span>
+          <section class="card overview-card delivery-card" aria-labelledby="deliverySummaryHeading">
+            <h2 id="deliverySummaryHeading"><i data-lucide="layers" aria-hidden="true"></i>Delivery &amp; Fuel Summary</h2>
+            <div class="delivery-summary">
+              <div class="delivery-ring" id="deliveryRing" role="img" aria-label="Demand satisfied">
+                <span id="deliveryPercent">—</span><small>Delivered</small>
+              </div>
+              <dl class="delivery-legend" id="deliveryLegend"></dl>
+            </div>
+            <div class="delivery-details" id="deliveryDetails"></div>
+          </section>
+
+          <section class="card overview-card route-card" aria-labelledby="routeOverviewHeading">
+            <h2 id="routeOverviewHeading"><i data-lucide="map" aria-hidden="true"></i>Route Overview</h2>
+            <div class="route-map-frame">
+              <canvas id="routeMapCanvas" aria-label="North-up map showing the simulation route"></canvas>
+              <svg class="route-map-overlay" id="routeMapOverlay" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+              <div class="route-map-labels" id="routeMapLabels" aria-hidden="true"></div>
+            </div>
+            <p class="route-map-status" id="routeMapStatus" role="status">Loading road map…</p>
+            <div class="map-legend" aria-label="Map legend">
+              <span><i class="route-key"></i>Route</span><span><i class="warehouse-key"></i>Depot</span><span><i class="receiver-key"></i>Receiver</span>
+            </div>
+          </section>
         </div>
-        <div class="event-filters" role="group" aria-label="Filter event history">
-          <button class="filter-btn active" type="button" data-event-filter="all" aria-pressed="true">All events</button>
-          <button class="filter-btn" type="button" data-event-filter="delivery" aria-pressed="false">Deliveries</button>
-          <button class="filter-btn" type="button" data-event-filter="vehicle" aria-pressed="false">Vehicle activity</button>
-          <button class="filter-btn" type="button" data-event-filter="loading" aria-pressed="false">Loading</button>
+
+        <div class="overview-details">
+          <section class="card results-section" aria-labelledby="centerHeading">
+            <h2 id="centerHeading"><i data-lucide="package-check" aria-hidden="true"></i>Deliveries by Receiving Center</h2>
+            <div class="hint" id="centerHint"></div>
+            <div class="table-wrap"><table id="centerTable"></table></div>
+          </section>
+
+          <section class="card results-section" id="vehicleMetrics" aria-labelledby="vehicleMetricsHeading" hidden>
+            <h2 id="vehicleMetricsHeading"><i data-lucide="truck" aria-hidden="true"></i>Per-Vehicle Results</h2>
+            <div class="table-wrap"><table id="vehicleTable"></table></div>
+          </section>
+
+          <details class="card findings-card" open>
+            <summary class="disclosure-heading"><span><strong>Key Findings</strong><small>Quick summary of this run</small></span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+            <ul class="findings" id="findings"></ul>
+          </details>
         </div>
-        <div class="table-wrap events-wrap"><table id="events"></table></div>
       </section>
 
-      <details class="assumptions">
-        <summary>About these results and model assumptions</summary>
-        <p id="assumptions"></p>
-      </details>
+      <section class="tab-panel" id="panel-vehicles" role="tabpanel" aria-labelledby="tab-vehicles" data-result-panel="vehicles" hidden>
+        <section class="card results-section" aria-labelledby="vehicleDetailHeading">
+          <h2 id="vehicleDetailHeading"><i data-lucide="truck" aria-hidden="true"></i>Vehicle Performance Details</h2>
+          <p class="hint">Python-reported capacity, distance, speed, trips, and fuel by vehicle.</p>
+          <div class="table-wrap"><table id="vehicleDetailTable"></table></div>
+        </section>
+      </section>
+
+      <section class="tab-panel" id="panel-timeline" role="tabpanel" aria-labelledby="tab-timeline" data-result-panel="timeline" hidden>
+        <div class="timeline-grid">
+          <section class="card results-section" aria-labelledby="chartHeading">
+            <h2 id="chartHeading"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>Cumulative Deliveries Over Time</h2>
+            <div class="hint" id="chartHint"></div><div id="chart" class="chart"></div>
+          </section>
+          <section class="card events-card">
+            <div class="section-heading">
+              <div><h2><i data-lucide="list" aria-hidden="true"></i>Event History</h2><div class="hint" id="eventHint" aria-live="polite"></div></div>
+              <span class="table-note">Choose an event type or scroll the list</span>
+            </div>
+            <div class="event-filters" role="group" aria-label="Filter event history">
+              <button class="filter-btn active" type="button" data-event-filter="all" aria-pressed="true">All events</button>
+              <button class="filter-btn" type="button" data-event-filter="delivery" aria-pressed="false">Deliveries</button>
+              <button class="filter-btn" type="button" data-event-filter="vehicle" aria-pressed="false">Vehicle activity</button>
+              <button class="filter-btn" type="button" data-event-filter="loading" aria-pressed="false">Loading</button>
+            </div>
+            <div class="table-wrap events-wrap"><table id="events"></table></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="panel-fuel" role="tabpanel" aria-labelledby="tab-fuel" data-result-panel="fuel" hidden>
+        <section class="card" id="travelMetrics" aria-labelledby="travelHeading" hidden>
+          <h2 id="travelHeading"><i data-lucide="fuel" aria-hidden="true"></i>Terrain-Aware Travel &amp; Fuel Estimates</h2>
+          <div class="stats travel-stats" id="travelStats"></div>
+          <p class="hint">Totals cover driving on all dispatched trips, including empty returns. <a href="/docs/TERRAIN_SPEED_FUEL.md">Model assumptions and formulas</a></p>
+        </section>
+        <section class="card results-section" id="vehicleFuelMetrics" aria-labelledby="vehicleFuelHeading" hidden>
+          <h2 id="vehicleFuelHeading"><i data-lucide="fuel" aria-hidden="true"></i>Fuel by Vehicle</h2>
+          <div class="table-wrap"><table id="vehicleFuelTable"></table></div>
+        </section>
+        <details class="assumptions">
+          <summary>About these results and model assumptions</summary>
+          <p id="assumptions"></p>
+        </details>
+      </section>
+
       <div class="actions">
         <a class="btn" href="Live%20Simulation/live-simulation.html">← Back to Live Simulation</a>
         <a class="btn primary" href="comparison.html">Compare Scenarios →</a>
@@ -114,6 +194,6 @@
   </main>
 </div>
 <script src="simulation-state.js"></script>
-<script src="run-results.js"></script>
+<script type="module" src="run-results.js"></script>
 </body>
 </html>

@@ -115,6 +115,79 @@ class APITests(unittest.TestCase):
                 self.assertEqual(output['unmet'], 300)
                 self.assertEqual(sum(e['quantity'] for e in output['events'] if e['type'] == 'ARRIVE_AND_DELIVER'), 500)
 
+    def test_custom_flat_payload_and_pack_mass_change_actual_dispatch(self):
+        profile = {'category': 'truck', 'label': 'Custom Truck', 'payload_kg': 1030,
+                   'base_speed_kph': 32, 'fuel_l_per_100km': 18}
+        request = {'scenario_id': 'custom-flat', 'start': 3215, 'vehicle': 'custom_truck',
+                   'vehicle_profile': profile, 'stock': 400, 'fleet': 2, 'pack_kg': 12.5,
+                   'include_playback': True, 'destinations': [{'node': 2924, 'demand': 400}]}
+
+        def simulate_request(payload):
+            status, _, data = self.request('/api/simulate', payload)
+            self.assertEqual(status, 200, data)
+            return json.loads(data)
+
+        result = simulate_request(request)
+        self.assertEqual((result['delivered'], result['trips'], result['pack_kg']), (400, 5, 12.5))
+        self.assertEqual(result['vehicle_profiles']['custom_truck']['capacity_packs'], 82)
+        self.assertEqual([vehicle['capacity_packs'] for vehicle in result['vehicles']], [82, 82])
+        events = result['playback']['events']
+        departures = [event for event in events if event['type'] == 'DEPART']
+        self.assertEqual([event['quantity'] for event in departures], [82, 82, 82, 82, 72])
+        first_arrival = next(event for event in events if event['type'] == 'ARRIVE')
+        distance = result['destinations'][0]['distance_m']
+        self.assertAlmostEqual(first_arrival['minute'] - departures[0]['minute'], distance / 1000 / 32 * 60)
+
+        heavy = simulate_request({**request, 'pack_kg': 25})
+        bigger = simulate_request({**request, 'vehicle_profile': {**profile, 'payload_kg': 1550}})
+        self.assertEqual((heavy['delivered'], heavy['trips']), (400, 10))
+        self.assertEqual((bigger['delivered'], bigger['trips']), (400, 4))
+        large = simulate_request({**request, 'stock': 100000,
+                                  'destinations': [{'node': 2924, 'demand': 100000}]})
+        self.assertEqual((large['delivered'], large['unused_stock'], large['trips']), (100000, 0, 1220))
+        self.assertEqual(sum(event['quantity'] for event in large['playback']['events']
+                             if event['type'] == 'DELIVER'), 100000)
+        tiny = {**request, 'vehicle_profile': {**profile, 'payload_kg': 12.5},
+                'stock': 100000, 'destinations': [{'node': 2924, 'demand': 100000}]}
+        status, _, data = self.request('/api/simulate', tiny)
+        self.assertEqual(status, 400)
+        self.assertIn('Scenario too large', json.loads(data)['error'])
+
+    def test_custom_vehicle_categories_and_exact_decimal_pack_capacity(self):
+        for category, tank in [('car', 50), ('motorcycle', 12)]:
+            with self.subTest(category=category):
+                vehicle = f'custom_{category}'
+                status, _, data = self.request('/api/simulate', {
+                    'scenario_id': 'custom-decimal', 'start': 3215, 'vehicle': vehicle,
+                    'vehicle_profile': {'category': category, 'label': f'Custom {category}',
+                                        'payload_kg': 2.1, 'base_speed_kph': 34.5,
+                                        'fuel_l_per_100km': 5.2},
+                    'stock': 7, 'pack_kg': .3, 'terrain_model': True, 'include_playback': True,
+                    'destinations': [{'node': 2924, 'demand': 7}],
+                })
+                self.assertEqual(status, 200, data)
+                output = json.loads(data)
+                self.assertEqual((output['delivered'], output['trips']), (7, 1))
+                self.assertEqual(output['playback']['vehicles'][0]['type'], vehicle)
+                self.assertEqual(output['vehicles'][0]['tank_litres'], tank)
+                self.assertEqual(output['vehicle_profiles'][vehicle]['capacity_packs'], 7)
+                self.assertAlmostEqual(output['trip_stats'][0]['cargo_kg'], 2.1)
+                self.assertGreater(output['travel']['fuel_l'], 0)
+
+    def test_custom_vehicle_rejects_invalid_inputs_before_dispatch(self):
+        profile = {'category': 'truck', 'label': 'Custom Truck', 'payload_kg': 20,
+                   'base_speed_kph': 30, 'fuel_l_per_100km': 12}
+        request = {**WORLD['demo'], 'vehicle': 'custom_truck', 'vehicle_profile': profile}
+        cases = [{**request, 'pack_kg': value} for value in (0, -1, float('nan'), float('inf'))]
+        for field in ('payload_kg', 'base_speed_kph', 'fuel_l_per_100km'):
+            cases.extend({**request, 'vehicle_profile': {**profile, field: value}}
+                         for value in (0, -1, True, float('nan'), float('inf')))
+        cases.extend({**request, 'vehicle_profile': invalid} for invalid in
+                     (None, {**profile, 'payload_kg': 5}, {**profile, 'category': 'car'}))
+        for payload in cases:
+            with self.subTest(payload=payload):
+                self.assertEqual(self.request('/api/simulate', payload)[0], 400)
+
     def test_invalid_selections_return_400(self):
         for path, payload in (
             ('/api/route', {'start': 0}),
