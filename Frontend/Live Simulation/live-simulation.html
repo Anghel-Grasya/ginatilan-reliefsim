@@ -49,71 +49,135 @@
 </details>
         </header>
 
-        <div class="title">
+        <section class="empty-run" id="emptyRun">
+            <i data-lucide="mountain-snow" aria-hidden="true"></i>
             <h1>Live 3D Simulation</h1>
-            <p id="runScenario"></p>
-            <p id="runDescription" hidden></p>
-        </div>
-        <p id="sceneStatus" role="status">Checking for a Python preview run…</p>
-        <a class="setup-link" href="../simulationSetup/simulation.html">Back to Simulation Setup</a>
-        <p id="fuelFeasibilityWarning" class="fuel-feasibility-warning" role="alert" hidden></p>
+            <p id="sceneStatus" role="status">Checking for a Python preview run…</p>
+            <a class="setup-link" href="../simulationSetup/simulation.html">Back to Simulation Setup</a>
+        </section>
 
-        <div id="liveRun" class="live-grid" hidden>
-            <section class="panel replay" aria-labelledby="replayHeading">
-                <h2 id="replayHeading">Vehicle Playback</h2>
+        <div id="liveRun" hidden>
+            <section class="replay" aria-label="Live 3D Simulation">
                 <div class="simulation-area">
-                    <canvas id="map" aria-label="Interactive 3D map of the selected Ginatilan relief run"></canvas>
+                    <canvas id="map" aria-label="Ginatilan terrain and Python delivery routes. Drag to orbit, pinch or scroll to zoom."></canvas>
                     <div id="sceneLabels" aria-hidden="true"></div>
-                </div>
-                <div class="simulation-controls">
-                    <button type="button" id="playStart" disabled>Start</button>
-                    <button type="button" id="playPause" disabled>Pause</button>
-                    <button type="button" id="playReset" disabled>Reset</button>
-                    <label for="playSpeed">Speed</label>
-                    <select id="playSpeed" disabled><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
-                    <label for="followVehicle">Vehicle</label>
-                    <select id="followVehicle" disabled></select>
-                    <button type="button" id="viewFollow" disabled>Follow</button>
-                    <button type="button" id="expandPlayback" hidden>Expand playback</button>
-                </div>
-                <div class="playback-status"><output id="simClock" aria-label="Simulation time"></output><span id="playbackStatus" role="status"></span></div>
-                <p id="mapEvent" class="event"></p>
-            </section>
 
-            <section class="panel metrics" aria-labelledby="metricsHeading">
-                <h2 id="metricsHeading">Run Summary</h2>
-                <dl>
-                    <div><dt>Final deliveries</dt><dd id="pyDeliveries"></dd></div>
-                    <div><dt>Final unmet demand</dt><dd id="pyUnmet"></dd></div>
-                    <div><dt>Final unloading time</dt><dd id="pyMakespan"></dd></div>
-                    <div><dt>Watched route</dt><dd id="distance"></dd></div>
-                    <div><dt>Estimated outbound drive</dt><dd id="eta"></dd></div>
-                    <div><dt>Closures</dt><dd id="closures"></dd></div>
-                </dl>
-                <p id="travelEstimate" hidden></p>
-                <p>Unreachable receivers · <span id="unreachableDestinations"></span></p>
-                <h2>Live Status</h2>
-                <dl>
-                    <div><dt>Packs loading</dt><dd id="liveLoading"></dd></div>
-                    <div><dt>Packs on board</dt><dd id="liveCargo"></dd></div>
-                    <div><dt>Packs delivered</dt><dd id="liveDelivered"></dd></div>
-                    <div><dt>Supply available</dt><dd id="liveSupply"></dd></div>
-                    <div><dt>Demand remaining</dt><dd id="liveDemand"></dd></div>
-                    <div><dt>Trips returned</dt><dd id="liveTrips"></dd></div>
-                    <div><dt>Total fuel used</dt><dd id="liveFuelUsed"></dd></div>
-                    <div><dt>Fuel remaining</dt><dd id="liveFuelRemaining"></dd></div>
-                    <div><dt>Distance travelled</dt><dd id="liveDistance"></dd></div>
-                    <div><dt>Average speed</dt><dd id="liveAverageSpeed"></dd></div>
-                </dl>
-                <ul id="vehicleRows" aria-label="Vehicle status"></ul>
-            </section>
+                    <div class="camera-tools glass" role="group" aria-label="Camera view">
+                        <button id="viewOverview" data-camera="overview" title="Overview" aria-label="Overview"><i data-lucide="mountain"></i><span>Overview</span></button>
+                        <button id="viewOrbit" data-camera="vehicleOrbit" title="Orbit selected vehicle" aria-label="Orbit selected vehicle"><i data-lucide="orbit"></i><span>Orbit</span></button>
+                        <button id="viewTop" data-camera="top" title="Top view" aria-label="Top view"><i data-lucide="map"></i><span>Top view</span></button>
+                        <button id="resetCamera" aria-label="Reset camera" title="Reset camera"><i data-lucide="rotate-ccw"></i></button>
+                        <button id="expandPlayback" hidden>Expand playback</button>
+                    </div>
 
-            <section class="panel log" aria-labelledby="logHeading">
-                <h2 id="logHeading">Playback Events</h2>
-                <ol id="playbackEvents"></ol>
+                    <div class="left-stack">
+                        <details class="glass overlay" id="scenarioPanel" open>
+                            <summary><i data-lucide="clipboard-list"></i>Scenario</summary>
+                            <div class="info-body">
+                                <div id="runScenario">
+                                    <h2 id="scenarioName"></h2>
+                                    <dl>
+                                        <div><dt>Roads</dt><dd id="condition"></dd></div>
+                                        <div><dt>Strategy</dt><dd id="strategy"></dd></div>
+                                        <div><dt>Fleet</dt><dd id="fleet"></dd></div>
+                                        <div><dt>Starting supply</dt><dd id="stock"></dd></div>
+                                        <div><dt>Depot</dt><dd id="depot"></dd></div>
+                                    </dl>
+                                </div>
+                                <p id="runDescription" hidden></p>
+                                <a class="setup-link" href="../simulationSetup/simulation.html">Simulation Setup ↗</a>
+                            </div>
+                        </details>
+                        <details class="glass overlay" id="layersPanel">
+                            <summary><i data-lucide="layers"></i>Map layers</summary>
+                            <div class="info-body">
+                                <label><input type="checkbox" data-layer="terrainMesh" checked>Terrain</label>
+                                <label><input type="checkbox" data-layer="scenery" checked>Buildings &amp; trees</label>
+                                <label><input type="checkbox" data-layer="roadLayer" checked>Road network</label>
+                                <label><input type="checkbox" data-layer="routes" checked>Delivery routes</label>
+                                <label><input type="checkbox" data-layer="facilities" checked>Depot &amp; receivers</label>
+                                <label><input type="checkbox" data-layer="blockLayer" checked>Road closures</label>
+                                <p id="sourceNote"></p>
+                                <p>Roads and vehicles enlarged for visibility. Trees and roof heights are illustrative.</p>
+                                <a href="../../assets/gis/ATTRIBUTION.md" target="_blank" rel="noopener">Map data &amp; credits ↗</a>
+                            </div>
+                        </details>
+                    </div>
+                    <div class="right-stack">
+                        <details class="glass overlay" id="statusPanel" open>
+                            <summary><i data-lucide="activity"></i>Live status</summary>
+                            <div class="info-body">
+                                <div class="totals">
+                                    <div><b id="liveDelivered"></b>Delivered</div>
+                                    <div><b id="liveDemand"></b>Remaining</div>
+                                </div>
+                                <dl>
+                                    <div><dt>Available packs</dt><dd id="liveSupply"></dd></div>
+                                    <div><dt>Active vehicles</dt><dd id="liveActive"></dd></div>
+                                    <div><dt>On board</dt><dd id="liveCargo"></dd></div>
+                                    <div><dt>Loading</dt><dd id="liveLoading"></dd></div>
+                                    <div><dt>Trips returned</dt><dd id="liveTrips"></dd></div>
+                                    <div data-travel hidden><dt>Fuel used</dt><dd id="liveFuelUsed"></dd></div>
+                                    <div data-travel hidden><dt>Fuel remaining</dt><dd id="liveFuelRemaining"></dd></div>
+                                </dl>
+                                <ul id="vehicleRows" aria-label="Vehicle status"></ul>
+                            </div>
+                        </details>
+                        <details class="glass overlay" id="summaryPanel">
+                            <summary><i data-lucide="chart-column"></i>Run summary</summary>
+                            <div class="info-body">
+                                <dl>
+                                    <div><dt>Watched route</dt><dd id="distance"></dd></div>
+                                    <div><dt>Outbound drive</dt><dd id="eta"></dd></div>
+                                    <div data-travel hidden><dt>Fleet distance</dt><dd id="liveDistance"></dd></div>
+                                <div data-travel hidden><dt>Average speed</dt><dd id="liveAverageSpeed"></dd></div>
+                                <div><dt>Closures</dt><dd id="closures"></dd></div>
+                                    <div><dt>Final deliveries</dt><dd id="pyDeliveries"></dd></div>
+                                    <div><dt>Final unmet</dt><dd id="pyUnmet"></dd></div>
+                                    <div><dt>Last delivery</dt><dd id="pyMakespan"></dd></div>
+                                </dl>
+                                <p id="travelEstimate" hidden></p>
+                                <p>Unreachable receivers · <span id="unreachableDestinations"></span></p>
+                                <a href="../results.html">View results ↗</a>
+                            </div>
+                        </details>
+                    </div>
+                    <div class="map-key glass">
+                        <span><b class="route-line"></b>Selected route</span>
+                        <span><b class="other-line"></b>Other routes</span>
+                        <span><b class="closed-line"></b>Closure</span>
+                    </div>
+                    <div class="compass glass" aria-label="North"><span id="northArrow">▲</span>N</div>
+                    <div class="map-credit" id="mapCredit"></div>
+                </div>
+
+                <div class="playback-dock">
+                    <p id="fuelFeasibilityWarning" class="fuel-feasibility-warning" role="alert" hidden></p>
+                    <div class="clock-row">
+                        <span id="playbackStatus" role="status"></span>
+                        <output id="simClock" aria-label="Simulation time"></output>
+                        <progress id="timeline" aria-label="Simulation progress"></progress>
+                        <span id="duration"></span>
+                    </div>
+                    <div class="simulation-controls">
+                        <button type="button" id="playStart" disabled>Start</button>
+                        <button type="button" id="playPause" disabled>Pause</button>
+                        <button type="button" id="playReset" disabled>Reset</button>
+                        <label for="playSpeed">Speed</label>
+                        <select id="playSpeed" disabled><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
+                        <label for="followVehicle">Vehicle</label>
+                        <select id="followVehicle" disabled></select>
+                        <button type="button" id="viewFollow" disabled>Follow</button>
+                        <details id="history">
+                            <summary><i data-lucide="history"></i>Events</summary>
+                            <div class="glass history-list"><strong>Latest playback events</strong><ol id="playbackEvents"></ol></div>
+                        </details>
+                    </div>
+                    <p id="mapEvent"></p>
+                </div>
             </section>
         </div>
-        <dialog class="expanded-playback" id="expandedPlayback" aria-labelledby="replayHeading"></dialog>
+        <dialog class="expanded-playback" id="expandedPlayback" aria-label="Expanded playback"></dialog>
     </main>
 </div>
 </body>

@@ -8,7 +8,6 @@ const vector = coordinates => new THREE.Vector3(...coordinates);
 const ROAD_LIFT = 0.9;
 const SITE_RADIUS = 34, SITE_STROKE = 7;
 const ROAD_CASING = '#46413a';
-const WHEEL_X = 5.2, AXLE_Z = 8;
 
 function roadMaterial(color, depthOrder) {
   return new THREE.MeshBasicMaterial({color, side: THREE.DoubleSide,
@@ -42,54 +41,103 @@ const box = (color, width, height, length, x, y, z) =>
 
 function makeVehicle(type, color) {
   const model = new THREE.Group();
-  const trim = '#233443', glass = '#3a5d71';
-  const body = [box(trim, 9.7, 1.8, 26, 0, 3, 0)];
-  const truckTypes = new Set(['truck', 'elf_van', 'l300', 'elf_dropside', 'six_wheeler', 'hilux']);
-  if (truckTypes.has(type)) {
-    body.push(
-      box('#e4e8e7', 11, 8.8, 15, 0, 8, -4.9),
-      box(color, 11.15, 1.6, 15.1, 0, 7.6, -4.9),
-      box(color, 10.1, 7.2, 8.4, 0, 7.25, 7.65),
-      box(glass, 8.4, 2.3, 0.16, 0, 9, 11.9),
-      box(glass, 10.22, 1.8, 4.9, 0, 8.8, 8.6),
-      box(trim, 10.6, 1.1, 0.7, 0, 4.65, 12.08),
-      box('#8895a0', 4.6, 0.8, 0.18, 0, 6.4, 11.92),
-      box('#b9c9cc', 0.18, 7.1, 0.16, 0, 8.5, -12.49),
-    );
-    for (const side of [-1, 1]) {
-      body.push(box('#fff1bc', 1.6, 0.72, 0.2, side * 3.8, 6.3, 12),
-        box('#dc463c', 1.45, 0.67, 0.18, side * 4, 4.6, -12.97));
+  const trim = '#253342', glass = '#285067', silver = '#cbd5db', tire = '#151d28';
+  const bike = type === 'motorcycle';
+  const truck = ['truck', 'elf_van', 'l300', 'elf_dropside', 'six_wheeler', 'hilux'].includes(type);
+  // Vehicle symbols have one common scale (4 scene metres per model metre).
+  const axle = truck ? 8 : bike ? 2.94 : 5.55;
+  const track = truck ? 4.22 : bike ? 0 : 3.13;
+  const radius = truck ? 2.05 : bike ? 1.27 : 1.41;
+  const body = [];
+  const part = (...args) => body.push(box(...args));
+  function sloped(shade, w, h, l, x, y, z, pitch) {
+    body.push([new THREE.BoxGeometry(w, h, l).rotateX(pitch).translate(x,y,z), shade]);
+  }
+  if (truck) {
+    part(trim, 8.3, 1.4, 25.8, 0, 3.6, 0);
+    part('#e7edef', 10, 8.75, 16.8, 0, 8.55, -4.65);
+    part(color, 10.12, 1.2, 16.91, 0, 6.3, -4.65);
+    part(color, 9.5, 7.1, 8.3, 0, 7.5, 8.3);
+    part(glass, 8.6, 2.65, .16, 0, 9.1, 12.5);
+    part(glass, 9.62, 2.45, 4.8, 0, 9.05, 9.5);
+    part(trim, 6.1, 1.65, .22, 0, 5.7, 12.52);
+    for (const y of [5.15,5.7,6.25]) part(silver, 5.7,.12,.26,0,y,12.55);
+    part(silver, 9.9, 1, .66, 0, 3.9, 12.67);
+    part(trim, 9.95, .93, .64, 0, 3.8, -13);
+    part(trim,.12,8.72,.1,0,8.56,-13.12);
+    for (const s of [-1,1]) {
+      part(silver,.15,7.9,.2,s*2.3,8.6,-13.14);
+      part(trim,.55,1.7,.75,s*5.18,9,11);
+      part(trim,1.2,.18,.22,s*4.93,8.6,11);
+      for (let z = -12; z < 4; z += 2) part(silver,.12,5.6,.14,s*5,9.8,z);
+      part('#fffcda',1.3,.9,.25,s*3.92,5.25,12.47);
+      part('#ff4436',1.75,.8,.22,s*3.8,4.65,-13.15);
+      part(silver, .34, .45, 16.7, s*4.89, 12.93, -4.65);
     }
+  } else if (!bike) {
+    part(trim, 6.8, 1, 17, 0, 1.72, 0);
+    part(color, 7.24, 2.1, 17.8, 0, 2.98, 0);
+    part(glass, 6.6, 2.15, 7.25, 0, 4.85, -.35);
+    sloped(glass,6.55,.32,3.65,0,4.91,4.36,.64);
+    sloped(glass,6.55,.32,3.12,0,4.93,-4.92,-.78);
+    part(color, 6.95,.45,7.92,0,6.04,-.28);
+    part(trim, 6.74,2.13,.42,0,4.95,-.6);
+    for (const s of [-1,1]) {
+      part('#fff8cb',1.7,.72,.14,s*2.5,3.22,8.95);
+      part('#fc3a39',1.96,.84,.15,s*2.39,3.33,-8.96);
+      part(color, .8,.52,.65,s*3.72,4.37,3.03);
+      sloped(color,.22,.35,3.73,s*3.29,4.9,4.36,.64);
+      sloped(color,.22,.35,3.15,s*3.29,4.92,-4.92,-.78);
+    }
+    part(trim,3.06,.71,.16,0,2.64,8.97);
+    part(silver,2,.5,.18,0,2.59,-8.98);
   } else {
-    body.push(box(color, 11, 4, 25, 0, 5, 0), box(glass, 8, 3, 11, 0, 8, 1));
-    if (type === 'motorcycle') model.scale.set(0.35, 0.72, 0.52);
-    else model.scale.set(0.8, 0.75, 0.85);
+    // Two wheels, fork, seat, rear cargo case and a helmeted rider.
+    part(trim,1.4,1.5,3.82,0,2.04,0);
+    part(color,1.9,1.28,2.24,0,3,.76);
+    part(tire,1.93,.48,3.26,0,3.12,-1.17);
+    part(color,2.84,1.96,2.06,0,4.05,-2.84);
+    part(trim,2.96,.28,2.17,0,5,-2.84);
+    part('#ff434e',1.6,.32,.24,0,3.4,-3.95);
+    part(silver,3.4,.24,.3,0,4.4,1.94);
+    part('#fff7c5',1.34,.92,.45,0,3.63,2.75);
+    sloped(color,2.02,2.52,1.53,0,4.56,-.34,.21);
+    part(silver,2.09,.35,1.52,0,4.42,-.36);
+    body.push([new THREE.SphereGeometry(1.06,12,9).translate(0,6.82,.13),'#f4f6ed']);
+    part(glass,1.84,.78,.67,0,6.83,.85);
+    for (const s of [-1,1]) {
+      sloped(silver,.23,3.47,.25,s*.59,2.81,2.58,-.24);
+      part(trim,.28,.3,3.02,s*.59,1.42,-1.72);
+      sloped(trim,.58,2.64,.58,s*1.06,2.52,.36,.35);
+      sloped(trim,.56,2.59,.56,s*1.25,4.86,.82,-1.1);
+    }
   }
   model.add(paintedMesh(body));
   const wheels = [];
-  for (const z of [-AXLE_Z, AXLE_Z]) for (const x of [-WHEEL_X, WHEEL_X]) {
-    const hub = Math.sign(x);
-    const tire = new THREE.CylinderGeometry(2.55, 2.55, 1.9, 12).rotateZ(Math.PI / 2);
-    const rim = new THREE.CylinderGeometry(1.39, 1.39, 0.19, 10).rotateZ(Math.PI / 2)
-      .translate(hub * 0.95, 0, 0);
-    const wheel = paintedMesh([[tire, '#171c23'], [rim, '#74838e'],
-      box('#ccd7d7', 0.12, 1.85, 0.3, hub * 1.07, 0, 0),
-      box('#ccd7d7', 0.12, 0.3, 1.85, hub * 1.07, 0, 0)]);
-    wheel.position.set(x, 2.6, z);
+  for (const z of [-axle, axle]) for (const x of bike ? [0] : [-track, track]) {
+    const width = truck ? 1.68 : bike ? .67 : 1.3;
+    const cylinder = (r, w) => new THREE.CylinderGeometry(r,r,w,16).rotateZ(Math.PI/2);
+    const parts = [[cylinder(radius,width),tire],[cylinder(radius*.59,width+.06),'#738696']];
+    for (const side of bike ? [-1,1] : [Math.sign(x)]) {
+      for (let n=0;n<3;n++) parts.push([new THREE.BoxGeometry(.09,radius,.12)
+        .rotateX(n*Math.PI/3).translate(side*(width/2+.045),0,0),silver]);
+    }
+    const wheel = paintedMesh(parts);
+    wheel.position.set(x,radius,z);
     wheels.push(wheel);
     model.add(wheel);
   }
-  model.userData.wheels = wheels;
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 12),
-    new THREE.MeshBasicMaterial({color: '#111820', opacity: 0.24, transparent: true, depthWrite: false}));
+  model.userData = {wheels, radius, axle, track: track || .32, badgeHeight: truck ? 14 : 9};
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 20),
+    new THREE.MeshBasicMaterial({color: '#081322', opacity: .43, transparent: true, depthWrite: false}));
   shadow.rotation.x = -Math.PI / 2;
-  shadow.scale.set(7, 16, 1);
-  shadow.position.y = 0.035;
+  shadow.scale.set((track || .95)*1.38, axle*1.85, 1);
+  shadow.position.y = .14;
   model.add(shadow);
   return model;
 }
 
-function ribbonGeometry(segments, width, grid) {
+function ribbonGeometry(segments, width, grid, bevel = false) {
   const vertices = [];
   for (const [a, b] of segments) {
     const dx = b[0] - a[0], dz = b[2] - a[2];
@@ -97,7 +145,14 @@ function ribbonGeometry(segments, width, grid) {
     if (!length) continue;
     const half = width / (2 * length), cap = Math.min(width * 0.25, length / 2) / length;
     const x = -dz * half, z = dx * half;
-    const corners = [
+    // Chamfer the enlarged road ends for close perspective views. The
+    // original centreline and DEM triangle clipping are shared with GIS.
+    const corners = bevel && grid ? [
+      [a[0] + x, a[2] + z], [a[0] - z*.86 + x*.5, a[2] + x*.86 + z*.5],
+      [a[0] - z*.86 - x*.5, a[2] + x*.86 - z*.5], [a[0] - x, a[2] - z],
+      [b[0] - x, b[2] - z], [b[0] + z*.86 - x*.5, b[2] - x*.86 - z*.5],
+      [b[0] + z*.86 + x*.5, b[2] - x*.86 + z*.5], [b[0] + x, b[2] + z],
+    ] : [
       [a[0] - dx * cap + x, a[2] - dz * cap + z],
       [a[0] - dx * cap - x, a[2] - dz * cap - z],
       [b[0] + dx * cap - x, b[2] + dz * cap - z],
@@ -124,7 +179,7 @@ function removeContents(group) {
 }
 
 export class GISScene {
-  constructor(canvas, labelLayer, world, onPick, context = null, {terrainInspection = false} = {}) {
+  constructor(canvas, labelLayer, world, onPick, context = null, {terrainInspection = false, perspective = terrainInspection} = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     this.world = world;
@@ -139,7 +194,7 @@ export class GISScene {
     this.renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: false});
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.camera = terrainInspection ? new THREE.PerspectiveCamera(40, 1, 1, 100000)
+    this.camera = perspective ? new THREE.PerspectiveCamera(40, 1, 1, 100000)
       : new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 100000);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -218,6 +273,7 @@ export class GISScene {
       this.pendingRender = null;
       if (this.cameraMotion) this.animateCamera(now);
       if (this.controls.enabled) this.controls.update();
+      this.prepareCamera?.();
       this.camera.updateMatrixWorld();
       this.updateLabels();
       this.renderer.render(this.scene, this.camera);
@@ -437,14 +493,14 @@ export class GISScene {
     this.requestRender();
   }
 
-  buildRoads() {
+  buildRoads(bevel = false) {
     const casing = [];
     for (const [type, style] of Object.entries(ROAD_STYLES)) {
       const segments = this.world.edges.filter(e => e[3] === type).map(e => [this.points[e[0]], this.points[e[1]]]);
-      const outline = ribbonGeometry(segments, style.width + 5, this.grid);
+      const outline = ribbonGeometry(segments, style.width + 5, this.grid, bevel);
       casing.push(outline.getAttribute('position').array);
       outline.dispose();
-      const mesh = new THREE.Mesh(ribbonGeometry(segments, style.width, this.grid), roadMaterial(style.color, 2));
+      const mesh = new THREE.Mesh(ribbonGeometry(segments, style.width, this.grid, bevel), roadMaterial(style.color, 2));
       mesh.name = `GIS roads: ${type}`;
       this.roadLayer.add(mesh);
     }
@@ -570,7 +626,7 @@ export class GISScene {
       if (status === 'Outbound' || status === 'Returning') {
         const distance = Math.hypot(x - model.position.x, z - model.position.z);
         for (const wheel of model.userData.wheels) {
-          wheel.rotation.x = (wheel.rotation.x + distance / (2.55 * model.scale.z)) % (Math.PI * 2);
+          wheel.rotation.x = (wheel.rotation.x + distance / model.userData.radius) % (Math.PI * 2);
         }
       }
       vehicle.status = status;
@@ -586,7 +642,7 @@ export class GISScene {
         label.element.dataset.phase = status.toLowerCase();
       }
       const forwardX = Math.sin(heading), forwardZ = Math.cos(heading);
-      const axle = AXLE_Z * model.scale.z, halfTrack = WHEEL_X * model.scale.x;
+      const {axle, track: halfTrack} = model.userData;
       const wheelHeight = (side, end) => this.sampleLocal(x + forwardZ * side + forwardX * end,
         z - forwardX * side + forwardZ * end);
       const frontLeft = wheelHeight(-halfTrack, axle), frontRight = wheelHeight(halfTrack, axle);
@@ -711,7 +767,7 @@ export class GISScene {
   }
 
   startCameraMotion(from) {
-    if (this.reduceMotion.matches) return;
+    if (this.reduceMotion.matches || document.documentElement.dataset.motion === "reduced") return;
     this.cameraMotion = {from, to: this.cameraPose(), start: performance.now()};
     this.animateCamera(this.cameraMotion.start);
   }

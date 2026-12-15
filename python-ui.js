@@ -10,7 +10,7 @@ const phases = {
   RETURN_DEPART: 'Began return', RETURN_ARRIVE: 'Returned', AVAILABLE: 'Available',
 };
 
-export function setupPlayback({scene, world, getState, message, selectSimulationView}) {
+export function setupPlayback({scene, world, getState, message, selectSimulationView, onFrame}) {
   let player = null;
   let previousFrame = null;
   let pendingFrame = null;
@@ -23,7 +23,9 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
   const graphHash = world.metadata.sha256['ginatilan_roads_clipped.geojson'];
 
   const text = (id, value) => {
-    if ($(id).textContent !== value) $(id).textContent = value;
+    // The compact legacy player does not include the Live 3D fuel panel.
+    const element = $(id);
+    if (element && element.textContent !== value) element.textContent = value;
   };
 
   function updateControls() {
@@ -72,14 +74,14 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
       loading += vehicle.loading;
       const row = vehicleRows.get(vehicle.id);
       const load = vehicle.loading ? `${format(vehicle.loading)} packs loading` : `${format(vehicle.cargo)} packs on board`;
-      const vehicleLabel = vehicle.label ? ` · ${vehicle.label}` : '';
+      const vehicleLabel = vehicle.label && vehicle.label.toLowerCase() !== vehicle.type ? ` · ${vehicle.label}` : '';
       const liveFuelL = vehicle.liveFuelSpentL ?? vehicle.liveFuelL ?? 0;
       const liveRemainingL = Math.max(0, (vehicle.tank_litres ?? 0) - liveFuelL);
       const fuel = Number.isFinite(vehicle.tank_litres)
         ? ` · ${liveFuelL.toFixed(2)} L used · ${liveRemainingL.toFixed(2)} L remaining${vehicle.fuel_feasible === false ? ' · insufficient fuel' : ''}`
         : '';
-      const distance = Number.isFinite(vehicle.distance_km) ? ` · ${vehicle.distance_km.toFixed(2)} km` : '';
-      const description = `${vehicle.status} · ${load}${vehicle.destination ? ` · ${vehicle.destination}` : ''}${vehicleLabel}${fuel}${distance}`;
+      const distance = Number.isFinite(vehicle.distance_km) ? ` · ${vehicle.distance_km.toFixed(2)} km total` : '';
+      const description = `${vehicle.status} · ${load}${vehicle.destination ? ` · ${vehicle.destination}` : ''}${vehicleLabel}${player.result.travel ? fuel + distance : ''}`;
       if (row.textContent !== description) row.textContent = description;
     }
     scene.updateVehicles(poses);
@@ -91,6 +93,7 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     text('liveSupply', format(player.supply));
     text('liveDemand', format(player.demand));
     text('liveTrips', format(player.completedTrips));
+    onFrame?.(player);
     text('liveFuelUsed', `${liveFuelUsed.toFixed(2)} L`);
     text('liveFuelRemaining', `${liveFuelRemaining.toFixed(2)} L`);
     if (player.result.travel) {
@@ -232,6 +235,10 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
   $('playReset').onclick = () => {
     stopFrames();
     player.reset();
+    // Reset creates fresh timeline entries. Restore the Python tank and vehicle metadata too.
+    for (const stats of player.result.vehicles ?? []) {
+      if (player.vehicles.has(stats.id)) Object.assign(player.vehicles.get(stats.id), stats);
+    }
     $('playbackEvents').replaceChildren();
     text('mapEvent', '');
     render();
