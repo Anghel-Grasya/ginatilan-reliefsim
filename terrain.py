@@ -21,7 +21,8 @@ SPEED_FACTORS = {
     'motorcycle': (.60, .85, 1.05, 1, .92, .80, .68, .50),
 }
 # Full-load flat-road litres per 100 km, empty/full rate ratio, uphill multiplier slope.
-FUEL_ASSUMPTIONS = {'truck': (28, .70, 7), 'car': (9, .90, 5), 'motorcycle': (3, .90, 4)}
+CUSTOM_FUEL_FACTORS = {'custom_truck': (.70, 7), 'custom_car': (.90, 5),
+                       'custom_motorcycle': (.90, 4)}
 FUEL_ASSUMPTIONS = {
     key: (FUEL_L_PER_100KM[key],
           VEHICLE_PROFILES[key].get('empty_load_ratio', .70 if key in ('truck', 'elf_van', 'l300', 'elf_dropside', 'six_wheeler') else .90),
@@ -42,15 +43,21 @@ def speed_factor(vehicle, grade):
     return first + (last - first) * (grade - low) / (high - low)
 
 
-def payload_fraction(packs, capacity, pack_kg=REFERENCE_PACK_KG):
-    if not capacity:
+def payload_fraction(packs, capacity, pack_kg=REFERENCE_PACK_KG, *, payload_kg=None):
+    rated_kg = capacity * REFERENCE_PACK_KG if payload_kg is None else payload_kg
+    if not rated_kg:
         return 0.0
-    return min(1.0, max(0.0, packs * pack_kg / (capacity * REFERENCE_PACK_KG)))
+    return min(1.0, max(0.0, packs * pack_kg / rated_kg))
 
 
-def fuel_litres(vehicle, capacity, packs, route, pack_kg=REFERENCE_PACK_KG):
-    rate, empty_ratio, _ = FUEL_ASSUMPTIONS[vehicle]
-    load_factor = empty_ratio + (1 - empty_ratio) * payload_fraction(packs, capacity, pack_kg)
+def fuel_litres(vehicle, capacity, packs, route, pack_kg=REFERENCE_PACK_KG, *,
+                fuel_rate=None, payload_kg=None):
+    if vehicle in CUSTOM_FUEL_FACTORS:
+        rate, empty_ratio = fuel_rate, CUSTOM_FUEL_FACTORS[vehicle][0]
+    else:
+        rate, empty_ratio, _ = FUEL_ASSUMPTIONS[vehicle]
+    load_factor = empty_ratio + (1 - empty_ratio) * payload_fraction(
+        packs, capacity, pack_kg, payload_kg=payload_kg)
     return (rate / 100 * load_factor * route['outbound_fuel_km'],
             rate / 100 * empty_ratio * route['return_fuel_km'])
 
@@ -86,7 +93,7 @@ class TerrainGrid:
             return z[nw] * (1 - fx - fy) + z[nw + 1] * fx + z[sw] * fy
         return z[sw + 1] * (fx + fy - 1) + z[nw + 1] * (1 - fy) + z[sw] * (1 - fx)
 
-    def profile(self, graph, route, vehicle, base_speed, packs=0, capacity=None, pack_kg=10):
+    def profile(self, graph, route, vehicle, base_speed, packs=0, capacity=None, pack_kg=10, *, payload_kg=None):
         elevations = [self.elevation(*graph.nodes[node][:2]) for node in route['nodes']]
         links = [graph.edges[index] for index in route['edges']]
         distances = [0.0]
@@ -108,12 +115,22 @@ class TerrainGrid:
 
         if capacity is None:
             capacity = VEHICLE_PROFILES.get(vehicle, {}).get('capacity_packs', packs)
-        load_fraction = payload_fraction(packs, capacity, pack_kg)
+        load_fraction = payload_fraction(packs, capacity, pack_kg, payload_kg=payload_kg)
+        if vehicle in CUSTOM_FUEL_FACTORS:
+            vehicle_factor = vehicle.removeprefix('custom_')
+            _, uphill = CUSTOM_FUEL_FACTORS[vehicle]
+        else:
+            vehicle_factor = 'car'
+            if vehicle in ('truck', 'elf_van', 'elf_dropside', 'l300', 'six_wheeler'):
+                vehicle_factor = 'truck'
+            elif vehicle == 'motorcycle':
+                vehicle_factor = 'motorcycle'
+            _, _, uphill = FUEL_ASSUMPTIONS[vehicle]
         cargo_penalty = {
             'truck': .18, 'elf_van': .16, 'l300': .12, 'elf_dropside': .17,
             'six_wheeler': .20, 'hilux': .10, 'innova': .08, 'vios': .07,
             'car': .08, 'motorcycle': .05,
-        }.get(vehicle, .12)
+        }.get(vehicle.removeprefix('custom_'), .12)
         outbound_load_factor = 1 - cargo_penalty * load_fraction
         cargo_kg = packs * pack_kg
 
@@ -123,10 +140,7 @@ class TerrainGrid:
             for km, road_class, grade in segments:
                 grade *= direction
                 road_speed, road_fuel = ROAD_FACTORS.get(road_class, (.90, 1.0))
-                vehicle_factor = 'truck' if vehicle in ('truck', 'elf_van', 'elf_dropside', 'l300', 'six_wheeler') else (
-                    'motorcycle' if vehicle == 'motorcycle' else 'car')
                 speed = base_speed * speed_factor(vehicle_factor, grade) * road_speed * load_factor
-                _, _, uphill = FUEL_ASSUMPTIONS[vehicle]
                 grade_fuel = 1 + uphill * grade if grade >= 0 else max(.55, 1 + 2.5 * grade)
                 minutes.append(minutes[-1] + km / speed * 60)
                 fuel_km += km * road_fuel * grade_fuel

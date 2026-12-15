@@ -287,10 +287,19 @@ document.addEventListener("keydown", event => {
 
 function configureRun(scene, scenario, result) {
     const depot = scenario.depotName || "Warehouse";
+    const profile = result.vehicle_profiles?.[result.vehicle];
+    const vehicleLabel = profile?.label ?? result.vehicles?.[0]?.label ?? result.vehicle;
+    const icon = byId("fleetIcon");
+    const category = profile?.category ?? ({
+        truck: "truck", elf_van: "truck", elf_dropside: "truck", l300: "truck", six_wheeler: "truck",
+        motorcycle: "motorcycle",
+    }[result.vehicle] ?? "car");
+    icon.dataset.lucide = {truck: "truck", car: "car", motorcycle: "bike"}[category];
+    window.lucide?.createIcons?.();
     const names = {
         scenarioName: scenario.name, condition: scenario.condition, depot,
         strategy: result.strategy === "nearest" ? "Closest-first" : "Highest-need-first",
-        fleet: `${result.fleet} × ${result.vehicle}`,
+        fleet: `${result.fleet} × ${vehicleLabel}`,
         stock: result.stock.toLocaleString() + " packs", closures: result.blocked.length.toLocaleString(),
         duration: result.playback.duration_min.toFixed(2) + " min",
     };
@@ -361,7 +370,7 @@ function configureRun(scene, scenario, result) {
             if (byId("liveActive").textContent !== count) byId("liveActive").textContent = count;
         },
     });
-    playback.showRun(result, VEHICLE_SPEED_KPH[result.vehicle]);
+    playback.showRun(result, profile?.base_speed_kph ?? VEHICLE_SPEED_KPH[result.vehicle]);
     watched.addEventListener("change", () => {
         scene.selected = Number(watched.value);
         if (scene.view === "vehicleOrbit") scene.preset("vehicleOrbit");

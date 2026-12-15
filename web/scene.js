@@ -42,8 +42,8 @@ const box = (color, width, height, length, x, y, z) =>
 function makeVehicle(type, color) {
   const model = new THREE.Group();
   const trim = '#253342', glass = '#285067', silver = '#cbd5db', tire = '#151d28';
-  const bike = type === 'motorcycle';
-  const truck = ['truck', 'elf_van', 'l300', 'elf_dropside', 'six_wheeler', 'hilux'].includes(type);
+  const bike = type === 'motorcycle' || type === 'custom_motorcycle';
+  const truck = ['truck', 'elf_van', 'l300', 'elf_dropside', 'six_wheeler', 'hilux', 'custom_truck'].includes(type);
   // Vehicle symbols have one common scale (4 scene metres per model metre).
   const axle = truck ? 8 : bike ? 2.94 : 5.55;
   const track = truck ? 4.22 : bike ? 0 : 3.13;

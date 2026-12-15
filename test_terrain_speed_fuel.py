@@ -71,6 +71,35 @@ class TerrainSpeedFuelTests(unittest.TestCase):
         self.assertLess(half, full)
         self.assertEqual(empty_return, full_return)
 
+    def test_custom_terrain_hand_calculation_uses_rated_kg_and_selected_fuel_rate(self):
+        grid = TerrainGrid({'bounds': {'west': 0, 'east': 1, 'south': 0, 'north': 1},
+                            'width': 2, 'height': 2, 'heights': [0, 40, 0, 40]}, 'synthetic')
+        graph = SimpleNamespace(nodes=[(0, .5), (1, .5)], edges=[(0, 1, 1000, 'residential')])
+        route = grid.profile(graph, {'nodes': [0, 1], 'edges': [0]}, 'custom_truck', 32,
+                             packs=82, capacity=82, pack_kg=12.5, payload_kg=1030)
+        load = 1025 / 1030
+        self.assertEqual(route['cargo_kg'], 1025)
+        self.assertAlmostEqual(route['load_fraction'], load)
+        self.assertAlmostEqual(route['outbound_cumulative_min'][-1], 60 / (32 * .86 * .80 * (1 - .18 * load)))
+        self.assertAlmostEqual(route['return_cumulative_min'][-1], 60 / (32 * .86 * 1.05))
+        out, back = fuel_litres('custom_truck', 82, 82, route, 12.5, fuel_rate=18, payload_kg=1030)
+        self.assertAlmostEqual(out, .18 * 1.08 * 1.28 * (.70 + .30 * load))
+        self.assertAlmostEqual(back, .18 * 1.08 * .90 * .70)
+
+    def test_custom_terrain_uses_pack_mass_even_when_capacity_is_unchanged(self):
+        request = self.request(vehicle='custom_car', terrain_model=True, stock=10,
+                               vehicle_profile={'category': 'car', 'label': 'Custom Car',
+                                                'payload_kg': 105, 'base_speed_kph': 38,
+                                                'fuel_l_per_100km': 12})
+        light = simulate(self.graph, {**request, 'pack_kg': 10})
+        heavy = simulate(self.graph, {**request, 'pack_kg': 10.5})
+        self.assertEqual((light['delivered'], heavy['delivered']), (10, 10))
+        self.assertEqual([run['vehicles'][0]['capacity_packs'] for run in (light, heavy)], [10, 10])
+        self.assertEqual([run['trip_stats'][0]['cargo_kg'] for run in (light, heavy)], [100, 105])
+        self.assertGreater(heavy['travel']['driving_min'], light['travel']['driving_min'])
+        self.assertGreater(heavy['travel']['outbound_fuel_l'], light['travel']['outbound_fuel_l'])
+        self.assertEqual(heavy['travel']['return_fuel_l'], light['travel']['return_fuel_l'])
+
     def test_pack_mass_changes_payload_speed_time_and_fuel(self):
         request = self.request()
         light = simulate(self.graph, {**request, 'pack_kg': 5, 'terrain_model': True})

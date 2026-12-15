@@ -3,7 +3,7 @@ import {loadReference, loadWorld} from "../../web/api.js";
 import {ROAD_STYLES} from "../../web/geo.mjs";
 import {loadLandscape} from "../../web/landscape.js";
 import {GISScene} from "../../web/scene.js";
-import {activeDepotName, candidateName, matchesPlan, previewRoutes, receiverName, runGISPlan, VEHICLE_SPEED_KPH} from "../gis-planning.js";
+import {activeDepotName, candidateName, matchesPlan, previewRoutes, receiverName, runGISPlan} from "../gis-planning.js";
 
 const $ = id => document.getElementById(id);
 const store = window.ReliefSimSimulationState;
@@ -37,10 +37,11 @@ function renderScenario(state) {
     $("scenarioCondition").value = state.roadCondition;
     text("gisScenarioName", state.scenarioName.trim() || "GIS planning scenario");
     text("gisScenarioCondition", state.roadCondition);
-    text("gisScenarioFleet", `${Math.min(state.vehicleCount, 10)} × ${state.vehicleType} · ${state.capacityPerVehicle} packs each`);
+    const profile = store.getVehicleProfile(state);
+    text("gisScenarioFleet", `${state.vehicleCount} × ${profile.label} · ${state.capacityPerVehicle} packs each`);
     text("gisScenarioStrategy", state.strategy);
     text("gisScenarioSupply", `${number(state.availablePacks)} packs in stock`);
-    const speed = VEHICLE_SPEED_KPH[state.vehicleType.toLowerCase()];
+    const speed = profile.speedKph;
     text("gisTravelAssumption", state.terrainModel
         ? "Terrain-aware estimates use road class and grade. Driving time excludes handling."
         : `Travel estimates use ${speed} km/h and exclude handling time.`);
@@ -218,7 +219,7 @@ function openItemPopover(kind, key) {
 
 function routeNote(node) {
     const route = routeByNode().get(node);
-    const speed = VEHICLE_SPEED_KPH[store.getState().vehicleType.toLowerCase()];
+    const speed = store.getVehicleProfile().speedKph;
     if (!route) return {message: requestFailed ? "Route check failed" : ready() ? "Checking Python route…"
         : "Select an active dispatch depot", cls: ""};
     if (!route.reachable) return {message: selection.blocked.length ? "Unreachable with current closures"
@@ -558,7 +559,7 @@ function renderRouteResults() {
         if (run) rows.push(["Last matching run", number(run.delivered) + " delivered · " + number(run.unused_stock) + " left in stock"]);
         depotDetails.replaceChildren(...detailEntries(rows));
     }
-    const speed = VEHICLE_SPEED_KPH[store.getState().vehicleType.toLowerCase()];
+    const speed = store.getVehicleProfile().speedKph;
     for (const {node, demand} of selection.destinations) {
         const row = $(`receiver-${node}`);
         row.querySelector(".location-badge").textContent = invalidDemandDrafts.has(node)
@@ -855,7 +856,12 @@ $("gisContext").onchange = event => {
 $("scenarioCondition").onchange = event => store.updateRoadCondition(event.currentTarget.value);
 let travelState = store.getState();
 store.subscribe(state => {
-    const travelChanged = state.terrainModel !== travelState.terrainModel || state.vehicleType !== travelState.vehicleType;
+    const profile = store.getVehicleProfile(state);
+    const previousProfile = store.getVehicleProfile(travelState);
+    const travelChanged = state.terrainModel !== travelState.terrainModel
+        || state.vehicleType !== travelState.vehicleType || state.packKg !== travelState.packKg
+        || profile.payloadKg !== previousProfile.payloadKg || profile.speedKph !== previousProfile.speedKph
+        || profile.fuelLPer100Km !== previousProfile.fuelLPer100Km;
     travelState = state;
     renderScenario(state);
     if (travelChanged && selection) recalculate();

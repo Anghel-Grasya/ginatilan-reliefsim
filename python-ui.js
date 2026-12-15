@@ -74,14 +74,13 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
       loading += vehicle.loading;
       const row = vehicleRows.get(vehicle.id);
       const load = vehicle.loading ? `${format(vehicle.loading)} packs loading` : `${format(vehicle.cargo)} packs on board`;
-      const vehicleLabel = vehicle.label && vehicle.label.toLowerCase() !== vehicle.type ? ` · ${vehicle.label}` : '';
       const liveFuelL = vehicle.liveFuelSpentL ?? vehicle.liveFuelL ?? 0;
       const liveRemainingL = Math.max(0, (vehicle.tank_litres ?? 0) - liveFuelL);
       const fuel = Number.isFinite(vehicle.tank_litres)
         ? ` · ${liveFuelL.toFixed(2)} L used · ${liveRemainingL.toFixed(2)} L remaining${vehicle.fuel_feasible === false ? ' · insufficient fuel' : ''}`
         : '';
       const distance = Number.isFinite(vehicle.distance_km) ? ` · ${vehicle.distance_km.toFixed(2)} km total` : '';
-      const description = `${vehicle.status} · ${load}${vehicle.destination ? ` · ${vehicle.destination}` : ''}${vehicleLabel}${player.result.travel ? fuel + distance : ''}`;
+      const description = `${vehicle.status} · ${load}${vehicle.destination ? ` · ${vehicle.destination}` : ''}${player.result.travel ? fuel + distance : ''}`;
       if (row.textContent !== description) row.textContent = description;
     }
     scene.updateVehicles(poses);
@@ -177,15 +176,11 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
       const performance = output.vehicles?.find(item => item.id === vehicle.id);
       const liveVehicle = player.vehicles.get(vehicle.id);
       if (performance) Object.assign(liveVehicle, performance);
-      label.textContent = `V${vehicle.id} · ${vehicle.type}`;
+      label.textContent = `V${vehicle.id} · ${liveVehicle.label ?? vehicle.type}`;
       label.style.color = scene.vehicles.get(vehicle.id).label.element.style.color;
-      const vehicleLabel = liveVehicle.label ? ` · ${liveVehicle.label}` : '';
-      detail.textContent = `${vehicleLabel.replace(/^ · /, '')}${Number.isFinite(liveVehicle.fuel_used_l)
-        ? ` · ${liveVehicle.fuel_used_l.toFixed(2)} L used · ${liveVehicle.remaining_fuel_l.toFixed(2)} L remaining${liveVehicle.fuel_feasible === false ? ' · insufficient fuel' : ''}`
-        : ''}${Number.isFinite(liveVehicle.distance_km) ? ` · ${liveVehicle.distance_km.toFixed(2)} km` : ''}`;
       item.append(label, detail);
       $('vehicleRows').append(item);
-      const option = new Option(`V${vehicle.id} · ${vehicle.type}`, vehicle.id);
+      const option = new Option(label.textContent, vehicle.id);
       $('followVehicle').add(option);
       return [vehicle.id, detail];
     }));
