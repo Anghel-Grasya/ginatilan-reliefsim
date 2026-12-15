@@ -149,6 +149,14 @@
                             <span><i data-lucide="scale" aria-hidden="true"></i><span><strong>Highest-unmet-need-first</strong><small>Send packs to the reachable point that still needs the most packs.</small></span></span>
                         </label>
                     </div>
+                    <div class="field travel-model">
+                        <label for="travelModel">Travel model</label>
+                        <select id="travelModel" name="travelModel" aria-describedby="travelModelHelp">
+                            <option value="flat">Flat baseline</option>
+                            <option value="terrain">Terrain-aware speed and fuel</option>
+                        </select>
+                        <p class="hint field-help" id="travelModelHelp">Terrain mode estimates speed and fuel using mapped roads and elevation. Both modes use the same routing rules.</p>
+                    </div>
                 </section>
 
                 <section class="wizard-step" id="reviewSetup" aria-labelledby="reviewHeading" hidden>
@@ -159,6 +167,7 @@
                         <div><dt>Available supply</dt><dd data-summary="packs"></dd></div>
                         <div><dt>Fleet</dt><dd data-summary="fleet"></dd></div>
                         <div><dt>Strategy</dt><dd data-summary="strategy"></dd></div>
+                        <div><dt>Travel model</dt><dd data-summary="travelModel"></dd></div>
                         <div><dt>Selected closures</dt><dd data-summary="selectedClosures"></dd></div>
                         <div><dt>Warehouse</dt><dd><span data-summary="warehouse"></span><small class="node-detail" data-node="warehouse" hidden></small></dd></div>
                         <div><dt>Receiving points</dt><dd><span data-summary="receiver"></span><small class="node-detail" data-node="receiver" hidden></small></dd></div>

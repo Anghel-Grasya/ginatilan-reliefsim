@@ -1,0 +1,106 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from simulation import RoadGraph, simulate
+from terrain import TerrainGrid, fuel_litres, load_terrain
+
+
+class TerrainSpeedFuelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.graph = RoadGraph()
+
+    def request(self, **overrides):
+        return dict(scenario_id='terrain-test', start=3215, fleet=1, vehicle='truck',
+                    stock=100, include_playback=True,
+                    destinations=[{'id': 'open', 'node': 2924, 'demand': 100},
+                                  {'id': 'isolated', 'node': 6, 'demand': 45}], **overrides)
+
+    def test_matches_flat_routes_and_deliveries_with_different_event_minutes(self):
+        request = self.request()
+        flat = simulate(self.graph, request)
+        self.assertEqual(flat, simulate(self.graph, {**request, 'terrain_model': False}))
+        self.assertNotIn('travel', flat)
+        terrain = simulate(self.graph, {**request, 'terrain_model': True})
+        self.assertEqual((terrain['delivered'], terrain['unmet'], terrain['trips']), (100, 45, 1))
+        self.assertEqual(terrain['destinations'][1], flat['destinations'][1])
+        route = terrain['playback']['routes']['open']
+        self.assertEqual({key: route[key] for key in flat['playback']['routes']['open']},
+                         flat['playback']['routes']['open'])
+        site = terrain['destinations'][0]
+        self.assertGreater(site['outbound_travel_min'], flat['makespan_min'] - 4)
+        self.assertNotAlmostEqual(site['outbound_travel_min'], site['return_travel_min'])
+        event = {item['type']: item['minute'] for item in terrain['playback']['events']}
+        for field, begin, end in [('outbound_cumulative_min', 'DEPART', 'ARRIVE'),
+                                  ('return_cumulative_min', 'RETURN_DEPART', 'RETURN_ARRIVE')]:
+            self.assertEqual(len(route[field]), len(route['nodes']))
+            self.assertAlmostEqual(route[field][-1], event[end] - event[begin])
+            self.assertTrue(all(a < b for a, b in zip(route[field], route[field][1:])))
+        travel = terrain['travel']
+        self.assertAlmostEqual(travel['distance_km'], route['distance_m'] / 500, places=4)
+        self.assertAlmostEqual(travel['driving_min'], site['outbound_travel_min'] + site['return_travel_min'])
+        self.assertAlmostEqual(travel['average_speed_kph'], 60 * travel['distance_km'] / travel['driving_min'])
+        self.assertAlmostEqual(travel['fuel_l'], travel['outbound_fuel_l'] + travel['return_fuel_l'])
+        partial = simulate(self.graph, {**request, 'stock': 50, 'terrain_model': True})['travel']
+        self.assertLess(partial['outbound_fuel_l'], travel['outbound_fuel_l'])
+        self.assertEqual(partial['return_fuel_l'], travel['return_fuel_l'])
+        self.assertEqual(partial['driving_min'], travel['driving_min'])
+
+    def test_hand_calculation_for_one_kilometre_and_a_four_percent_grade(self):
+        grid = TerrainGrid({'bounds': {'west': 0, 'east': 1, 'south': 0, 'north': 1},
+                            'width': 2, 'height': 2, 'heights': [0, 40, 0, 40]}, 'synthetic')
+        graph = SimpleNamespace(nodes=[(0, .5), (1, .5)],
+                                edges=[(0, 1, 1000, 'residential'), (0, 1, 1000, 'primary')])
+        route = {'nodes': [0, 1], 'edges': [0]}
+        truck = grid.profile(graph, route, 'truck', 25)
+        car = grid.profile(graph, route, 'car', 35)
+        primary = grid.profile(graph, {**route, 'edges': [1]}, 'truck', 25)
+        self.assertAlmostEqual(truck['outbound_cumulative_min'][-1], 60 / (25 * .86 * .80))
+        self.assertAlmostEqual(truck['return_cumulative_min'][-1], 60 / (25 * .86 * 1.05))
+        self.assertAlmostEqual(car['outbound_cumulative_min'][-1], 60 / (35 * .86 * .90))
+        self.assertLess(primary['outbound_cumulative_min'][-1], truck['outbound_cumulative_min'][-1])
+        half, empty_return = fuel_litres('truck', 100, 50, truck)
+        full, full_return = fuel_litres('truck', 100, 100, truck)
+        empty, _ = fuel_litres('truck', 100, 0, truck)
+        self.assertAlmostEqual(half, .28 * 1.08 * 1.28 * .85)
+        self.assertAlmostEqual(empty_return, .28 * 1.08 * .90 * .70)
+        self.assertLess(empty, half)
+        self.assertLess(half, full)
+        self.assertEqual(empty_return, full_return)
+
+    def test_profile_identifies_the_open_parallel_link_after_a_closure(self):
+        graph = RoadGraph()
+        start = 3215
+        original = graph.adj[start][0]
+        a, b, length, _ = graph.edges[original]
+        end = b if a == start else a
+        parallel = len(graph.edges)
+        graph.edges.append((a, b, length, 'primary'))
+        graph.adj[a].append(parallel)
+        graph.adj[b].append(parallel)
+        route = graph.shortest(start, end, {original}, include_edges=True)
+        self.assertEqual(route['edges'], [parallel])
+        self.assertEqual(route['nodes'], [start, end])
+        self.assertEqual(graph.shortest(start, end, {original}),
+                         {key: route[key] for key in ('distance_m', 'nodes')})
+
+    def test_no_reachable_sites_spend_zero_fuel(self):
+        request = {**self.request(terrain_model=True), 'destinations': [{'node': 6, 'demand': 45}]}
+        result = simulate(self.graph, request)
+        self.assertEqual((result['trips'], result['delivered'], result['unreachable_demand']), (0, 0, 45))
+        self.assertEqual(result['travel']['fuel_l'], 0)
+        self.assertIsNone(result['travel']['average_speed_kph'])
+        self.assertEqual(result['playback']['routes'], {})
+
+    def test_missing_grid_leaves_baseline_available_and_fails_opt_in(self):
+        with patch('terrain.TERRAIN_FILE') as path:
+            path.read_bytes.side_effect = FileNotFoundError('terrain.json')
+            load_terrain.cache_clear()
+            self.assertEqual(simulate(self.graph, self.request())['delivered'], 100)
+            with self.assertRaisesRegex(ValueError, 'requires the bundled elevation'):
+                simulate(self.graph, self.request(terrain_model=True))
+
+    def test_rejects_non_boolean_model_selection(self):
+        with self.assertRaisesRegex(ValueError, 'terrain_model must be a boolean'):
+            simulate(self.graph, self.request(terrain_model='true'))

@@ -39,7 +39,9 @@ function renderScenario(state) {
     text("gisScenarioStrategy", state.strategy);
     text("gisScenarioSupply", `${number(state.availablePacks)} packs in stock`);
     const speed = VEHICLE_SPEED_KPH[state.vehicleType.toLowerCase()];
-    text("gisTravelAssumption", `Travel estimates use ${speed} km/h and exclude handling time.`);
+    text("gisTravelAssumption", state.terrainModel
+        ? "Terrain-aware estimates use road class and grade. Driving time excludes handling."
+        : `Travel estimates use ${speed} km/h and exclude handling time.`);
 }
 
 function saveSelection() {
@@ -335,7 +337,8 @@ function renderRouteResults() {
         const note = row.querySelector(".receiver-route");
         const km = route?.distance_m / 1000;
         const unreachable = selection.blocked.length ? "Unreachable with current closures" : "Unreachable on this road network";
-        note.textContent = route ? (route.reachable ? `Reachable · ${km.toFixed(2)} km · about ${Math.ceil(km / speed * 60)} min one way`
+        const minutes = route?.outbound_travel_min ?? km / speed * 60;
+        note.textContent = route ? (route.reachable ? `Reachable · ${km.toFixed(2)} km · about ${Math.ceil(minutes)} min one way`
             : unreachable) : requestFailed ? "Route check failed"
             : ready() ? "Checking Python route…" : "Select an active dispatch depot";
         note.classList.toggle("unreachable-route", route?.reachable === false);
@@ -608,8 +611,14 @@ $("recalculateRoutes").onclick = recalculate;
 $("runGISPlan").onclick = startRun;
 $("loadReferenceSites").onclick = inspectReference;
 $("scenarioCondition").onchange = event => store.updateRoadCondition(event.currentTarget.value);
-store.subscribe(renderScenario);
-renderScenario(store.getState());
+let travelState = store.getState();
+store.subscribe(state => {
+    const travelChanged = state.terrainModel !== travelState.terrainModel || state.vehicleType !== travelState.vehicleType;
+    travelState = state;
+    renderScenario(state);
+    if (travelChanged && selection) recalculate();
+});
+renderScenario(travelState);
 window.ReliefSimGISIntegration = Object.freeze({
     roadNodeScreen: node => scene?.roadNodeScreen(node),
     routePaths: () => preview?.playback.routes ?? {},

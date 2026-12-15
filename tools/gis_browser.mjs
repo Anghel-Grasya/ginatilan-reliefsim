@@ -19,7 +19,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   }
   if (referenceOnly) {
     await go(gis);
-    await waitFor("!document.getElementById('loadReferenceSites')?.disabled");
+    await waitFor("document.getElementById('loadReferenceSites')?.disabled === false");
     await evaluate("document.querySelector('.reference-sites').open = true");
     await click('#loadReferenceSites');
     await waitFor("document.querySelectorAll('#referenceList li').length === 4");
@@ -106,17 +106,25 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
     const r = document.querySelector('#map .gis-view:not([hidden]) canvas').getBoundingClientRect();
     return [r.x + r.width / 2, r.y + r.height / 2];
   })()`);
+  const settleRoad = (a, b) => waitFor(`new Promise(resolve => {
+    const screen = node => window.ReliefSimGISIntegration.roadNodeScreen(node);
+    const before = [...screen(${a}), ...screen(${b})];
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const after = [...screen(${a}), ...screen(${b})];
+      resolve(after.every((value, index) => Math.abs(value - before[index]) < 0.05));
+    })));
+  })`);
   async function focus(a, b = a) {
     await click('#gisFit');
-    await pause(120);
+    await settleRoad(a, b);
     const [x, y] = await center();
     const [roadX, roadY] = await midpoint(a, b);
     await mouse('mousePressed', [x, y], 'right', {clickCount: 1});
     await mouse('mouseMoved', [2 * x - roadX, 2 * y - roadY], 'none', {buttons: 2});
     await mouse('mouseReleased', [2 * x - roadX, 2 * y - roadY], 'right', {clickCount: 1});
-    await pause(650);
+    await settleRoad(a, b);
     await evaluate("for (let i=0;i<8;i++) document.getElementById('gisZoomIn').click()");
-    await pause(140);
+    await settleRoad(a, b);
   }
 
   const control = id => evaluate(`(() => {
@@ -127,26 +135,28 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
     const [[x, y], [u, v]] = await Promise.all([point(start), point(end)]);
     return Math.hypot(x - u, y - v);
   };
+  await click('#gisFit');
+  await settleRoad(start, end);
   const before = await span();
   const fittedStart = await point(start);
   const fittedEnd = await point(end);
   await tap(await control('gisZoomIn'));
-  await pause(160);
+  await settleRoad(start, end);
   const plus = await span();
   assert.ok(Math.abs(plus / before - 1.35) < .01, JSON.stringify({before, plus}));
   await tap(await control('gisZoomOut'));
-  await pause(160);
+  await settleRoad(start, end);
   const minus = await span();
   assert.ok(Math.abs(minus - before) < .8, JSON.stringify({before, minus}));
 
   const at = await center();
   const scrollBefore = await evaluate('scrollY');
   await mouse('mouseWheel', at, 'none', {deltaX: 0, deltaY: -220});
-  await pause(240);
+  await settleRoad(start, end);
   const wheelIn = await span();
   assert.ok(wheelIn > before * 1.04, JSON.stringify({before, wheelIn}));
   await mouse('mouseWheel', at, 'none', {deltaX: 0, deltaY: 220});
-  await pause(240);
+  await settleRoad(start, end);
   const wheelOut = await span();
   assert.ok(wheelOut < wheelIn * .96, JSON.stringify({wheelIn, wheelOut}));
   assert.equal(await evaluate('scrollY'), scrollBefore);
@@ -156,14 +166,14 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await mouse('mousePressed', at, 'left', {clickCount: 1});
   await mouse('mouseMoved', target, 'none', {buttons: 1});
   await mouse('mouseReleased', target, 'left', {clickCount: 1});
-  await pause(650);
+  await settleRoad(start, end);
   const panned = await point(start);
   const panPixels = Math.hypot(panned[0] - priorPan[0], panned[1] - priorPan[1]);
   assert.ok(panPixels > 30, JSON.stringify({panPixels}));
   assert.ok(Math.abs(await span() - wheelOut) < .8);
   assert.equal((await stored()).start, null);
   await tap(await control('gisFit'));
-  await pause(160);
+  await settleRoad(start, end);
   const reset = await span();
   assert.ok(Math.abs(reset - before) < .8);
   for (const [node, fitted] of [[start, fittedStart], [end, fittedEnd]]) {
@@ -422,7 +432,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await waitFor("!!document.querySelector('#liveRun .replay canvas')");
   await viewport(1280, 720);
   await click('.sidebar a[href="/Frontend/results.html"]');
-  await waitFor("location.pathname.endsWith('/results.html') && !document.getElementById('resultContent')?.hidden");
+  await waitFor("location.pathname.endsWith('/results.html') && document.getElementById('resultContent')?.hidden === false");
   const results = await read('centerTable');
   assert.match(results, /Planning receiver 3/);
   assert.match(results, /Upland planning stop/);
@@ -440,13 +450,13 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await viewport(1280, 720);
 
   await go(gis);
-  await waitFor("!document.getElementById('runGISPlan')?.disabled");
+  await waitFor("document.getElementById('runGISPlan')?.disabled === false");
   assert.match(await read('receiverList'), /70 delivered/);
   const closures = world.edges.flatMap(([u, v], index) => u === start || v === start ? [index] : []);
   await evaluate(`window.ReliefSimSimulationState.updateScenario({gisSelection: {
     ...window.ReliefSimSimulationState.getState().gisSelection, blocked: ${JSON.stringify(closures)}
   }})`);
-  await call('Page.reload', {ignoreCache: true});
+  await call('Page.reload');
   await waitFor("document.getElementById('selectedRoute')?.textContent.includes('0 reachable · 3 unreachable')");
   await click('#runGISPlan');
   await waitFor(`location.pathname === '${live}' && document.getElementById('playbackStatus')?.dataset.mode === 'ready'`);
@@ -468,7 +478,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.ok(await evaluate("document.getElementById('selA').value !== document.getElementById('selB').value"));
   await viewport(1280, 720);
   await go(gis);
-  await waitFor("!document.getElementById('gisFit')?.disabled");
+  await waitFor("document.getElementById('gisFit')?.disabled === false");
   await click('#clearClosures');
   await waitFor("document.getElementById('selectedRoute').textContent.includes('2 reachable · 1 unreachable')");
   await viewport(820, 1000);

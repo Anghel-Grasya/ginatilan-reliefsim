@@ -61,7 +61,8 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   }
 
   await call('Page.navigate', {url: new URL('/', baseUrl).href});
-  await waitFor(`location.pathname === '${dashboardPath}' && document.readyState === 'complete'`);
+  await waitFor(`location.pathname === '${dashboardPath}' && document.readyState === 'complete'
+    && !!window.ReliefSimSimulationState && !!document.querySelector('.sidebar svg')`);
   assert.ok(await evaluate('!!window.ReliefSimSimulationState && document.querySelectorAll(".sidebar svg").length > 0'));
   assert.equal(await read('simulationRuns'), '0');
   assert.ok(await evaluate('document.getElementById("loadScenarioBtn").hidden'));

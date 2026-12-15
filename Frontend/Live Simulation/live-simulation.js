@@ -42,6 +42,13 @@ async function initializePlayback() {
         byId("runDescription").textContent = scenario.description;
         byId("runDescription").hidden = !scenario.description.trim();
         byId("closures").textContent = result.blocked.length.toLocaleString();
+        if (result.travel) {
+            const {average_speed_kph, fuel_l} = result.travel;
+            const speed = average_speed_kph === null ? "no driving" : `${average_speed_kph.toFixed(1)} km/h average`;
+            const estimate = byId("travelEstimate");
+            estimate.textContent = `Terrain-aware estimate · ${speed} · ${fuel_l.toFixed(2)} L for the full run`;
+            estimate.hidden = false;
+        }
         status.textContent = result.trips
             ? "Python timeline ready. Start playback to replay this hypothetical run."
             : "Python timeline ready. No delivery trips were dispatched.";

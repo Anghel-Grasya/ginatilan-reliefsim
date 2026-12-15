@@ -54,6 +54,12 @@
       <div class="storage-note">Run data is kept in this browser tab for the current session.</div>
       <div class="stats" id="stats"></div>
 
+      <section class="card" id="travelMetrics" aria-labelledby="travelHeading" hidden>
+        <h3 id="travelHeading">Terrain-aware travel estimates</h3>
+        <div class="stats travel-stats" id="travelStats"></div>
+        <p class="hint">The totals cover driving on all dispatched trips, including empty returns. <a href="/docs/TERRAIN_SPEED_FUEL.md">Model assumptions and formulas</a></p>
+      </section>
+
       <div class="two">
         <div class="card"><h3>Deliveries by Receiving Center</h3>
           <div class="hint" id="centerHint"></div><div class="table-wrap"><table id="centerTable"></table></div></div>

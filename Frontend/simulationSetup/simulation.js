@@ -1,5 +1,5 @@
 import {loadWorld} from "../../web/api.js";
-import {activeDepotName, previewRoutes, runGISPlan} from "../gis-planning.js";
+import {activeDepotName, previewRoutes, runGISPlan, travelModelLabel} from "../gis-planning.js";
 import {createRoutePreview} from "./route-preview.js";
 
 const byId = id => document.getElementById(id);
@@ -110,6 +110,7 @@ function saveDraft() {
         capacityPerVehicle: capacities[vehicleType],
         roadCondition: form.elements.roadCondition.value,
         strategy: form.elements.strategy.value,
+        terrainModel: form.elements.travelModel.value === "terrain",
     };
     if (packsInput.validity.valid) patch.availablePacks = packsInput.valueAsNumber;
     return stateStore.updateScenario(patch);
@@ -129,6 +130,7 @@ function renderSummary(state) {
         fleet: `${state.vehicleCount} × ${state.vehicleType} · ${state.capacityPerVehicle} packs each`,
         packs: packsInput.validity.valid ? `${packs.toLocaleString()} packs` : "Enter 0–100,000",
         strategy: strategyLabels[state.strategy],
+        travelModel: travelModelLabel(state.terrainModel),
         warehouse: start === null ? "Choose in GIS" : activeDepotName(selection),
         receiver: destinations.length ? `${destinations.length} selected in GIS` : "Choose in GIS",
         closures: blocked.length.toLocaleString(),
@@ -173,6 +175,7 @@ function applyDraft(state) {
     form.elements.vehicleType.value = state.vehicleType;
     form.elements.roadCondition.value = state.roadCondition;
     form.elements.strategy.value = state.strategy;
+    form.elements.travelModel.value = state.terrainModel ? "terrain" : "flat";
 }
 
 form.addEventListener("input", event => {
