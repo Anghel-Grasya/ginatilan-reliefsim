@@ -4,15 +4,21 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scenario Comparison · Ginatilan ReliefSim 3D</title>
   <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="shared.css">
   <link rel="stylesheet" href="reliefsim-pages.css">
+  <script defer src="../vendor/lucide.min.js"></script>
+  <script src="shared.js"></script>
 </head>
-<body>
+<body class="results-page comparison-page">
 <div class="app">
   <aside class="sidebar" id="sidebar"></aside>
   <main class="main">
-    <div class="topbar"><span>Results › Scenario Comparison</span><span>Project Team</span></div>
-    <h1>Scenario Comparison</h1>
+    <div class="topbar"><button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button><span>Results › Scenario Comparison</span></div>
+    <div class="comparison-intro">
+      <p class="eyebrow">RESULTS WORKSPACE</p>
+      <h1>Scenario Comparison</h1>
     <p class="subtitle">Compare independently completed Python runs from this browser tab.</p>
+    </div>
     <p class="storage-note">Run data is kept in this browser tab for the current session (up to 5 runs).</p>
 
     <section class="card empty-state" id="emptyState" hidden>
@@ -21,20 +27,20 @@
       <a class="btn primary" href="simulationSetup/simulation.html">Run a Simulation</a>
     </section>
     <section id="comparisonContent" hidden>
-      <div class="card">
+      <div class="card comparison-picker">
         <div class="runs">
-          <label><span class="hint teal">SIMULATION RUN A</span><select id="selA"></select></label>
-          <label><span class="hint purple">SIMULATION RUN B</span><select id="selB"></select></label>
+          <label class="run-picker"><span class="run-picker-label teal">SIMULATION RUN A</span><select id="selA" aria-label="Simulation run A"></select></label>
+          <label class="run-picker"><span class="run-picker-label purple">SIMULATION RUN B</span><select id="selB" aria-label="Simulation run B"></select></label>
         </div>
       </div>
-      <div class="two">
-        <div class="card"><h3>Performance Comparison</h3><div class="table-wrap"><table id="perf"></table></div></div>
-        <div class="card"><h3>Cumulative Deliveries Over Time</h3>
+      <div class="two comparison-grid">
+        <div class="card comparison-panel performance-panel"><h3>Performance Comparison</h3><div class="table-wrap"><table id="perf"></table></div></div>
+        <div class="card comparison-panel chart-panel"><h3>Cumulative Deliveries Over Time</h3>
           <div class="hint" id="chartHint"></div><div id="chart" class="chart"></div>
           <div class="hint"><span class="teal">— Run A</span> &nbsp; <span class="purple">┅ Run B</span></div></div>
       </div>
-      <div class="card"><h3>Receiving Point Outcomes</h3><div class="table-wrap"><table id="centers"></table></div></div>
-      <div class="card"><h3>Observed Difference</h3><p id="diffText" class="hint"></p></div>
+      <div class="card comparison-panel outcomes-panel"><h3>Receiving Point Outcomes</h3><div class="table-wrap"><table id="centers"></table></div></div>
+      <div class="card comparison-panel difference-panel"><h3>Observed Difference</h3><p id="diffText" class="hint"></p></div>
     </section>
     <div class="actions">
       <a class="btn" href="results.html">← Back to Results</a>

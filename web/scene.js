@@ -8,6 +8,8 @@ const vector = coordinates => new THREE.Vector3(...coordinates);
 const ROAD_LIFT = 0.9;
 const ROAD_CASING = '#46413a';
 const WHEEL_X = 5.2, AXLE_Z = 8;
+const themeColor = (name, fallback) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
 function roadMaterial(color, depthOrder) {
   return new THREE.MeshBasicMaterial({color, side: THREE.DoubleSide,
@@ -128,12 +130,17 @@ export class GISScene {
     this.world = world;
     this.project = projection(world.metadata.origin);
     this.context = context;
+    this.lightTheme = document.documentElement.dataset.theme === 'light';
+    this.sceneRouteColor = themeColor('--color-scene-route', '#35dc9c');
+    this.sceneBoundaryColor = themeColor('--color-scene-boundary', '#83ccc3');
     const sample = context?.sample ?? (() => 0);
     this.elevation = coordinate => sample(coordinate) ?? 0;
     this.sampleLocal = (x, z) => this.elevation(this.project.toGeographic([x, 0, z]));
     this.points = world.nodes.map(p => this.project.toLocal(p));
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(context ? '#152a34' : '#102337');
+    this.scene.background = new THREE.Color(this.lightTheme
+      ? (context ? '#dce5e7' : '#e8eff1')
+      : (context ? '#152a34' : '#102337'));
     this.renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: false});
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -230,12 +237,13 @@ export class GISScene {
     this.span = Math.max(size.x, size.z);
     if (!this.context) {
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(this.span * 2.8, this.span * 2.8),
-        new THREE.MeshLambertMaterial({color: '#162f3b', side: THREE.DoubleSide}));
+        new THREE.MeshLambertMaterial({color: this.lightTheme ? '#e5ebed' : '#162f3b', side: THREE.DoubleSide}));
       ground.rotation.x = -Math.PI / 2;
       ground.position.set(this.center.x, -1, this.center.z);
       this.scene.add(ground);
       const gridSize = Math.ceil(this.span * 2 / 1000) * 1000;
-      const grid = new THREE.GridHelper(gridSize, gridSize / 1000, '#34515e', '#294651');
+      const grid = new THREE.GridHelper(gridSize, gridSize / 1000,
+        this.lightTheme ? '#a8b8bc' : '#34515e', this.lightTheme ? '#c1cdd0' : '#294651');
       this.flatMapDetails = new THREE.Group();
       this.flatMapDetails.add(grid);
       this.scene.add(this.flatMapDetails);
@@ -250,7 +258,7 @@ export class GISScene {
           const shape = new THREE.Shape(rings[0]);
           for (const hole of rings.slice(1)) shape.holes.push(new THREE.Path(hole));
           const fill = new THREE.Mesh(new THREE.ShapeGeometry(shape),
-            new THREE.MeshLambertMaterial({color: '#264b46', side: THREE.DoubleSide}));
+            new THREE.MeshLambertMaterial({color: this.lightTheme ? '#e1eee6' : '#264b46', side: THREE.DoubleSide}));
           fill.rotation.x = -Math.PI / 2;
           fill.position.y = 0.4;
           this.flatMapDetails.add(fill);
@@ -268,7 +276,7 @@ export class GISScene {
           points.push(vector(this.project.toLocal(ring.at(-1), this.elevation(ring.at(-1)) + 3)));
           const geometry = new THREE.BufferGeometry().setFromPoints(points);
           this.boundaryLayer.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({
-            color: '#83ccc3', transparent: true, opacity: 0.72,
+            color: this.lightTheme ? '#398777' : this.sceneBoundaryColor, transparent: true, opacity: 0.82,
           })));
         }
       }
@@ -470,7 +478,7 @@ export class GISScene {
   showRoutes(paths) {
     const segments = paths.flatMap(nodes => nodes.slice(1).map((node, i) =>
       [this.points[nodes[i]], this.points[node]]));
-    this.overlay(this.routeLayer, segments, '#35dc9c', 15, 3);
+    this.overlay(this.routeLayer, segments, this.sceneRouteColor, 15, 3);
   }
 
   showBlocks(blocks) {

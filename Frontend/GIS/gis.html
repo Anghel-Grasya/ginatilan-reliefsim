@@ -11,8 +11,12 @@
 
 <link rel="stylesheet" href="../shared.css">
 <link rel="stylesheet" href="gis.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="../location-map.css">
 <script type="importmap">{"imports":{"three":"../../vendor/three.module.js"}}</script>
 <script defer src="../../vendor/lucide.min.js"></script>
+<script src="../shared.js"></script>
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 </head>
 
 <body>
@@ -22,16 +26,10 @@
 <aside class="sidebar" id="sidebar">
 
 
-<div class="logo">
-
-<i data-lucide="map"></i>
-
-<div>
-<h2>Ginatilan</h2>
-<span>ReliefSim 3D</span>
-</div>
-
-</div>
+<a class="logo" href="../Dashboard/dashboard.html" aria-label="Ginatilan ReliefSim 3D dashboard">
+<i data-lucide="map" aria-hidden="true"></i>
+<span><strong>Ginatilan</strong><small>ReliefSim 3D</small></span>
+</a>
 
 <p class="menu-title">
 MAIN
@@ -89,7 +87,7 @@ SYSTEM
 About the Project
 </a>
 
-<a>
+<a href="../settings.html">
 <i data-lucide="settings"></i>
 Settings
 </a>
@@ -110,25 +108,26 @@ Settings
 GIS Road Network
 </div>
 
-<div class="profile">
-
-<i data-lucide="bell"></i>
-
-<div class="avatar"></div>
-
-<span>
-Project Team
-</span>
-
-<i data-lucide="chevron-down"></i>
-
-</div>
-
 </header>
 
 <section class="title gis-title">
     <h1>Ginatilan Road Network</h1>
     <p>Plan relief routes in 2D. Select a depot or receiver marker to inspect it.</p>
+</section>
+
+<section class="facility-map-section panel" aria-labelledby="facilityMapTitle">
+    <div class="facility-map-heading"><div><p class="eyebrow">FACILITY DIRECTORY · MOCK DATA</p><h2 id="facilityMapTitle">Depot and receiving centers</h2></div><p>Select a marker or a location below to open its details.</p></div>
+    <div class="location-map-layout" data-location-map>
+        <div class="location-map-column">
+            <div class="location-map-canvas" role="region" aria-label="OpenStreetMap with mock depot and receiving center markers"></div>
+            <p class="location-empty-message">Select a depot or receiving center on the map to see its details.</p>
+            <nav class="location-picker-list" aria-label="Select a depot or receiving center"></nav>
+        </div>
+        <aside class="location-details" role="complementary" aria-label="Location details" aria-hidden="true" inert>
+            <div class="location-detail-header"><h2 class="location-detail-heading" tabindex="-1">Location details</h2><button class="location-detail-close" type="button" aria-label="Close location details">×</button></div>
+            <div class="location-detail-content"><p>Select a depot or receiving center on the map to see its details.</p></div>
+        </aside>
+    </div>
 </section>
 
 <section class="gis-layout">
@@ -238,7 +237,7 @@ Project Team
 </div>
 
 <script src="../simulation-state.js"></script>
-<script src="../shared.js"></script>
+<script type="module" src="../location-map.js"></script>
 <script type="module" src="gis-integration.js"></script>
 
 </body>

@@ -21,6 +21,7 @@ PUBLIC_FILES = {
     '/vendor/lucide.min.js', '/vendor/LUCIDE-LICENSE.txt',
     '/assets/gis/terrain.json', '/assets/gis/buildings.geojson', '/assets/gis/ATTRIBUTION.md',
     '/Frontend/about.html', '/Frontend/about-project.css',
+    '/Frontend/settings.html', '/Frontend/settings.css', '/Frontend/settings.js',
     '/DEMO_DEC9.md', '/README_START_HERE.txt', '/docs/ARCHITECTURE_AUDIT.md',
     '/Frontend/results.html', '/Frontend/run-results.js',
     '/Frontend/comparison.html', '/Frontend/comparison-results.js',
@@ -50,6 +51,13 @@ class Handler(SimpleHTTPRequestHandler):
                       '.js': 'text/javascript', '.mjs': 'text/javascript',
                       '.geojson': 'application/geo+json'}
     def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(ROOT),**kwargs)
+
+    def end_headers(self):
+        path = unquote(self.path.partition('?')[0])
+        if self.command in ('GET', 'HEAD') and Path(path).suffix.lower() in {'.html', '.css', '.js', '.mjs'}:
+            # Revalidate frontend assets after a branch switch or update.
+            self.send_header('Cache-Control', 'no-cache')
+        super().end_headers()
 
     def send_head(self):
         raw_path, _, query = self.path.partition('?')

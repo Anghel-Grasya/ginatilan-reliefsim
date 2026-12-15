@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · Ginatilan ReliefSim 3D</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="shared.css">
+  <link rel="stylesheet" href="settings.css">
+  <script defer src="../vendor/lucide.min.js"></script>
+  <script src="shared.js"></script>
+  <script src="simulation-state.js"></script>
+  <script defer src="settings.js"></script>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <a class="logo settings-logo" href="Dashboard/dashboard.html" aria-label="Ginatilan ReliefSim 3D dashboard">
+      <i data-lucide="map" aria-hidden="true"></i><span><strong>Ginatilan</strong><small>ReliefSim 3D</small></span>
+    </a>
+    <p class="menu-title">MAIN</p>
+    <nav aria-label="Main navigation">
+      <a href="Dashboard/dashboard.html"><i data-lucide="house" aria-hidden="true"></i>Dashboard</a>
+      <a href="simulationSetup/simulation.html"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Simulation Setup</a>
+      <a href="GIS/gis.html"><i data-lucide="map" aria-hidden="true"></i>GIS Road Network</a>
+      <a href="Live%20Simulation/live-simulation.html"><i data-lucide="circle-play" aria-hidden="true"></i>Live 3D Simulation</a>
+      <a href="results.html"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>Results</a>
+      <a href="comparison.html"><i data-lucide="layers" aria-hidden="true"></i>Scenario Comparison</a>
+    </nav>
+    <p class="menu-title system">SYSTEM</p>
+    <nav aria-label="System navigation">
+      <a href="about.html"><i data-lucide="info" aria-hidden="true"></i>About the Project</a>
+      <a href="settings.html" class="active" aria-current="page"><i data-lucide="settings" aria-hidden="true"></i>Settings</a>
+    </nav>
+  </aside>
+
+  <main class="content">
+    <header>
+      <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
+      <span class="page-name">Settings</span>
+    </header>
+
+    <section class="title">
+      <h1>Settings</h1>
+      <p>Choose how ReliefSim looks and behaves in this browser.</p>
+    </section>
+
+    <section class="settings-list" aria-label="Application settings">
+      <article class="panel setting-card appearance-card">
+        <div class="setting-copy"><span class="setting-icon"><i data-lucide="moon" aria-hidden="true"></i></span><div><h2>Appearance</h2><p>The app uses a dark theme with teal accents.</p></div></div>
+        <fieldset class="theme-picker">
+          <legend>Color theme</legend>
+          <div class="theme-options" role="radiogroup" aria-label="Color theme">
+            <button class="theme-choice" type="button" data-theme-option="dark" aria-pressed="false">
+              <span class="theme-preview theme-preview-dark" aria-hidden="true"><span class="preview-sidebar"></span><span class="preview-main"><i></i><b></b><em></em><em></em></span></span>
+              <span class="theme-choice-copy"><strong>Dark</strong><small>Deep navy with teal accents</small></span>
+              <span class="theme-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+          </div>
+        </fieldset>
+        <fieldset class="accent-picker">
+          <legend>Accent color</legend>
+          <p class="field-help">Choose a calm accent color for the dark interface.</p>
+          <div class="accent-options" role="radiogroup" aria-label="Accent color">
+            <button class="accent-choice" type="button" data-accent-option="teal" aria-pressed="false">
+              <span class="accent-swatch" aria-hidden="true"></span>
+              <span class="accent-choice-copy"><strong>Teal</strong><small>Balanced and easy to scan</small></span>
+              <span class="accent-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+            <button class="accent-choice" type="button" data-accent-option="ocean" aria-pressed="false">
+              <span class="accent-swatch" aria-hidden="true"></span>
+              <span class="accent-choice-copy"><strong>Ocean Blue</strong><small>Cool and low-glare</small></span>
+              <span class="accent-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+            <button class="accent-choice" type="button" data-accent-option="lavender" aria-pressed="false">
+              <span class="accent-swatch" aria-hidden="true"></span>
+              <span class="accent-choice-copy"><strong>Lavender</strong><small>Soft with gentle contrast</small></span>
+              <span class="accent-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+            <button class="accent-choice" type="button" data-accent-option="amber" aria-pressed="false">
+              <span class="accent-swatch" aria-hidden="true"></span>
+              <span class="accent-choice-copy"><strong>Warm Amber</strong><small>Warm without bright neon</small></span>
+              <span class="accent-check" aria-hidden="true"><i data-lucide="check"></i></span>
+            </button>
+          </div>
+        </fieldset>
+      </article>
+
+      <article class="panel setting-card">
+        <div class="setting-copy"><span class="setting-icon"><i data-lucide="accessibility" aria-hidden="true"></i></span><div><h2>Motion</h2><p>Reduce transitions and animation across the interface.</p></div></div>
+        <label class="switch-row" for="reducedMotion"><span><strong>Reduce motion</strong><small>Use shorter transitions and disable most decorative animation.</small></span><input id="reducedMotion" type="checkbox" role="switch"></label>
+      </article>
+
+      <article class="panel setting-card info-setting data-setting">
+        <div class="setting-copy"><span class="setting-icon"><i data-lucide="database" aria-hidden="true"></i></span><div><h2>Simulation data</h2><p>Scenario setup, all completed runs, comparison history, and dashboard summaries are stored in this browser. You can clear them here without changing your interface preferences.</p><a href="simulationSetup/simulation.html">Open Simulation Setup <i data-lucide="arrow-right" aria-hidden="true"></i></a></div></div>
+        <div class="setting-actions">
+          <button class="reset-button" id="resetAll" type="button" aria-haspopup="dialog" aria-controls="resetDialog" aria-describedby="resetAllHelp"><i data-lucide="rotate-ccw" aria-hidden="true"></i><span>Reset all</span></button>
+          <p id="resetAllHelp">Clear the saved setup, every simulation run, comparison history, and dashboard summary. Your appearance preferences will stay unchanged.</p>
+        </div>
+      </article>
+    </section>
+    <dialog class="reset-dialog" id="resetDialog" aria-labelledby="resetDialogTitle" aria-describedby="resetDialogDescription">
+      <div class="reset-dialog-card">
+        <div class="reset-dialog-icon" aria-hidden="true"><i data-lucide="triangle-alert"></i></div>
+        <div class="reset-dialog-copy">
+          <p class="reset-dialog-eyebrow">RESET SIMULATION DATA</p>
+          <h2 id="resetDialogTitle">Reset all simulation data?</h2>
+          <p id="resetDialogDescription">This will permanently clear the saved simulation data for this browser:</p>
+          <ul>
+            <li>Scenario setup and saved simulation settings</li>
+            <li>Every preview result, simulation run, and comparison history entry</li>
+            <li>Dashboard run history, totals, and derived summaries</li>
+          </ul>
+          <p class="reset-dialog-note">Your interface preferences will not be changed.</p>
+        </div>
+        <div class="reset-dialog-actions">
+          <button class="dialog-button dialog-button-secondary" id="cancelReset" type="button">Cancel</button>
+          <button class="dialog-button dialog-button-danger" id="confirmReset" type="button"><i data-lucide="trash-2" aria-hidden="true"></i><span>Reset all</span></button>
+        </div>
+      </div>
+    </dialog>
+    <p class="settings-status" id="settingsStatus" role="status" aria-live="polite">Preferences save automatically in this browser.</p>
+  </main>
+</div>
+</body>
+</html>

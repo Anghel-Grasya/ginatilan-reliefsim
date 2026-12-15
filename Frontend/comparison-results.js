@@ -8,12 +8,13 @@
   const mins = value => Number.isFinite(value) ? `${value.toFixed(2)} min` : "N/A";
 
   function renderSidebar() {
-    const items = [["Dashboard", "Dashboard/dashboard.html"], ["Simulation Setup", "simulationSetup/simulation.html"],
-      ["GIS Road Network", "GIS/gis.html"], ["Live 3D Simulation", "Live%20Simulation/live-simulation.html"],
-      ["Results", "results.html"], ["Scenario Comparison", "comparison.html"]];
-    $("sidebar").innerHTML = `<div class="brand">Ginatilan<br><span>ReliefSim</span> 3D</div><div class="nav-label">MAIN</div>
-      <div class="nav">${items.map(([name, href]) => `<a href="${href}" ${name === "Scenario Comparison" ? 'class="active"' : ""}>${name}</a>`).join("")}</div>
-      <div class="nav-label">SYSTEM</div><div class="nav"><a href="/Frontend/about.html">About the Project</a><a href="#">Settings</a></div>`;
+    const items = [["Dashboard", "Dashboard/dashboard.html", "house"], ["Simulation Setup", "simulationSetup/simulation.html", "sliders-horizontal"],
+      ["GIS Road Network", "GIS/gis.html", "map"], ["Live 3D Simulation", "Live%20Simulation/live-simulation.html", "circle-play"],
+      ["Results", "results.html", "chart-no-axes-column-increasing"], ["Scenario Comparison", "comparison.html", "layers"]];
+    $("sidebar").innerHTML = `<a class="logo" href="Dashboard/dashboard.html"><i data-lucide="map" aria-hidden="true"></i><span><strong>Ginatilan</strong><small>ReliefSim 3D</small></span></a><p class="menu-title">MAIN</p>
+      <nav aria-label="Main navigation">${items.map(([name, href, icon]) => `<a href="${href}" ${name === "Scenario Comparison" ? 'class="active" aria-current="page"' : ""}><i data-lucide="${icon}" aria-hidden="true"></i>${name}</a>`).join("")}</nav>
+      <p class="menu-title system">SYSTEM</p><nav aria-label="System navigation"><a href="about.html"><i data-lucide="info" aria-hidden="true"></i>About the Project</a><a href="settings.html"><i data-lucide="settings" aria-hidden="true"></i>Settings</a></nav>`;
+    if (window.lucide) window.lucide.createIcons();
   }
 
   function validRun(run) {
@@ -49,11 +50,11 @@
     let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cumulative Python deliveries for both selected runs">`;
     for (let i = 0; i <= 4; i++) {
       const amount = endY * i / 4, minute = endX * i / 4;
-      svg += `<line x1="${L}" x2="${W - R}" y1="${y(amount)}" y2="${y(amount)}" stroke="#173246"/>`;
-      svg += `<text x="${L - 6}" y="${y(amount) + 3}" fill="#8aa4b3" font-size="9" text-anchor="end">${Math.round(amount)}</text>`;
-      svg += `<text x="${x(minute)}" y="${H - 8}" fill="#8aa4b3" font-size="9" text-anchor="middle">${minute.toFixed(endX < 10 ? 1 : 0)}</text>`;
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y(amount)}" y2="${y(amount)}" stroke="var(--chart-grid)"/>`;
+      svg += `<text x="${L - 6}" y="${y(amount) + 3}" fill="var(--chart-label)" font-size="9" text-anchor="end">${Math.round(amount)}</text>`;
+      svg += `<text x="${x(minute)}" y="${H - 8}" fill="var(--chart-label)" font-size="9" text-anchor="middle">${minute.toFixed(endX < 10 ? 1 : 0)}</text>`;
     }
-    for (const [points, color, dash] of [[pointsA, "#19d9b5", ""], [pointsB, "#b7a6ff", ' stroke-dasharray="5 4"']]) {
+    for (const [points, color, dash] of [[pointsA, "var(--chart-series-a)", ""], [pointsB, "var(--chart-series-b)", ' stroke-dasharray="5 4"']]) {
       let d = `M ${x(points[0][0])} ${y(points[0][1])}`;
       for (let i = 1; i < points.length; i++) d += ` L ${x(points[i][0])} ${y(points[i - 1][1])} L ${x(points[i][0])} ${y(points[i][1])}`;
       svg += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2"${dash}/>`;
