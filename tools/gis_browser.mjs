@@ -19,14 +19,15 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   }
   if (referenceOnly) {
     await go(gis);
-    await waitFor("!document.getElementById('loadReferenceSites')?.disabled");
+    await waitFor("document.getElementById('loadReferenceSites')?.disabled === false");
     await evaluate("document.querySelector('.reference-sites').open = true");
     await click('#loadReferenceSites');
     await waitFor("document.querySelectorAll('#referenceList li').length === 4");
     assert.match(await read('referenceStatus'), /2022 inventory: 21 records, 20 with coordinates/);
     assert.equal(await evaluate("document.querySelectorAll('#sceneLabels button.facility-label').length"), 4);
     await click("#sceneLabels button.facility-label:not([hidden])");
-    assert.match(await evaluate('document.activeElement.id'), /^reference-/);
+    assert.equal(await evaluate('document.activeElement.id'), 'gisItemHeading');
+    assert.match(await read('gisItemDetails'), /2022 LGU reference/);
     assert.deepEqual((await stored()).destinations, []);
     return {reference: 'Synthetic fixture', coordinateRecords: 20, selectableReferenceMarkers: 4, sandboxReceivers: 0};
   }
@@ -68,7 +69,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await click('[data-step="3"]');
   await waitFor("!document.getElementById('reviewSetup').hidden");
   await click('.actions a');
-  await waitFor("location.pathname.endsWith('/GIS/gis.html') && !document.getElementById('gisFit')?.disabled");
+  await waitFor("location.pathname.endsWith('/GIS/gis.html') && document.getElementById('gisFit')?.disabled === false");
   assert.equal(await read('gisScenarioName'), 'Multi-receiver Chrome check');
   assert.equal(await read('gisScenarioCondition'), 'Under Clearing');
   assert.equal(await read('gisScenarioSupply'), '300 packs in stock');
@@ -83,9 +84,18 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   async function mouse(type, [x, y], button, more = {}) {
     await call('Input.dispatchMouseEvent', {type, x, y, button, ...more});
   }
-  async function tap(position) {
-    await mouse('mousePressed', position, 'left', {clickCount: 1});
-    await mouse('mouseReleased', position, 'left', {clickCount: 1});
+  async function tap(position, button = 'left') {
+    await mouse('mousePressed', position, button, {clickCount: 1});
+    await mouse('mouseReleased', position, button, {clickCount: 1});
+  }
+  async function markerPoint(selector) {
+    return evaluate(`(() => {
+      const marker = document.querySelector(${JSON.stringify(selector)});
+      const box = marker.getBoundingClientRect();
+      const point = [box.x + box.width / 2, box.y + box.height / 2];
+      if (!marker.contains(document.elementFromPoint(...point))) throw new Error('Marker is covered: ' + marker.textContent);
+      return point;
+    })()`);
   }
   const point = node => evaluate(`window.ReliefSimGISIntegration.roadNodeScreen(${node})`);
   const midpoint = async (a, b) => {
@@ -96,17 +106,25 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
     const r = document.querySelector('#map .gis-view:not([hidden]) canvas').getBoundingClientRect();
     return [r.x + r.width / 2, r.y + r.height / 2];
   })()`);
+  const settleRoad = (a, b) => waitFor(`new Promise(resolve => {
+    const screen = node => window.ReliefSimGISIntegration.roadNodeScreen(node);
+    const before = [...screen(${a}), ...screen(${b})];
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const after = [...screen(${a}), ...screen(${b})];
+      resolve(after.every((value, index) => Math.abs(value - before[index]) < 0.05));
+    })));
+  })`);
   async function focus(a, b = a) {
     await click('#gisFit');
-    await pause(120);
+    await settleRoad(a, b);
     const [x, y] = await center();
     const [roadX, roadY] = await midpoint(a, b);
     await mouse('mousePressed', [x, y], 'right', {clickCount: 1});
     await mouse('mouseMoved', [2 * x - roadX, 2 * y - roadY], 'none', {buttons: 2});
     await mouse('mouseReleased', [2 * x - roadX, 2 * y - roadY], 'right', {clickCount: 1});
-    await pause(650);
+    await settleRoad(a, b);
     await evaluate("for (let i=0;i<8;i++) document.getElementById('gisZoomIn').click()");
-    await pause(140);
+    await settleRoad(a, b);
   }
 
   const control = id => evaluate(`(() => {
@@ -117,26 +135,28 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
     const [[x, y], [u, v]] = await Promise.all([point(start), point(end)]);
     return Math.hypot(x - u, y - v);
   };
+  await click('#gisFit');
+  await settleRoad(start, end);
   const before = await span();
   const fittedStart = await point(start);
   const fittedEnd = await point(end);
   await tap(await control('gisZoomIn'));
-  await pause(160);
+  await settleRoad(start, end);
   const plus = await span();
   assert.ok(Math.abs(plus / before - 1.35) < .01, JSON.stringify({before, plus}));
   await tap(await control('gisZoomOut'));
-  await pause(160);
+  await settleRoad(start, end);
   const minus = await span();
   assert.ok(Math.abs(minus - before) < .8, JSON.stringify({before, minus}));
 
   const at = await center();
   const scrollBefore = await evaluate('scrollY');
   await mouse('mouseWheel', at, 'none', {deltaX: 0, deltaY: -220});
-  await pause(240);
+  await settleRoad(start, end);
   const wheelIn = await span();
   assert.ok(wheelIn > before * 1.04, JSON.stringify({before, wheelIn}));
   await mouse('mouseWheel', at, 'none', {deltaX: 0, deltaY: 220});
-  await pause(240);
+  await settleRoad(start, end);
   const wheelOut = await span();
   assert.ok(wheelOut < wheelIn * .96, JSON.stringify({wheelIn, wheelOut}));
   assert.equal(await evaluate('scrollY'), scrollBefore);
@@ -146,14 +166,14 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await mouse('mousePressed', at, 'left', {clickCount: 1});
   await mouse('mouseMoved', target, 'none', {buttons: 1});
   await mouse('mouseReleased', target, 'left', {clickCount: 1});
-  await pause(650);
+  await settleRoad(start, end);
   const panned = await point(start);
   const panPixels = Math.hypot(panned[0] - priorPan[0], panned[1] - priorPan[1]);
   assert.ok(panPixels > 30, JSON.stringify({panPixels}));
   assert.ok(Math.abs(await span() - wheelOut) < .8);
   assert.equal((await stored()).start, null);
   await tap(await control('gisFit'));
-  await pause(160);
+  await settleRoad(start, end);
   const reset = await span();
   assert.ok(Math.abs(reset - before) < .8);
   for (const [node, fitted] of [[start, fittedStart], [end, fittedEnd]]) {
@@ -193,8 +213,20 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.doesNotMatch(await read('receiverList'), /delivered|remaining/);
   await focus(end);
   const receiver = "#sceneLabels button[aria-label='Planning receiver 1']";
-  await click(receiver + ":not([hidden])");
+  await tap(await markerPoint(receiver));
+  assert.equal(await evaluate("document.activeElement.id"), 'gisItemHeading');
+  assert.equal(await read('gisItemHeading'), 'Planning receiver 1');
+  assert.match(await read('gisItemDetails'), /Assumed packs100/);
+  assert.match(await read('gisItemDetails'), /14\.28 km/);
+  assert.ok(await evaluate(`document.getElementById('gisItemPanel').getBoundingClientRect().left >=
+    document.getElementById('map').getBoundingClientRect().right`));
+  await click('#gisItemAction');
   assert.equal(await evaluate("document.activeElement.id"), `receiver-${end}`);
+  await focus(start);
+  await tap(await markerPoint("#sceneLabels button[data-short-name='W']"), 'right');
+  await waitFor("document.getElementById('gisItemDetails').textContent.includes('Active dispatch depot')");
+  assert.match(await read('gisItemDetails'), new RegExp('Road node' + start));
+  assert.match(await read('gisItemDetails'), /Assumed stock300 packs.*Fleet capacity200 packs per wave/);
 
   const change = (selector, value, event = 'input') => evaluate(`(() => {
     const input = document.querySelector(${JSON.stringify(selector)});
@@ -202,6 +234,13 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
     input.dispatchEvent(new Event(${JSON.stringify(event)}, {bubbles:true}));
   })()`);
   const demand = node => `#receiver-${node} input[type=number]`;
+  await change(demand(second), '');
+  assert.equal(await evaluate("document.getElementById('runGISPlan').disabled"), true);
+  await click('#recalculateRoutes');
+  await waitFor(`window.ReliefSimGISIntegration.routePaths()['synthetic-node-${end}']?.distance_m === ${open.distance_m}`);
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(demand(second))}).value`), '');
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(demand(second))}).getAttribute('aria-invalid')`), 'true');
+  assert.equal(await evaluate("document.getElementById('runGISPlan').disabled"), true);
   await change(demand(second), '1.5');
   assert.equal(await evaluate("document.getElementById('runGISPlan').disabled"), true);
   await change(demand(second), '100000');
@@ -217,6 +256,38 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await change(`#receiver-${second} input[type=text]`, 'Upland planning stop', 'change');
   assert.equal(await read('gisDemandCount'), '215');
   assert.equal(await read('gisReceiverCount'), '3');
+
+  // Check both hit targets: the name button and the canvas ring just below it.
+  const beforeInspect = await stored();
+  const inspectRing = async node => {
+    await focus(node);
+    const [x, y] = await point(node);
+    assert.equal(await evaluate(`document.elementFromPoint(${x}, ${y + 2})?.tagName`), 'CANVAS');
+    await tap([x, y + 2], 'right');
+    assert.ok(await evaluate(`(() => {
+      const box = document.getElementById('gisItemPanel').getBoundingClientRect();
+      return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight + 1;
+    })()`));
+  };
+  await inspectRing(start);
+  assert.equal(await read('gisItemHeading'), 'Planning depot 1');
+  assert.match(await read('gisItemDetails'), /Active dispatch depot.*Assumed stock300 packs/);
+  await focus(second);
+  await tap(await markerPoint("#sceneLabels button[data-short-name='R2']"), 'right');
+  assert.equal(await read('gisItemHeading'), 'Upland planning stop');
+  assert.match(await read('gisItemDetails'), /Illustrative receiver.*Assumed packs70RouteReachable/);
+  await inspectRing(disconnected);
+  assert.equal(await read('gisItemHeading'), 'Planning receiver 3');
+  assert.match(await read('gisItemDetails'), /Assumed packs45RouteUnreachable/);
+  await inspectRing(end);
+  assert.equal(await read('gisItemHeading'), 'Planning receiver 1');
+  assert.match(await read('gisItemDetails'), /Assumed packs100RouteReachable.*14\.28 km/);
+  await change(demand(end), '119');
+  assert.match(await read('gisItemDetails'), /Assumed packs119RouteReachable/);
+  await change(demand(end), '100');
+  assert.deepEqual(await stored(), beforeInspect);
+  assert.equal(await read('gisDemandCount'), '215');
+  assert.match(await read('selectedRoute'), /2 reachable · 1 unreachable/);
 
   const backup = open.nodes[Math.floor(open.nodes.length / 4)];
   await click("[data-map-mode='start']");
@@ -247,6 +318,10 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   const edge = 4654;
   const [a, b] = world.edges[edge];
   await focus(a, b);
+  await tap(await midpoint(a, b), 'right');
+  assert.equal(await read('gisItemHeading'), 'Road link 4654');
+  assert.match(await read('gisItemDetails'), /StatusOpen/);
+  assert.deepEqual((await stored()).blocked, []);
   await click("[data-map-mode='block']");
   await tap(await midpoint(a, b));
   await waitFor(`window.ReliefSimSimulationState.getState().gisSelection.blocked.includes(${edge})`);
@@ -337,6 +412,12 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.equal(await read('previewDemand'), '215 packs');
   assert.equal(await read('summaryWarehouse'), 'Coastal planning depot');
   assert.equal(await read('summaryClosures'), '1');
+  await waitFor("document.getElementById('planAccess').textContent === '2 reachable · 1 unreachable'");
+  assert.equal(await read('planShortfall'), '0 packs');
+  assert.match(await read('planRoutes'), /Upland planning stop.*70 packs.*Reachable/);
+  assert.match(await read('planRoutes'), /Planning receiver 3.*45 packs.*Unreachable/);
+  const openDistance = await evaluate(`(${open.distance_m}).toLocaleString()`);
+  assert.equal(await evaluate("document.querySelector('#planRoutes dd').textContent"), `Reachable · ${openDistance} m`);
   await shot('wizard-review-three-receivers.png');
   await go(gis);
   await waitFor("document.getElementById('runGISPlan')?.disabled === false");
@@ -363,34 +444,80 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await waitFor("document.getElementById('playbackEvents').textContent.includes('Loading started')");
   await waitFor("document.getElementById('vehicleRows').textContent.includes('Outbound')");
   await shot('gis-live-dispatch.png');
-  await click('.sidebar a[href="../results.html"]');
-  await waitFor("location.pathname.endsWith('/results.html') && !document.getElementById('resultContent')?.hidden");
+  await click('#playPause');
+  assert.equal(await evaluate("document.getElementById('playbackStatus').dataset.mode"), 'paused');
+  await click('#playReset');
+  assert.equal(await read('simClock'), '0.00 min');
+  assert.equal(await read('liveSupply'), '300');
+  assert.equal(await read('liveDelivered'), '0');
+
+  await evaluate("document.getElementById('expandPlayback').scrollIntoView({block:'center'})");
+  await tap(await control('expandPlayback'));
+  await waitFor("!!document.querySelector('#expandedPlayback[open] .replay canvas')");
+  assert.equal(await read('expandPlayback'), 'Close expanded view');
+  assert.ok(await evaluate("document.querySelector('#expandedPlayback canvas').clientWidth > innerWidth * 0.9"));
+  await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+  await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+  await waitFor("!!document.querySelector('#liveRun .replay canvas')");
+  assert.equal(await read('simClock'), '0.00 min');
+
+  await viewport(390, 844, true);
+  await waitFor('innerWidth === 390');
+  assert.equal(await evaluate('document.documentElement.scrollWidth'), 390);
+  assert.ok(await evaluate("document.getElementById('map').clientWidth > 250 && !!document.getElementById('playReset').getClientRects().length"));
+  await click('#expandPlayback');
+  await waitFor("!!document.querySelector('#expandedPlayback[open] .replay canvas')");
+  await click('#expandPlayback');
+  await waitFor("!!document.querySelector('#liveRun .replay canvas')");
+  await viewport(1280, 720);
+  await click('.sidebar a[href="/Frontend/results.html"]');
+  await waitFor("location.pathname.endsWith('/results.html') && document.getElementById('resultContent')?.hidden === false");
   const results = await read('centerTable');
   assert.match(results, /Planning receiver 3/);
   assert.match(results, /Upland planning stop/);
   assert.match(results, /Unreachable/i);
   await shot('gis-python-results.png');
+  await viewport(390, 844, true);
+  await waitFor('innerWidth === 390');
+  assert.equal(await evaluate('document.documentElement.scrollWidth'), 390);
+  assert.ok(await evaluate(`(() => {
+    const box = document.querySelector('#chart svg').getBoundingClientRect();
+    return box.width > 0 && box.left >= 0 && box.right <= innerWidth;
+  })()`));
+  await click('[data-event-filter="delivery"]');
+  assert.ok(await evaluate("document.querySelector('[data-event-filter=delivery]').getAttribute('aria-pressed') === 'true'"));
+  await viewport(1280, 720);
 
   await go(gis);
-  await waitFor("!document.getElementById('runGISPlan')?.disabled");
+  await waitFor("document.getElementById('runGISPlan')?.disabled === false");
   assert.match(await read('receiverList'), /70 delivered/);
   const closures = world.edges.flatMap(([u, v], index) => u === start || v === start ? [index] : []);
   await evaluate(`window.ReliefSimSimulationState.updateScenario({gisSelection: {
     ...window.ReliefSimSimulationState.getState().gisSelection, blocked: ${JSON.stringify(closures)}
   }})`);
-  await call('Page.reload', {ignoreCache: true});
+  await call('Page.reload');
   await waitFor("document.getElementById('selectedRoute')?.textContent.includes('0 reachable · 3 unreachable')");
   await click('#runGISPlan');
   await waitFor(`location.pathname === '${live}' && document.getElementById('playbackStatus')?.dataset.mode === 'ready'`);
   const isolated = await evaluate('window.ReliefSimSimulationState.getPreviewRun().result');
   assert.deepEqual([isolated.delivered, isolated.unmet, isolated.unreachable_demand, isolated.trips], [0, 215, 215, 0]);
-  await click('.sidebar a[href="../comparison.html"]');
+  await click('.sidebar a[href="/Frontend/comparison.html"]');
   await waitFor("document.getElementById('comparisonContent')?.hidden === false");
   assert.match(await read('perf'), /170/);
   assert.match(await read('centers'), /Upland planning stop/);
   await shot('gis-python-comparison.png');
+  await viewport(390, 844, true);
+  await waitFor('innerWidth === 390');
+  assert.equal(await evaluate('document.documentElement.scrollWidth'), 390);
+  assert.ok(await evaluate(`(() => {
+    const box = document.querySelector('#chart svg').getBoundingClientRect();
+    return box.width > 0 && box.left >= 0 && box.right <= innerWidth;
+  })()`));
+  await change('#selA', '1', 'change');
+  assert.ok(await evaluate("document.getElementById('selA').value !== document.getElementById('selB').value"));
+  await viewport(1280, 720);
   await go(gis);
-  await waitFor("!document.getElementById('gisFit')?.disabled");
+  await waitFor("document.getElementById('gisFit')?.disabled === false");
   await click('#clearClosures');
   await waitFor("document.getElementById('selectedRoute').textContent.includes('2 reachable · 1 unreachable')");
   await viewport(820, 1000);
@@ -409,6 +536,15 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await waitFor("document.getElementById('sidebar').getBoundingClientRect().right <= 1");
   await evaluate('window.scrollTo(0, 0)');
   await shot('gis-mobile.png');
+  await focus(end);
+  const [touchX, touchY] = await markerPoint(receiver);
+  await call('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 1});
+  await call('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: touchX, y: touchY}]});
+  await call('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await waitFor("document.getElementById('gisItemHeading').textContent === 'Planning receiver 1'");
+  assert.ok(await evaluate(`document.getElementById('gisItemPanel').getBoundingClientRect().top >
+    document.getElementById('map').getBoundingClientRect().bottom`));
+  await call('Emulation.setTouchEmulationEnabled', {enabled: false});
   await click('#gisRouteSummary');
   assert.equal(await evaluate("document.getElementById('gisRoutePanel').tagName"), 'SECTION');
   assert.equal(await evaluate("document.getElementById('runGISPlan').getClientRects().length > 0"), true);
@@ -444,5 +580,8 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
     desktopWidths: [1366, 1280], openKm: open.distance_m / 1000, backupKm: backupPath.distance_m / 1000,
     detourKm: detour.distance_m / 1000,
     deliveries: result.destinations.map(({node, delivered, unmet, reachable}) => ({node, delivered, unmet, reachable})),
-    isolated: {trips: isolated.trips, unmet: isolated.unmet}, invalidCoordinate: 'Rejected', mobileWidth: 390, systemLinks};
+    isolated: {trips: isolated.trips, unmet: isolated.unmet}, invalidCoordinate: 'Rejected',
+    details: {desktop: 'Right rail', mobile: 'Below map', rightClick: 'Depot and receiver labels and rings',
+      liveDemandUpdate: true, invalidDemandSurvivesRecalculate: true},
+    livePlayback: {reset: true, expandedPlayback: true, mobileWidth: 390}, mobileWidth: 390, systemLinks};
 }

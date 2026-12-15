@@ -4,13 +4,44 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scenario Comparison · Ginatilan ReliefSim 3D</title>
   <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="shared.css">
   <link rel="stylesheet" href="reliefsim-pages.css">
+  <script defer src="../vendor/lucide.min.js"></script>
+  <script defer src="shared.js"></script>
 </head>
 <body>
 <div class="app">
-  <aside class="sidebar" id="sidebar"></aside>
+  <aside class="sidebar" id="sidebar">
+    <a class="logo" href="/Frontend/Dashboard/dashboard.html" aria-label="Ginatilan ReliefSim 3D Dashboard">
+      <i data-lucide="map" aria-hidden="true"></i><div><h2>Ginatilan</h2><span>ReliefSim 3D</span></div>
+    </a>
+    <p class="menu-title">MAIN</p>
+    <nav aria-label="Main navigation">
+      <a href="/Frontend/Dashboard/dashboard.html"><i data-lucide="house" aria-hidden="true"></i>Dashboard</a>
+      <a href="/Frontend/simulationSetup/simulation.html"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Simulation Setup</a>
+      <a href="/Frontend/GIS/gis.html"><i data-lucide="map" aria-hidden="true"></i>GIS Road Network</a>
+      <a href="/Frontend/Live%20Simulation/live-simulation.html"><i data-lucide="circle-play" aria-hidden="true"></i>Live 3D Simulation</a>
+      <a href="/Frontend/results.html"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>Results</a>
+      <a href="/Frontend/comparison.html" aria-current="page"><i data-lucide="layers" aria-hidden="true"></i>Scenario Comparison</a>
+    </nav>
+    <p class="menu-title system">SYSTEM</p>
+    <nav aria-label="System navigation">
+      <a href="/Frontend/about.html"><i data-lucide="info" aria-hidden="true"></i>About the Project</a>
+      <a href="/Frontend/settings.html"><i data-lucide="settings" aria-hidden="true"></i>Settings</a>
+    </nav>
+  </aside>
   <main class="main">
-    <div class="topbar"><span>Results › Scenario Comparison</span><span>Project Team</span></div>
+    <div class="topbar">
+      <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
+      <div class="topbar-copy"><span>Results › Scenario Comparison</span><details class="project-menu">
+    <summary aria-label="Project Team"><span>Project Team</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+    <div class="project-info">
+        <strong>Ginatilan ReliefSim 3D</strong>
+        <p>Academic project for relief distribution and road access planning in Ginatilan, Cebu.</p>
+        <a href="/Frontend/about.html#team-title">Project team and roles</a>
+    </div>
+</details></div>
+    </div>
     <h1>Scenario Comparison</h1>
     <p class="subtitle">Compare independently completed Python runs from this browser tab.</p>
     <p class="storage-note">Run data is kept in this browser tab for the current session (up to 5 runs).</p>
@@ -21,20 +52,20 @@
       <a class="btn primary" href="simulationSetup/simulation.html">Run a Simulation</a>
     </section>
     <section id="comparisonContent" hidden>
-      <div class="card">
+      <div class="card comparison-picker">
         <div class="runs">
-          <label><span class="hint teal">SIMULATION RUN A</span><select id="selA"></select></label>
-          <label><span class="hint purple">SIMULATION RUN B</span><select id="selB"></select></label>
+          <label class="run-picker"><span class="run-picker-label teal">SIMULATION RUN A</span><select id="selA" aria-label="Simulation run A"></select></label>
+          <label class="run-picker"><span class="run-picker-label purple">SIMULATION RUN B</span><select id="selB" aria-label="Simulation run B"></select></label>
         </div>
       </div>
-      <div class="two">
-        <div class="card"><h3>Performance Comparison</h3><div class="table-wrap"><table id="perf"></table></div></div>
-        <div class="card"><h3>Cumulative Deliveries Over Time</h3>
+      <div class="two comparison-grid">
+        <div class="card comparison-panel performance-panel"><h3>Performance Comparison</h3><div class="table-wrap"><table id="perf"></table></div></div>
+        <div class="card comparison-panel chart-panel"><h3>Cumulative Deliveries Over Time</h3>
           <div class="hint" id="chartHint"></div><div id="chart" class="chart"></div>
           <div class="hint"><span class="teal">— Run A</span> &nbsp; <span class="purple">┅ Run B</span></div></div>
       </div>
-      <div class="card"><h3>Receiving Point Outcomes</h3><div class="table-wrap"><table id="centers"></table></div></div>
-      <div class="card"><h3>Observed Difference</h3><p id="diffText" class="hint"></p></div>
+      <div class="card comparison-panel outcomes-panel"><h3>Receiving Point Outcomes</h3><div class="table-wrap"><table id="centers"></table></div></div>
+      <div class="card comparison-panel difference-panel"><h3>Observed Difference</h3><p id="diffText" class="hint"></p></div>
     </section>
     <div class="actions">
       <a class="btn" href="results.html">← Back to Results</a>

@@ -39,18 +39,6 @@
     });
   }
 
-  function renderSidebar() {
-    const items = [
-      ["Dashboard", "Dashboard/dashboard.html"], ["Simulation Setup", "simulationSetup/simulation.html"],
-      ["GIS Road Network", "GIS/gis.html"], ["Live 3D Simulation", "Live%20Simulation/live-simulation.html"],
-      ["Results", "results.html"], ["Scenario Comparison", "comparison.html"],
-    ];
-    $("sidebar").innerHTML = `<div class="brand">Ginatilan<br><span>ReliefSim</span> 3D</div>
-      <div class="nav-label">MAIN</div><div class="nav">${items.map(([name, href]) =>
-        `<a href="${href}" class="${name === "Results" ? "active" : ""}">${name}</a>`).join("")}</div>
-      <div class="nav-label">SYSTEM</div><div class="nav"><a href="/Frontend/about.html">About the Project</a><a href="#">Settings</a></div>`;
-  }
-
   function readResult(run) {
     const result = run?.result;
     if (!result || !run.scenario || typeof run.scenario.name !== "string") throw new Error("The saved run is missing its scenario details.");
@@ -95,13 +83,13 @@
     let svg = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Cumulative packs delivered over simulated minutes">`;
     for (let i = 0; i <= steps; i++) {
       const value = maxY * i / steps, yy = y(value), xv = maxX * i / steps;
-      svg += `<line x1="${left}" x2="${width - right}" y1="${yy}" y2="${yy}" stroke="#173246"/>`;
-      svg += `<text x="${left - 6}" y="${yy + 3}" fill="#8aa4b3" font-size="9" text-anchor="end">${Math.round(value)}</text>`;
-      svg += `<text x="${x(xv)}" y="${height - 8}" fill="#8aa4b3" font-size="9" text-anchor="middle">${xv.toFixed(maxX < 10 ? 1 : 0)}</text>`;
+      svg += `<line x1="${left}" x2="${width - right}" y1="${yy}" y2="${yy}" class="chart-grid"/>`;
+      svg += `<text x="${left - 6}" y="${yy + 3}" class="chart-label" font-size="9" text-anchor="end">${Math.round(value)}</text>`;
+      svg += `<text x="${x(xv)}" y="${height - 8}" class="chart-label" font-size="9" text-anchor="middle">${xv.toFixed(maxX < 10 ? 1 : 0)}</text>`;
     }
     let path = `M ${x(points[0][0])} ${y(points[0][1])}`;
     for (let i = 1; i < points.length; i++) path += ` L ${x(points[i][0])} ${y(points[i - 1][1])} L ${x(points[i][0])} ${y(points[i][1])}`;
-    svg += `<path d="${path}" fill="none" stroke="#19d9b5" stroke-width="2"/></svg>`;
+    svg += `<path d="${path}" fill="none" class="chart-series-a" stroke-width="2"/></svg>`;
     $("chart").innerHTML = svg;
     $("chartHint").textContent = `${number(delivered)} packs delivered · x axis uses simulated minutes`;
     if (cumulative !== delivered) throw new Error("Chart delivery total does not match the Python summary.");
@@ -127,6 +115,21 @@
     ];
     $("stats").innerHTML = stats.map(([label, value, note, cls]) =>
       `<div class="stat ${cls}"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${esc(note)}</div></div>`).join("");
+
+    if (result.travel) {
+      const travel = result.travel;
+      const metrics = [
+        ["Total distance", `${travel.distance_km.toFixed(2)} km`, ""],
+        ["Total driving time", `${travel.driving_min.toFixed(2)} min`, "Sum across vehicles"],
+        ["Average driving speed", travel.average_speed_kph === null
+          ? "—" : `${travel.average_speed_kph.toFixed(1)} km/h`, "Distance divided by driving time"],
+        ["Estimated fuel", `${travel.fuel_l.toFixed(2)} L`,
+          `${travel.outbound_fuel_l.toFixed(2)} L outbound · ${travel.return_fuel_l.toFixed(2)} L empty return`],
+      ];
+      $("travelStats").innerHTML = metrics.map(([label, value, note]) =>
+        `<div class="stat"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${esc(note)}</div></div>`).join("");
+      $("travelMetrics").hidden = false;
+    }
 
     $("centerHint").textContent = `${number(result.destinations.length)} receiving point(s) · unreachable sites remain unmet`;
     const rows = [["Receiving center / location", "Demand", "Delivered", "Remaining", "Served"]];
@@ -170,7 +173,6 @@
     $("resultContent").hidden = false;
   }
 
-  renderSidebar();
   try {
     const run = window.ReliefSimSimulationState.getPreviewRun();
     if (!run) $("emptyState").hidden = false;

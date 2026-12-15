@@ -49,7 +49,9 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     routeShown = route;
     scene.showRoute(route?.nodes ?? []);
     text('distance', route ? `${(route.distance_m / 1000).toFixed(2)} km` : '—');
-    text('eta', route ? `${(route.distance_m / 1000 / player.result.speed_kph * 60).toFixed(1)} min` : '—');
+    const outbound = route?.outbound_cumulative_min?.at(-1)
+      ?? route?.distance_m / 1000 / player.result.speed_kph * 60;
+    text('eta', route ? `${outbound.toFixed(1)} min` : '—');
   }
 
   function render() {
@@ -211,9 +213,14 @@ export function setupPlayback({scene, world, getState, message, selectSimulation
     player.setSpeed(Number($('playSpeed').value));
     render();
   };
+  const followLabel = $('viewFollow').textContent;
+  scene.onFollowChange = active => {
+    text('viewFollow', active ? 'Stop following' : followLabel);
+  };
   $('viewFollow').onclick = () => {
     selectSimulationView();
-    scene.followVehicle(Number($('followVehicle').value));
+    if (scene.view === 'follow') scene.stopFollowing();
+    else scene.followVehicle(Number($('followVehicle').value));
   };
   $('followVehicle').onchange = () => {
     if (scene.view === 'follow') scene.followVehicle(Number($('followVehicle').value));

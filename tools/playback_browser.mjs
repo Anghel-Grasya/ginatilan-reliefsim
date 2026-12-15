@@ -31,6 +31,12 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
   const parked = (await vehicles())[0];
   assert.ok(parked.position[1] >= parked.roadSurface && parked.position[1] - parked.roadSurface < 3,
     'Parked truck must sit close to the draped road');
+  const beforeFollow = await evaluate('window.ReliefSimDiagnostics().view');
+  await click('viewFollow');
+  assert.equal(await read('viewFollow'), 'Stop following');
+  await click('viewFollow');
+  assert.equal(await evaluate('window.ReliefSimDiagnostics().view'), beforeFollow);
+  assert.equal(await evaluate('window.ReliefSimDiagnostics().followed'), null);
   await click('viewFollow');
   assert.equal(await evaluate('window.ReliefSimDiagnostics().followed'), 1);
   await waitFor(`document.querySelector('.vehicle-label.is-followed .vehicle-phase')`);

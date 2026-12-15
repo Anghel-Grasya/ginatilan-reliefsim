@@ -100,6 +100,7 @@
             availablePacks,
             strategy,
             roadCondition,
+            terrainModel: source.terrainModel === true,
             selectedRoute,
             gisSelection: normalizeSelection(source.gisSelection),
         };
@@ -113,17 +114,17 @@
         };
     }
 
-    function readState() {
+    function readSavedState() {
         try {
-            const stored = localStorage.getItem(storageKey);
-            return stored ? normalize(JSON.parse(stored)) : normalize(defaults);
+            const stored = JSON.parse(localStorage.getItem(storageKey));
+            return stored && typeof stored === "object" && !Array.isArray(stored) ? normalize(stored) : null;
         } catch (error) {
             console.error("Could not read saved ReliefSim scenario state.", error);
-            return normalize(defaults);
+            return null;
         }
     }
 
-    let current = readState();
+    let current = readSavedState() ?? normalize(defaults);
 
     function renderBindings() {
         const values = {
@@ -186,6 +187,7 @@
 
     window.ReliefSimSimulationState = Object.freeze({
         getState: copyState,
+        hasSavedSetup: () => readSavedState() !== null,
         isPersisted() {
             try {
                 return localStorage.getItem(storageKey) === JSON.stringify(current);
@@ -211,7 +213,8 @@
             };
         },
         savePreviewRun(run) {
-            sessionStorage.setItem(runKey, JSON.stringify(run));
+            const savedRun = {...run, savedAt: new Date().toISOString()};
+            sessionStorage.setItem(runKey, JSON.stringify(savedRun));
             const comparisonRecord = saved => ({
                 ...saved,
                 result: {
@@ -222,7 +225,7 @@
                     },
                 },
             });
-            const runs = [run, ...this.getPreviewRuns()]
+            const runs = [savedRun, ...this.getPreviewRuns()]
                 .filter(saved => Array.isArray(saved?.result?.playback?.events))
                 .slice(0, 5)
                 .map(comparisonRecord);
@@ -240,6 +243,19 @@
             }
         },
         updateScenario,
+        resetAll() {
+            let cleared = true;
+            for (const [storage, key] of [["localStorage", storageKey], ["sessionStorage", runKey], ["sessionStorage", runsKey]]) {
+                try {
+                    window[storage].removeItem(key);
+                } catch {
+                    cleared = false;
+                }
+            }
+            current = normalize(defaults);
+            emit();
+            return cleared;
+        },
         updateVehicleCount: vehicleCount => updateScenario({ vehicleCount }),
         updateRoadCondition: roadCondition => updateScenario({ roadCondition }),
         updateSelectedRoute: selectedRoute => updateScenario({ selectedRoute }),

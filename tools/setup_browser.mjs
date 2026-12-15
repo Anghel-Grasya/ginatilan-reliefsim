@@ -14,7 +14,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   const dashboardPath = '/Frontend/Dashboard/dashboard.html';
   const setupPath = '/Frontend/simulationSetup/simulation.html';
   const livePath = '/Frontend/Live%20Simulation/live-simulation.html';
-  const setupReady = "!document.getElementById('mapLegend')?.hidden && !!document.querySelector('#sidebar svg')";
+  const setupReady = "document.getElementById('mapLegend')?.hidden === false && !!document.querySelector('#sidebar svg')";
   const panels = ['scenarioDetails', 'reliefResources', 'deliveryStrategy', 'reviewSetup'];
   const headings = ['detailsHeading', 'resourcesHeading', 'strategyHeading', 'reviewHeading'];
   const wizardShots = ['scenario-details', 'resources-and-vehicles', 'delivery-strategy', 'review-and-start'];
@@ -61,31 +61,41 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   }
 
   await call('Page.navigate', {url: new URL('/', baseUrl).href});
-  await waitFor(`location.pathname === '${dashboardPath}' && document.readyState === 'complete'`);
-  const dashboard = await evaluate(`({
-    background: getComputedStyle(document.body).backgroundColor,
-    accent: getComputedStyle(document.querySelector('.sidebar .active')).backgroundColor,
-    hero: getComputedStyle(document.querySelector('.hero')).backgroundImage,
-    icons: document.querySelectorAll('.sidebar svg').length,
-    scriptsReady: !!window.ReliefSimSimulationState,
-  })`);
-  assert.equal(dashboard.background, 'rgb(6, 21, 29)');
-  assert.equal(dashboard.accent, 'rgb(20, 201, 174)');
-  assert.match(dashboard.hero, /^linear-gradient/);
-  assert.ok(dashboard.icons > 0 && dashboard.scriptsReady);
+  await waitFor(`location.pathname === '${dashboardPath}' && document.readyState === 'complete'
+    && !!window.ReliefSimSimulationState && !!document.querySelector('.sidebar svg')`);
+  assert.ok(await evaluate('!!window.ReliefSimSimulationState && document.querySelectorAll(".sidebar svg").length > 0'));
+  assert.equal(await read('simulationRuns'), '0');
+  assert.ok(await evaluate('document.getElementById("loadScenarioBtn").hidden'));
   await screenshot('dashboard-hotfix.png');
-  await click('.hero .secondary');
-  await waitFor("document.querySelector('.scenario-modal .close-modal')");
-  await click('.scenario-modal .close-modal');
 
-  await click('.sidebar a[href="../results.html"]');
-  await waitFor("location.pathname === '/Frontend/results.html' && document.querySelector('#sidebar .nav a')");
+  await call('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
+  await waitFor("window.innerWidth === 390 && document.getElementById('sidebar').inert");
+  assert.ok(await evaluate('document.documentElement.scrollWidth === 390'));
+  await click('.menu-toggle');
+  assert.ok(await evaluate('document.body.classList.contains("nav-open")'));
+  await click('.nav-backdrop');
+  assert.ok(await evaluate('!document.body.classList.contains("nav-open")'));
+  await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
+
+  await evaluate('ReliefSimSimulationState.updateScenario({scenarioName: "Saved dashboard draft"})');
+  assert.ok(await evaluate('!document.getElementById("loadScenarioBtn").hidden'));
+  await click('#loadScenarioBtn');
+  await waitFor(`location.pathname === '${setupPath}' && (${setupReady})`);
+  assert.equal(await value('scenarioName'), 'Saved dashboard draft');
+  await call('Page.navigate', {url: new URL('/', baseUrl).href});
+  await waitFor(`location.pathname === '${dashboardPath}' && document.readyState === 'complete'`);
+  const dashboard = {savedDraftResumes: true, mobileNavigation: true, odetteLink: "/index.html?scenario=odette"};
+  assert.equal(await evaluate('document.getElementById("odetteScenario").dataset.link'), dashboard.odetteLink);
+  await click('.sidebar a[href="/Frontend/results.html"]');
+  await waitFor("location.pathname === '/Frontend/results.html' && document.readyState === 'complete' && !document.getElementById('emptyState').hidden");
   await click('.actions a[href="comparison.html"]');
-  await waitFor("location.pathname === '/Frontend/comparison.html' && document.querySelector('#sidebar .nav a')");
-  await click('#sidebar a[href="simulationSetup/simulation.html"]');
+  await waitFor("location.pathname === '/Frontend/comparison.html' && document.readyState === 'complete' && !document.getElementById('emptyState').hidden");
+  await click('#sidebar a[href="/Frontend/simulationSetup/simulation.html"]');
   await waitFor(`location.pathname === '${setupPath}' && (${setupReady})`);
   assert.match(await read('mapStatus'), /road features.*Choose warehouse and receiving points/);
   assert.equal(await read('summaryWarehouse'), 'Choose in GIS');
+  assert.equal(await read('planShortfall'), 'Choose receivers');
+  assert.match(await read('planAccess'), /Choose a depot/);
   await assertStep(0, false);
   assert.deepEqual(await progress(), ['active', 'upcoming', 'upcoming', 'upcoming']);
   assert.equal(await read('conditionHelp'), missingClosures);
@@ -215,6 +225,45 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await click("[data-map-mode='end']");
   await mapClick(locations[1]);
   await waitFor("window.ReliefSimSimulationState.getState().gisSelection.end !== null");
+  // Change an actual GIS field, then review supply and fleet assumptions before blocking roads.
+  await click('#gisReceiversSummary');
+  await click('#receiverList .location-editor summary');
+  await evaluate(`(() => {
+    const field = document.querySelector('#receiverList input[type=number]');
+    field.value = '125';
+    field.dispatchEvent(new Event('input', {bubbles: true}));
+  })()`);
+  await click("a[href='../simulationSetup/simulation.html']:not(.sidebar a)");
+  await waitFor("document.getElementById('planAccess')?.textContent.includes('1 reachable')");
+  assert.equal(await read('planDemand'), '125 packs');
+  assert.equal(await read('planShortfall'), '69 packs');
+  const openRoute = await read('planRoutes');
+  assert.match(openRoute, /Planning receiver 1.*125 packs.*Reachable/);
+  await viewport(375, 812, true);
+  await selectStep(1);
+  await set('availablePacks', '');
+  assert.equal(await read('planShortfall'), 'Check supply');
+  await set('availablePacks', '130');
+  assert.equal(await read('planShortfall'), '0 packs');
+  await set('availablePacks', '0');
+  assert.equal(await read('planShortfall'), '125 packs');
+  await set('availablePacks', '56');
+  await click('#increaseFleet');
+  assert.equal(await read('planCapacity'), '90 packs');
+  await click('#decreaseFleet');
+  assert.equal(await read('planCapacity'), '60 packs');
+  await waitFor("document.getElementById('sidebar').getBoundingClientRect().right <= 1");
+  await click('.title a');
+  await waitFor("document.getElementById('summaryHeading').getBoundingClientRect().top < innerHeight");
+  assert.ok(await evaluate(`document.getElementById('summaryHeading').getBoundingClientRect().top >=
+    document.querySelector('.setup-navigation').getBoundingClientRect().bottom`));
+  await screenshot('preparedness-mobile.png', true);
+  await click('#reviewDisaster');
+  await assertStep(3);
+  assert.equal(await evaluate('ReliefSimSimulationState.getPreviewRuns().length'), 0);
+  await viewport(1366, 768);
+  await click('.summary a');
+  await waitFor("!!document.querySelector('[data-map-mode]:enabled')");
   await click("[data-map-mode='block']");
   await mapClick(locations[2]);
   await waitFor("window.ReliefSimSimulationState.getState().gisSelection.blocked.length === 1");
@@ -224,7 +273,10 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await waitFor("document.getElementById('mapStatus').textContent.includes('selected route')");
   assert.equal(await read('summaryWarehouse'), 'Planning depot 1');
   assert.equal(await read('summaryReceiver'), '1 selected in GIS');
-  assert.equal(await read('previewDemand'), '100 packs');
+  assert.equal(await read('previewDemand'), '125 packs');
+  await waitFor("document.getElementById('planAccess').textContent.includes('1 reachable')");
+  assert.equal(await read('planRoutes'), openRoute);
+  assert.equal(await read('planShortfall'), '69 packs');
   assert.equal(await evaluate("document.querySelector('.summary [data-node=warehouse]').textContent"), `Road node ${expected.start}`);
   assert.equal(await evaluate("document.querySelector('.summary [data-node=receiver]').textContent"), `Road node ${expected.end}`);
   assert.equal(await read('summaryClosures'), '1');
@@ -306,5 +358,34 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
 
   const links = await evaluate("Promise.all([...document.querySelectorAll('.sidebar a')].map(async a => [(await fetch(a.href)).status, a.pathname]))");
   assert.ok(links.every(([status]) => status === 200), JSON.stringify(links));
+  await call('Page.navigate', {url: new URL('/', baseUrl).href});
+  await waitFor('location.pathname.endsWith("/dashboard.html") && document.readyState === "complete"');
+  assert.equal(await read('simulationRuns'), '2');
+  assert.equal(await evaluate('document.querySelectorAll("#recentSimulationBody tr").length'), 2);
+  assert.ok(await evaluate('!document.getElementById("loadScenarioBtn").hidden'));
+  await click('#loadScenarioBtn');
+  await waitFor('location.pathname.endsWith("/simulation.html") && document.getElementById("scenarioName")?.value === "Ginatilan road interruption"');
+  assert.equal(await value('scenarioName'), 'Ginatilan road interruption');
+  assert.equal(await evaluate('ReliefSimSimulationState.getPreviewRuns().length'), 2);
+  await call('Page.navigate', {url: new URL('/', baseUrl).href});
+  await waitFor("document.querySelectorAll('#recentSimulationBody a').length === 2");
+  assert.match(await read('latestRunNote'), /56 of 125 packs delivered.*69 unmet/);
+  assert.ok(await evaluate("ReliefSimSimulationState.getPreviewRuns().every(run => Number.isFinite(Date.parse(run.savedAt)))"));
+  await click('#recentSimulationBody tr:last-child a');
+  await waitFor("document.getElementById('comparisonContent')?.hidden === false");
+  assert.equal(await value('selB'), '1');
+  await click('.sidebar a[href="/Frontend/settings.html"]');
+  await waitFor("document.getElementById('resetAll') && document.readyState === 'complete'");
+  await click('[data-accent-option=ocean]');
+  await click('#resetAll');
+  await click('#cancelReset');
+  assert.equal(await evaluate('ReliefSimSimulationState.getPreviewRuns().length'), 2);
+  await click('#resetAll');
+  await click('#confirmReset');
+  assert.ok(await evaluate(`!ReliefSimSimulationState.hasSavedSetup() && !ReliefSimSimulationState.getPreviewRun()
+    && !ReliefSimSimulationState.getPreviewRuns().length && ReliefSimPreferences.read().accent === 'ocean'`));
+  await call('Page.navigate', {url: new URL('/', baseUrl).href});
+  await waitFor("document.getElementById('simulationRuns')?.textContent === '0'");
+  assert.ok(await evaluate("document.getElementById('loadScenarioBtn').hidden && document.documentElement.dataset.accent === 'ocean'"));
   return {dashboard, wizardSteps: panels, viewports: allWidths, gis: expected, runs, links};
 }

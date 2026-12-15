@@ -4,13 +4,44 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Results · Ginatilan ReliefSim 3D</title>
   <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="shared.css">
   <link rel="stylesheet" href="reliefsim-pages.css">
+  <script defer src="../vendor/lucide.min.js"></script>
+  <script defer src="shared.js"></script>
 </head>
 <body class="results-page">
 <div class="app">
-  <aside class="sidebar" id="sidebar"></aside>
+  <aside class="sidebar" id="sidebar">
+    <a class="logo" href="/Frontend/Dashboard/dashboard.html" aria-label="Ginatilan ReliefSim 3D Dashboard">
+      <i data-lucide="map" aria-hidden="true"></i><div><h2>Ginatilan</h2><span>ReliefSim 3D</span></div>
+    </a>
+    <p class="menu-title">MAIN</p>
+    <nav aria-label="Main navigation">
+      <a href="/Frontend/Dashboard/dashboard.html"><i data-lucide="house" aria-hidden="true"></i>Dashboard</a>
+      <a href="/Frontend/simulationSetup/simulation.html"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Simulation Setup</a>
+      <a href="/Frontend/GIS/gis.html"><i data-lucide="map" aria-hidden="true"></i>GIS Road Network</a>
+      <a href="/Frontend/Live%20Simulation/live-simulation.html"><i data-lucide="circle-play" aria-hidden="true"></i>Live 3D Simulation</a>
+      <a href="/Frontend/results.html" aria-current="page"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>Results</a>
+      <a href="/Frontend/comparison.html"><i data-lucide="layers" aria-hidden="true"></i>Scenario Comparison</a>
+    </nav>
+    <p class="menu-title system">SYSTEM</p>
+    <nav aria-label="System navigation">
+      <a href="/Frontend/about.html"><i data-lucide="info" aria-hidden="true"></i>About the Project</a>
+      <a href="/Frontend/settings.html"><i data-lucide="settings" aria-hidden="true"></i>Settings</a>
+    </nav>
+  </aside>
   <main class="main">
-    <div class="topbar"><span>Simulation › Results</span><span>Project Team</span></div>
+    <div class="topbar">
+      <button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i></button>
+      <div class="topbar-copy"><span>Simulation › Results</span><details class="project-menu">
+    <summary aria-label="Project Team"><span>Project Team</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+    <div class="project-info">
+        <strong>Ginatilan ReliefSim 3D</strong>
+        <p>Academic project for relief distribution and road access planning in Ginatilan, Cebu.</p>
+        <a href="/Frontend/about.html#team-title">Project team and roles</a>
+    </div>
+</details></div>
+    </div>
     <h1>Simulation Results</h1><span class="badge" id="resultBadge" hidden>PYTHON RUN</span>
     <p class="subtitle">Performance and outcomes of the completed relief distribution run.</p>
 
@@ -29,6 +60,12 @@
       <div class="card summary" id="summary"></div>
       <div class="storage-note">Run data is kept in this browser tab for the current session.</div>
       <div class="stats" id="stats"></div>
+
+      <section class="card" id="travelMetrics" aria-labelledby="travelHeading" hidden>
+        <h3 id="travelHeading">Terrain-aware travel estimates</h3>
+        <div class="stats travel-stats" id="travelStats"></div>
+        <p class="hint">The totals cover driving on all dispatched trips, including empty returns. <a href="/docs/TERRAIN_SPEED_FUEL.md">Model assumptions and formulas</a></p>
+      </section>
 
       <div class="two">
         <div class="card"><h3>Deliveries by Receiving Center</h3>

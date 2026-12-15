@@ -1,14 +1,6 @@
 import {polygons, projection} from "../../web/geo.mjs";
 
 const assets = new URL("../../assets/gis/", import.meta.url);
-const colors = {
-    road: "#ced9ca",
-    boundary: "#85bd78",
-    route: "#20e6c3",
-    closure: "#ff8b65",
-    warehouse: "#20e6c3",
-    receiver: "#fba0b6",
-};
 
 export function createRoutePreview(world, {start, destinations, blocked}) {
     const canvas = document.getElementById("routeMap");
@@ -16,6 +8,12 @@ export function createRoutePreview(world, {start, destinations, blocked}) {
     const zoomIn = document.getElementById("zoomIn");
     const zoomOut = document.getElementById("zoomOut");
     const {toLocal} = projection(world.metadata.origin);
+    const lightTheme = document.documentElement.dataset.theme === "light";
+    const styles = getComputedStyle(document.documentElement);
+    const accent = styles.getPropertyValue("--color-accent-bright").trim() || "#20e6c3";
+    const colors = lightTheme
+        ? {road: "#758c83", boundary: "#52866c", route: accent, closure: "#c8432b", warehouse: accent, receiver: "#ad4963"}
+        : {road: "#ced9ca", boundary: "#85bd78", route: accent, closure: "#ff8b65", warehouse: accent, receiver: "#fba0b6"};
     const points = world.nodes.map(toLocalPoint);
     const boundary = world.boundary.features.flatMap(feature =>
         polygons(feature.geometry).flatMap(polygon => polygon.map(ring => ring.map(toLocalPoint))));
@@ -78,7 +76,7 @@ export function createRoutePreview(world, {start, destinations, blocked}) {
             ctx.stroke(path);
         }
 
-        ctx.fillStyle = "#133e30";
+        ctx.fillStyle = lightTheme ? "#e2ece4" : "#133e30";
         ctx.fill(outline, "evenodd");
         if (imagery) {
             ctx.save();
@@ -90,7 +88,7 @@ export function createRoutePreview(world, {start, destinations, blocked}) {
         stroke(outline, colors.boundary, 1.2);
         stroke(roads, colors.road + "a6", .85);
         stroke(trunkRoads, colors.road, 1.65);
-        stroke(route, "#062c35", 5);
+        stroke(route, lightTheme ? "#ffffff" : "#062c35", 5);
         stroke(route, colors.route, 2.8);
         stroke(closures, colors.closure, 3.3);
 
@@ -105,10 +103,10 @@ export function createRoutePreview(world, {start, destinations, blocked}) {
             ctx.fillStyle = color;
             ctx.fill();
             ctx.lineWidth = 1.5;
-            ctx.strokeStyle = "#071b24";
+            ctx.strokeStyle = lightTheme ? "#ffffff" : "#071b24";
             ctx.stroke();
-            ctx.fillStyle = "#071b24";
-            ctx.font = "bold 10px Arial, sans-serif";
+            ctx.fillStyle = lightTheme ? "#ffffff" : "#071b24";
+            ctx.font = "bold 10px Segoe UI, Arial, sans-serif";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
             ctx.fillText(label, 0, .5);

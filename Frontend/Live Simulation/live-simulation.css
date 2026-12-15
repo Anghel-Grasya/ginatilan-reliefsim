@@ -2,7 +2,43 @@
 #liveRun[hidden], .scene-label[hidden] { display: none; }
 main.content { position: relative; overflow: hidden; }
 .live-stage { position: absolute; inset: 0; pointer-events: none; }
+.replay { position: absolute; inset: 0; pointer-events: none; }
 .simulation-area { position: absolute; inset: 0; overflow: hidden; background: var(--color-map); pointer-events: auto; }
+.setup-link { display: inline-block; margin-bottom: 14px; color: var(--color-accent-bright); }
+#sceneStatus, #runDescription { color: var(--color-muted); }
+#runDescription { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.expanded-playback {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--color-panel);
+    color: var(--color-text);
+    overflow: hidden;
+}
+.expanded-playback .replay {
+    position: relative;
+    inset: auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    border-radius: 0;
+    pointer-events: auto;
+}
+.expanded-playback .simulation-area {
+    position: relative;
+    inset: auto;
+    flex: 1 0 140px;
+    height: auto;
+}
 #map { display: block; width: 100%; height: 100%; }
 #sceneLabels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .scene-label {
@@ -15,14 +51,12 @@ main.content { position: relative; overflow: hidden; }
 .vehicle-label.show-phase .vehicle-phase { display: block; }
 .vehicle-label.is-followed { translate: 0 -8px; }
 
-/* Title block (top left) */
 .stage-title #runScenario, .stage-title #sceneStatus, .stage-title #runDescription { color: var(--color-muted); font-size: 12px; }
-.stage-title #runDescription { white-space: pre-wrap; max-width: 420px; }
+.stage-title #runDescription { max-width: 420px; }
 .stage-title #sceneStatus:empty, .stage-title #runScenario:empty { display: none; }
 .setup-link { align-self: center; padding: 0 6px; font-size: 13px; text-decoration: none; white-space: nowrap; }
 .setup-link:hover { text-decoration: underline; }
 
-/* Side panels */
 .live-right {
     position: absolute; z-index: 3; top: var(--stage-top); right: var(--stage-gap);
     width: 320px; max-height: calc(100% - var(--stage-top) - 124px);
@@ -41,7 +75,6 @@ main.content { position: relative; overflow: hidden; }
 .log ol { margin-top: 0; }
 .log ol:empty::before { color: var(--color-muted); content: "Start playback to see simulation events."; }
 
-/* Playback dock, bottom centre */
 .playback-dock {
     position: absolute; z-index: 3; left: 50%; bottom: var(--stage-gap); transform: translateX(-50%);
     width: min(760px, calc(100% - 24px)); padding: 10px 12px;

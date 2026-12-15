@@ -26,6 +26,25 @@ test('sampling uses distance through each node and points along the active segme
   assert.deepEqual(samplePath(buildPath(points, [0]), .9), {x: 0, z: 0, heading: 0});
 });
 
+test('terrain playback reaches each node on the outbound and return schedules from Python', () => {
+  const result = fixture();
+  Object.assign(result.playback.routes.receiver, {
+    outbound_cumulative_min: [0, 6, 10],
+    return_cumulative_min: [0, 8, 10],
+  });
+  const player = new Playback(result, points);
+  const vehicle = player.vehicles.get(1);
+  player.start();
+  player.advance(10);
+  assert.deepEqual(player.pose(vehicle), {x: 0, z: 20, heading: 0});
+  player.advance(15);
+  assert.deepEqual(player.pose(vehicle), {x: 0, z: 20, heading: -Math.PI / 2});
+  player.advance(2);
+  assert.equal(player.delivered, 100);
+  assert.equal(player.completedTrips, 1);
+  assert.equal(player.mode, 'finished');
+});
+
 test('arrival keeps cargo and demand until Python delivery, return completes the trip', () => {
   const player = new Playback(fixture(), points);
   const vehicle = player.vehicles.get(1);

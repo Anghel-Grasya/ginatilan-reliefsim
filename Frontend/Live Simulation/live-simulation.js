@@ -42,6 +42,13 @@ async function initializePlayback() {
         byId("runDescription").textContent = scenario.description;
         byId("runDescription").hidden = !scenario.description.trim();
         byId("closures").textContent = result.blocked.length.toLocaleString();
+        if (result.travel) {
+            const {average_speed_kph, fuel_l} = result.travel;
+            const speed = average_speed_kph === null ? "no driving" : `${average_speed_kph.toFixed(1)} km/h average`;
+            const estimate = byId("travelEstimate");
+            estimate.textContent = `Terrain-aware estimate · ${speed} · ${fuel_l.toFixed(2)} L for the full run`;
+            estimate.hidden = false;
+        }
         status.textContent = result.trips
             ? "Python timeline ready. Start playback to replay this hypothetical run."
             : "Python timeline ready. No delivery trips were dispatched.";
@@ -49,6 +56,29 @@ async function initializePlayback() {
         liveRun.hidden = true;
         status.textContent = `Could not load the preview. ${error.message}`;
     }
+}
+
+const expand = byId("expandPlayback");
+const expanded = byId("expandedPlayback");
+const replay = expand.closest(".replay");
+const nextPanel = replay.nextElementSibling;
+if (typeof expanded.showModal === "function") {
+    expand.hidden = false;
+    expand.onclick = () => {
+        if (expanded.open) {
+            expanded.close();
+            return;
+        }
+        expanded.append(replay);
+        expanded.showModal();
+        expand.textContent = "Close expanded view";
+        expand.focus();
+    };
+    expanded.addEventListener("close", () => {
+        liveRun.insertBefore(replay, nextPanel);
+        expand.textContent = "Expand playback";
+        expand.focus();
+    });
 }
 
 initializePlayback();

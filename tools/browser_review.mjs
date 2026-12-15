@@ -2,7 +2,7 @@
 // Usage: node tools/browser_review.mjs [Chrome executable]
 // Start the existing Python server on port 8000 first.
 import {spawn} from 'node:child_process';
-import {mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -10,11 +10,15 @@ import {reviewPlayback} from './playback_browser.mjs';
 import {reviewReference} from './lgu_browser.mjs';
 import {reviewSetup} from './setup_browser.mjs';
 import {reviewGIS} from './gis_browser.mjs';
+import {reviewUI} from './ui_browser.mjs';
+import {reviewTerrainModel} from './terrain_browser.mjs';
 
 const out = process.env.RELIEFSIM_REVIEW_OUT
   ? pathToFileURL(resolve(process.env.RELIEFSIM_REVIEW_OUT) + sep)
   : new URL('../docs/evidence/', import.meta.url);
 const setupMode = process.argv.includes('--setup');
+const uiMode = process.argv.includes('--ui');
+const terrainMode = process.argv.includes('--terrain-model');
 const gisReferenceMode = process.argv.includes('--gis-reference');
 const gisMode = process.argv.includes('--gis') || gisReferenceMode;
 const playbackMode = process.argv.find(arg => ['--playback', '--playback-single'].includes(arg));
@@ -24,7 +28,7 @@ if (!playbackMode && !referenceMode) mkdirSync(out, {recursive: true});
 const profile = mkdtempSync(join(tmpdir(), 'reliefsim-chrome-'));
 const executable = process.argv.slice(2).find(arg => !arg.startsWith('--'));
 const chrome = spawn(executable || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
-  '--headless=new', '--remote-debugging-port=9227', `--user-data-dir=${profile}`,
+  '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
   '--no-first-run', '--no-default-browser-check', '--window-size=1600,1200', 'about:blank',
 ], {windowsHide: true, stdio: 'ignore'});
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -32,7 +36,10 @@ let socket;
 try {
   let target;
   for (let i = 0; i < 80; i++) {
-    try { target = (await (await fetch('http://127.0.0.1:9227/json')).json()).find(t => t.type === 'page'); } catch {}
+    try {
+      const [port] = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split(/\r?\n/);
+      target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page');
+    } catch {}
     if (target) break;
     await pause(250);
   }
@@ -49,7 +56,7 @@ try {
       if (value.error) p.reject(new Error(JSON.stringify(value.error)));
       else p.resolve(value.result);
     } else if (errors.length < 10) {
-      if ((setupMode || gisMode) && value.method === 'Network.responseReceived' && value.params.response.status >= 400)
+      if ((setupMode || gisMode || uiMode || terrainMode) && value.method === 'Network.responseReceived' && value.params.response.status >= 400)
         errors.push([value.params.response.status, value.params.response.url]);
       if (value.method === 'Runtime.exceptionThrown') errors.push(value.params.exceptionDetails);
       if (value.method === 'Runtime.consoleAPICalled' && value.params.type === 'error') {
@@ -72,7 +79,10 @@ try {
       if (await evaluate(expression)) return;
       await pause(100);
     } while (Date.now() < deadline);
-    const context = await evaluate(`({url: location.href, scene: document.getElementById('sceneStatus')?.textContent,
+    const context = await evaluate(`({url: location.href, ready: document.readyState,
+      navigation: document.body?.classList.contains('nav-enhanced'),
+      map: document.getElementById('mapStatus')?.textContent,
+      scene: document.getElementById('sceneStatus')?.textContent,
       setup: document.getElementById('setupStatus')?.textContent,
       playback: document.getElementById('playbackStatus')?.textContent})`);
     throw new Error(`Timed out: ${expression}\n${JSON.stringify({context, errors})}`);
@@ -80,10 +90,20 @@ try {
   await call('Runtime.enable');
   await call('Performance.enable');
   await call('Network.enable');
-  await call('Network.setCacheDisabled', {cacheDisabled: true});
+  if (!uiMode && !terrainMode && !setupMode && !gisMode) {
+    await call('Network.setCacheDisabled', {cacheDisabled: true});
+  }
   await call('Network.setBlockedURLs', {urls: ['https://*']});
   await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
-  if (gisMode) {
+  if (terrainMode) {
+    const result = await reviewTerrainModel({call, evaluate, waitFor, baseUrl});
+    if (errors.length) throw new Error(JSON.stringify(errors));
+    console.log(JSON.stringify(result, null, 2));
+  } else if (uiMode) {
+    const result = await reviewUI({call, evaluate, waitFor, baseUrl, out});
+    if (errors.length) throw new Error(JSON.stringify(errors));
+    console.log(JSON.stringify(result, null, 2));
+  } else if (gisMode) {
     const result = await reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, referenceOnly: gisReferenceMode});
     console.log(JSON.stringify(result, null, 2));
     if (errors.length) throw new Error(JSON.stringify(errors));

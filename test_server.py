@@ -38,6 +38,11 @@ class APITests(unittest.TestCase):
         connection.close()
         return status, header, data
 
+    def test_frontend_assets_revalidate_after_updates(self):
+        for path in ('/Frontend/settings.html', '/Frontend/shared.css', '/Frontend/gis-planning.js', '/web/playback.mjs'):
+            status, cache, _ = self.request(path, response_header='Cache-Control')
+            self.assertEqual((status, cache), (200, 'no-cache'))
+
     def test_world_contract(self):
         status, _, data = self.request('/api/world')
         world = json.loads(data)
@@ -206,11 +211,11 @@ class APITests(unittest.TestCase):
         styles = ('/Frontend/shared.css', '/Frontend/Dashboard/dashboard.css',
                   '/Frontend/simulationSetup/simulation.css', '/Frontend/GIS/gis.css',
                   '/Frontend/Live%20Simulation/live-simulation.css', '/Frontend/reliefsim-pages.css',
-                  '/Frontend/about-project.css')
+                  '/Frontend/about-project.css', '/Frontend/settings.css')
         scripts = ('/Frontend/shared.js', '/Frontend/simulation-state.js', '/Frontend/Dashboard/dashboard.js',
                    '/Frontend/simulationSetup/simulation.js', '/Frontend/simulationSetup/route-preview.js',
                    '/Frontend/GIS/gis-integration.js', '/Frontend/Live%20Simulation/live-simulation.js',
-                   '/Frontend/mock-data.js', '/vendor/lucide.min.js')
+                   '/Frontend/mock-data.js', '/Frontend/settings.js', '/vendor/lucide.min.js')
         for paths, mime in ((styles, 'text/css'), (scripts, 'text/javascript')):
             for path in paths:
                 with self.subTest(path=path):
@@ -280,6 +285,25 @@ class APITests(unittest.TestCase):
         for path in ('/server.py', '/simulation.py', '/Frontend/private.txt'):
             with self.subTest(private_path=path):
                 self.assertEqual(self.request(path)[0], 404)
+
+    def test_all_frontend_pages_serve_navigation_in_the_html(self):
+        pages = (
+            '/Frontend/Dashboard/dashboard.html',
+            '/Frontend/simulationSetup/simulation.html',
+            '/Frontend/GIS/gis.html',
+            '/Frontend/Live%20Simulation/live-simulation.html',
+            '/Frontend/results.html', '/Frontend/comparison.html',
+            '/Frontend/about.html', '/Frontend/settings.html',
+        )
+        for path in pages:
+            with self.subTest(path=path):
+                status, _, body = self.request(path)
+                self.assertEqual(status, 200)
+                sidebar = body.split(b'<aside class="sidebar" id="sidebar">', 1)[1].split(b'</aside>', 1)[0]
+                self.assertEqual(sidebar.count(b'aria-current="page"'), 1)
+                self.assertIn(f'href="{path}" aria-current="page"'.encode(), sidebar)
+                for link in pages:
+                    self.assertIn(f'href="{link}"'.encode(), sidebar)
 
     def test_fixed_playback_has_python_route_and_delivery_after_arrival(self):
         request = {
