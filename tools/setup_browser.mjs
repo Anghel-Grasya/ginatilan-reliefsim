@@ -14,7 +14,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   const dashboardPath = '/Frontend/Dashboard/dashboard.html';
   const setupPath = '/Frontend/simulationSetup/simulation.html';
   const livePath = '/Frontend/Live%20Simulation/live-simulation.html';
-  const setupReady = "!document.getElementById('mapLegend')?.hidden && !!document.querySelector('#sidebar svg')";
+  const setupReady = "document.getElementById('mapLegend')?.hidden === false && !!document.querySelector('#sidebar svg')";
   const panels = ['scenarioDetails', 'reliefResources', 'deliveryStrategy', 'reviewSetup'];
   const headings = ['detailsHeading', 'resourcesHeading', 'strategyHeading', 'reviewHeading'];
   const wizardShots = ['scenario-details', 'resources-and-vehicles', 'delivery-strategy', 'review-and-start'];
@@ -86,10 +86,10 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   const dashboard = {savedDraftResumes: true, mobileNavigation: true, odetteLink: "/index.html?scenario=odette"};
   assert.equal(await evaluate('document.getElementById("odetteScenario").dataset.link'), dashboard.odetteLink);
   await click('.sidebar a[href="/Frontend/results.html"]');
-  await waitFor("location.pathname === '/Frontend/results.html' && document.querySelector('#sidebar .nav a')");
+  await waitFor("location.pathname === '/Frontend/results.html' && document.readyState === 'complete' && !document.getElementById('emptyState').hidden");
   await click('.actions a[href="comparison.html"]');
-  await waitFor("location.pathname === '/Frontend/comparison.html' && document.querySelector('#sidebar .nav a')");
-  await click('#sidebar a[href="simulationSetup/simulation.html"]');
+  await waitFor("location.pathname === '/Frontend/comparison.html' && document.readyState === 'complete' && !document.getElementById('emptyState').hidden");
+  await click('#sidebar a[href="/Frontend/simulationSetup/simulation.html"]');
   await waitFor(`location.pathname === '${setupPath}' && (${setupReady})`);
   assert.match(await read('mapStatus'), /road features.*Choose warehouse and receiving points/);
   assert.equal(await read('summaryWarehouse'), 'Choose in GIS');
