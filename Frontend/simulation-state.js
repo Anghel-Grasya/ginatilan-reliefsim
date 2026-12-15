@@ -100,6 +100,7 @@
             availablePacks,
             strategy,
             roadCondition,
+            terrainModel: source.terrainModel === true,
             selectedRoute,
             gisSelection: normalizeSelection(source.gisSelection),
         };

@@ -1,5 +1,5 @@
 // Derived from the local projection of Python's ordered graph-node sequence.
-export function buildPath(points, nodes) {
+export function buildPath(points, nodes, cumulativeMinutes) {
   const positions = nodes.map(node => points[node]);
   const lengths = [0];
   for (let i = 1; i < positions.length; i++) {
@@ -7,25 +7,32 @@ export function buildPath(points, nodes) {
     const [previousX, , previousZ] = positions[i - 1];
     lengths.push(lengths[i - 1] + Math.hypot(x - previousX, z - previousZ));
   }
-  return {positions, lengths};
+  if (cumulativeMinutes !== undefined && (!Array.isArray(cumulativeMinutes)
+      || cumulativeMinutes.length !== nodes.length || cumulativeMinutes[0] !== 0
+      || cumulativeMinutes.some((minute, i) => !Number.isFinite(minute)
+        || (i > 0 && minute <= cumulativeMinutes[i - 1])))) {
+    throw new Error('Python returned an invalid terrain travel timeline');
+  }
+  return {positions, lengths, cumulativeMinutes};
 }
 
 export function samplePath(path, fraction) {
-  const {positions, lengths} = path;
-  const total = lengths.at(-1);
+  const {positions, lengths, cumulativeMinutes} = path;
+  const offsets = cumulativeMinutes ?? lengths;
+  const total = offsets.at(-1);
   if (!total) return {x: positions[0][0], z: positions[0][2], heading: 0};
-  const distance = Math.min(1, Math.max(0, fraction)) * total;
-  let left = 1, right = lengths.length - 1;
+  const progress = Math.min(1, Math.max(0, fraction)) * total;
+  let left = 1, right = offsets.length - 1;
   while (left < right) {
     const mid = Math.floor((left + right) / 2);
-    if (lengths[mid] < distance) left = mid + 1;
+    if (offsets[mid] < progress) left = mid + 1;
     else right = mid;
   }
-  while (left < lengths.length - 1 && lengths[left] === lengths[left - 1]) left++;
+  while (left < offsets.length - 1 && offsets[left] === offsets[left - 1]) left++;
   const [x, , z] = positions[left - 1];
   const [nextX, , nextZ] = positions[left];
-  const length = lengths[left] - lengths[left - 1];
-  const t = length ? (distance - lengths[left - 1]) / length : 0;
+  const span = offsets[left] - offsets[left - 1];
+  const t = span ? (progress - offsets[left - 1]) / span : 0;
   return {x: x + (nextX - x) * t, z: z + (nextZ - z) * t,
     heading: Math.atan2(nextX - x, nextZ - z)};
 }
@@ -38,7 +45,8 @@ export class Playback {
     this.points = points;
     this.speed = 1;
     this.paths = new Map(Object.entries(this.timeline.routes).map(([id, route]) => [id, {
-      outbound: buildPath(points, route.nodes), returning: buildPath(points, route.return_nodes),
+      outbound: buildPath(points, route.nodes, route.outbound_cumulative_min),
+      returning: buildPath(points, route.return_nodes, route.return_cumulative_min),
     }]));
     this.arrivals = new Map();
     this.returns = new Map();

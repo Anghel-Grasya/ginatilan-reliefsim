@@ -23,7 +23,8 @@
   function label(run, index) {
     const r = run.result;
     const strategy = r.strategy === "nearest" ? "Closest-first" : r.strategy === "priority" ? "Highest-need-first" : r.strategy;
-    return `${run.scenario.name} · ${strategy} · ${r.fleet} × ${r.vehicle} · ${fmt(r.delivered)} delivered · Run ${index + 1}`;
+    const model = r.travel ? "Terrain-aware" : "Flat baseline";
+    return `${run.scenario.name} · ${model} · ${strategy} · ${r.fleet} × ${r.vehicle} · ${fmt(r.delivered)} delivered · Run ${index + 1}`;
   }
 
   function chartSeries(a, b) {
@@ -89,6 +90,10 @@
         ["Completed trips", fmt(A.trips), fmt(B.trips)], ["Unreachable demand", `${fmt(A.unreachable_demand)} packs`, `${fmt(B.unreachable_demand)} packs`],
         ["Blocked road edge IDs", A.blocked?.length ? A.blocked.join(", ") : "None", B.blocked?.length ? B.blocked.join(", ") : "None"],
       ];
+      if (A.travel || B.travel) {
+        const estimate = result => result.travel ? `${result.travel.fuel_l.toFixed(2)} L` : "Terrain mode only";
+        rows.push(["Estimated fuel", estimate(A), estimate(B)]);
+      }
       $("perf").innerHTML = rows.map((row, index) => `<tr>${row.map((value, col) => index === 0 || col === 0
         ? `<th>${esc(value)}</th>` : `<td class="${col === 1 ? "teal" : "purple"}">${esc(value)}</td>`).join("")}</tr>`).join("");
 

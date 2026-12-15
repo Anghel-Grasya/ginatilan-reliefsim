@@ -11,12 +11,14 @@ import {reviewReference} from './lgu_browser.mjs';
 import {reviewSetup} from './setup_browser.mjs';
 import {reviewGIS} from './gis_browser.mjs';
 import {reviewUI} from './ui_browser.mjs';
+import {reviewTerrainModel} from './terrain_browser.mjs';
 
 const out = process.env.RELIEFSIM_REVIEW_OUT
   ? pathToFileURL(resolve(process.env.RELIEFSIM_REVIEW_OUT) + sep)
   : new URL('../docs/evidence/', import.meta.url);
 const setupMode = process.argv.includes('--setup');
 const uiMode = process.argv.includes('--ui');
+const terrainMode = process.argv.includes('--terrain-model');
 const gisReferenceMode = process.argv.includes('--gis-reference');
 const gisMode = process.argv.includes('--gis') || gisReferenceMode;
 const playbackMode = process.argv.find(arg => ['--playback', '--playback-single'].includes(arg));
@@ -54,7 +56,7 @@ try {
       if (value.error) p.reject(new Error(JSON.stringify(value.error)));
       else p.resolve(value.result);
     } else if (errors.length < 10) {
-      if ((setupMode || gisMode || uiMode) && value.method === 'Network.responseReceived' && value.params.response.status >= 400)
+      if ((setupMode || gisMode || uiMode || terrainMode) && value.method === 'Network.responseReceived' && value.params.response.status >= 400)
         errors.push([value.params.response.status, value.params.response.url]);
       if (value.method === 'Runtime.exceptionThrown') errors.push(value.params.exceptionDetails);
       if (value.method === 'Runtime.consoleAPICalled' && value.params.type === 'error') {
@@ -79,6 +81,7 @@ try {
     } while (Date.now() < deadline);
     const context = await evaluate(`({url: location.href, ready: document.readyState,
       navigation: document.body?.classList.contains('nav-enhanced'),
+      map: document.getElementById('mapStatus')?.textContent,
       scene: document.getElementById('sceneStatus')?.textContent,
       setup: document.getElementById('setupStatus')?.textContent,
       playback: document.getElementById('playbackStatus')?.textContent})`);
@@ -87,10 +90,14 @@ try {
   await call('Runtime.enable');
   await call('Performance.enable');
   await call('Network.enable');
-  if (!uiMode) await call('Network.setCacheDisabled', {cacheDisabled: true});
+  if (!uiMode && !terrainMode && !setupMode) await call('Network.setCacheDisabled', {cacheDisabled: true});
   await call('Network.setBlockedURLs', {urls: ['https://*']});
   await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
-  if (uiMode) {
+  if (terrainMode) {
+    const result = await reviewTerrainModel({call, evaluate, waitFor, baseUrl});
+    if (errors.length) throw new Error(JSON.stringify(errors));
+    console.log(JSON.stringify(result, null, 2));
+  } else if (uiMode) {
     const result = await reviewUI({call, evaluate, waitFor, baseUrl, out});
     if (errors.length) throw new Error(JSON.stringify(errors));
     console.log(JSON.stringify(result, null, 2));

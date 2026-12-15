@@ -116,6 +116,21 @@
     $("stats").innerHTML = stats.map(([label, value, note, cls]) =>
       `<div class="stat ${cls}"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${esc(note)}</div></div>`).join("");
 
+    if (result.travel) {
+      const travel = result.travel;
+      const metrics = [
+        ["Total distance", `${travel.distance_km.toFixed(2)} km`, ""],
+        ["Total driving time", `${travel.driving_min.toFixed(2)} min`, "Sum across vehicles"],
+        ["Average driving speed", travel.average_speed_kph === null
+          ? "—" : `${travel.average_speed_kph.toFixed(1)} km/h`, "Distance divided by driving time"],
+        ["Estimated fuel", `${travel.fuel_l.toFixed(2)} L`,
+          `${travel.outbound_fuel_l.toFixed(2)} L outbound · ${travel.return_fuel_l.toFixed(2)} L empty return`],
+      ];
+      $("travelStats").innerHTML = metrics.map(([label, value, note]) =>
+        `<div class="stat"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="note">${esc(note)}</div></div>`).join("");
+      $("travelMetrics").hidden = false;
+    }
+
     $("centerHint").textContent = `${number(result.destinations.length)} receiving point(s) · unreachable sites remain unmet`;
     const rows = [["Receiving center / location", "Demand", "Delivered", "Remaining", "Served"]];
     for (const site of result.destinations) {

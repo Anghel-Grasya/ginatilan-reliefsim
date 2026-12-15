@@ -39,12 +39,19 @@ Use edge IDs for closures and node IDs for endpoints. The browser toggles an edg
 | `stock` | Integer `0..100000` packs | `500` |
 | `demand` | Integer `0..100000` packs | Example mode defaults to `800`, distributed among up to four synthetic sites using normalized weights from `[2,5,3,4]`. The final site gets the integer remainder. Fixed mode derives the total from the supplied destinations. |
 | `strategy` | `"nearest"` or `"priority"` | `"nearest"` uses minimum route distance. `"priority"` uses largest remaining demand. Ties use destination list order. |
+| `terrain_model` | Boolean | `false` uses the original constant-speed model. `true` estimates direction-specific driving times and fuel on the same routes. |
 
 Selection IDs must be JSON integers. Example mode preserves the legacy `int()` coercion for `stock`, `demand`, and `fleet`. Fixed mode requires JSON integers for all counts and the seed. The server returns HTTP 400 with `{"error":"…"}` for invalid inputs, including empty or oversized bodies. Request bodies must have a positive length under 100,000 bytes. Runs exceeding 2,000 trips are rejected. Unknown POST routes get HTTP 404. Successful cases return JSON with HTTP 200, including scenarios where every receiver is unreachable.
 
 ```json
 {"start":3215,"end":2924,"blocked":[],"vehicle":"truck","fleet":2,"stock":500,"demand":800,"strategy":"nearest"}
 ```
+
+## Terrain-aware response
+
+When requested, `travel.model` is `terrain-v1` and `travel.terrain_sha256` identifies the elevation file. `travel` reports `distance_km`, total vehicle `driving_min`, `average_speed_kph` (null when no vehicles drove), and `outbound_fuel_l`, `return_fuel_l` and `fuel_l` in litres. Unreachable sites generate no trips, so they contribute zero to these totals. Each reachable destination adds `outbound_travel_min` and `return_travel_min` for its route, even without a dispatch.
+
+When playback is included, each reachable route additionally contains `outbound_cumulative_min` and `return_cumulative_min`, aligned one-for-one with `nodes` and `return_nodes`. Both sequences begin at zero and represent minutes since departure for that leg. The event schema and timeline version are the same in both modes. The model coefficients and limits are documented in [Terrain-aware speed and fuel](TERRAIN_SPEED_FUEL.md).
 
 ## Fixed scenarios
 

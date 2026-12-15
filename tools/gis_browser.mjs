@@ -19,7 +19,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   }
   if (referenceOnly) {
     await go(gis);
-    await waitFor("!document.getElementById('loadReferenceSites')?.disabled");
+    await waitFor("document.getElementById('loadReferenceSites')?.disabled === false");
     await evaluate("document.querySelector('.reference-sites').open = true");
     await click('#loadReferenceSites');
     await waitFor("document.querySelectorAll('#referenceList li').length === 4");
@@ -422,7 +422,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await waitFor("!!document.querySelector('#liveRun .replay canvas')");
   await viewport(1280, 720);
   await click('.sidebar a[href="/Frontend/results.html"]');
-  await waitFor("location.pathname.endsWith('/results.html') && !document.getElementById('resultContent')?.hidden");
+  await waitFor("location.pathname.endsWith('/results.html') && document.getElementById('resultContent')?.hidden === false");
   const results = await read('centerTable');
   assert.match(results, /Planning receiver 3/);
   assert.match(results, /Upland planning stop/);
@@ -440,7 +440,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await viewport(1280, 720);
 
   await go(gis);
-  await waitFor("!document.getElementById('runGISPlan')?.disabled");
+  await waitFor("document.getElementById('runGISPlan')?.disabled === false");
   assert.match(await read('receiverList'), /70 delivered/);
   const closures = world.edges.flatMap(([u, v], index) => u === start || v === start ? [index] : []);
   await evaluate(`window.ReliefSimSimulationState.updateScenario({gisSelection: {
@@ -468,7 +468,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.ok(await evaluate("document.getElementById('selA').value !== document.getElementById('selB').value"));
   await viewport(1280, 720);
   await go(gis);
-  await waitFor("!document.getElementById('gisFit')?.disabled");
+  await waitFor("document.getElementById('gisFit')?.disabled === false");
   await click('#clearClosures');
   await waitFor("document.getElementById('selectedRoute').textContent.includes('2 reachable · 1 unreachable')");
   await viewport(820, 1000);

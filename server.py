@@ -23,6 +23,7 @@ PUBLIC_FILES = {
     '/Frontend/about.html', '/Frontend/about-project.css',
     '/Frontend/settings.html', '/Frontend/settings.css', '/Frontend/settings.js',
     '/DEMO_DEC9.md', '/README_START_HERE.txt', '/docs/ARCHITECTURE_AUDIT.md',
+    '/docs/TERRAIN_SPEED_FUEL.md',
     '/Frontend/results.html', '/Frontend/run-results.js',
     '/Frontend/comparison.html', '/Frontend/comparison-results.js',
     '/Frontend/mock-data.js', '/Frontend/reliefsim-pages.css',
