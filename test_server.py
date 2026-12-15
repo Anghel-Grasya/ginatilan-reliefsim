@@ -318,6 +318,27 @@ class APITests(unittest.TestCase):
         self.assertAlmostEqual(phase['DELIVER'] - phase['ARRIVE'], 3.0)
         self.assertEqual(phase['RETURN_ARRIVE'], timeline['duration_min'])
 
+    def test_custom_vehicle_profile_is_accepted_by_simulation_endpoint(self):
+        request = {
+            'scenario_id': 'custom-http', 'start': 3215,
+            'destinations': [{'node': 2924, 'demand': 10}],
+            'stock': 10, 'fleet': 1, 'include_playback': True,
+            'vehicle': 'custom_truck',
+            'vehicle_profile': {
+                'label': 'Custom Truck',
+                'capacity_packs': 10,
+                'base_speed_kph': 30,
+                'fuel_l_per_100km': 12,
+                'tank_litres': 50,
+                'category': 'truck',
+            },
+        }
+        status, _, data = self.request('/api/simulate', request)
+        self.assertEqual(status, 200)
+        result = json.loads(data)
+        self.assertEqual(result['delivered'], 10)
+        self.assertEqual(result['vehicle_profiles']['custom_truck']['label'], 'Custom Truck')
+
 
 if __name__ == '__main__':
     unittest.main()

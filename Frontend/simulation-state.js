@@ -3,22 +3,42 @@
     const runKey = "ginatilan-reliefsim.preview-run";
     const runsKey = "ginatilan-reliefsim.completed-runs";
     const updateEvent = "reliefsim:simulation-state";
-    const capacityDefaults = {
-        Truck: 100,
-        Elf_van: 140,
-        L300: 60,
-        Elf_dropside: 120,
-        Six_wheeler: 250,
-        Hilux: 45,
-        Innova: 35,
-        Vios: 20,
-        Car: 30,
-        Motorcycle: 10,
+    const predefinedProfiles = {
+        Elf_van: {label: "Isuzu Elf Closed Van", capacityPacks: 140, speedKph: 40,
+            fuelLPer100Km: 15, icon: "truck", category: "truck"},
+        Elf_dropside: {label: "Isuzu Elf Dropside", capacityPacks: 120, speedKph: 40,
+            fuelLPer100Km: 16, icon: "truck", category: "truck"},
+        Six_wheeler: {label: "Isuzu 6-Wheeler", capacityPacks: 250, speedKph: 35,
+            fuelLPer100Km: 23, icon: "truck", category: "truck"},
+        L300: {label: "Mitsubishi L300 FB", capacityPacks: 60, speedKph: 45,
+            fuelLPer100Km: 10.5, icon: "truck", category: "truck"},
+        Hilux: {label: "Toyota Hilux", capacityPacks: 45, speedKph: 50,
+            fuelLPer100Km: 9.5, icon: "car", category: "car"},
+        Innova: {label: "Toyota Innova", capacityPacks: 35, speedKph: 50,
+            fuelLPer100Km: 8.5, icon: "car", category: "car"},
+        Vios: {label: "Toyota Vios", capacityPacks: 20, speedKph: 50,
+            fuelLPer100Km: 7.5, icon: "car", category: "car"},
     };
+    const customCategories = {
+        Custom_truck: "truck",
+        Custom_car: "car",
+        Custom_motorcycle: "motorcycle",
+    };
+    const customSpecDefaults = {
+        truck: {payloadKg: 1000, speedKph: 25, fuelLPer100Km: 28},
+        car: {payloadKg: 300, speedKph: 35, fuelLPer100Km: 9},
+        motorcycle: {payloadKg: 100, speedKph: 30, fuelLPer100Km: 3},
+    };
+    const customLabels = {
+        truck: "Custom Truck",
+        car: "Custom Car",
+        motorcycle: "Custom Motorcycle",
+    };
+    const customIcons = {truck: "truck", car: "car", motorcycle: "bike"};
     const defaults = {
         scenarioName: "Hypothetical Interruption",
         scenarioDescription: "",
-        vehicleType: "Truck",
+        vehicleType: "Elf_van",
         vehicleCount: 2,
         capacityPerVehicle: 100,
         availablePacks: 400,
@@ -28,12 +48,30 @@
         roadCondition: "Interrupted",
         selectedRoute: null,
         gisSelection: null,
+        customVehicleSpecs: customSpecDefaults,
     };
 
     function positiveInteger(value, fallback, allowZero) {
         const number = Number(value);
         const minimum = allowZero ? 0 : 1;
         return Number.isInteger(number) && number >= minimum ? number : fallback;
+    }
+
+    function positiveNumber(value, fallback, minimum, maximum) {
+        const number = Number(value);
+        return Number.isFinite(number) && number >= minimum && number <= maximum ? number : fallback;
+    }
+
+    function normalizeCustomSpecs(source) {
+        const input = source && typeof source === "object" ? source : {};
+        return Object.fromEntries(Object.entries(customSpecDefaults).map(([category, defaults]) => {
+            const spec = input[category] && typeof input[category] === "object" ? input[category] : {};
+            return [category, {
+                payloadKg: positiveNumber(spec.payloadKg, defaults.payloadKg, 1, 100000),
+                speedKph: positiveNumber(spec.speedKph, defaults.speedKph, 1, 150),
+                fuelLPer100Km: positiveNumber(spec.fuelLPer100Km, defaults.fuelLPer100Km, 0.1, 100),
+            }];
+        }));
     }
 
     function normalizeSelection(value) {
@@ -71,19 +109,21 @@
 
     function normalize(value) {
         const source = value && typeof value === "object" ? value : {};
-        const vehicleType = Object.prototype.hasOwnProperty.call(capacityDefaults, source.vehicleType)
-            ? source.vehicleType
-            : defaults.vehicleType;
+        const legacyType = source.vehicleType === "Truck" ? "Custom_truck"
+            : source.vehicleType === "Car" ? "Custom_car" : source.vehicleType;
+        const vehicleType = Object.prototype.hasOwnProperty.call(predefinedProfiles, legacyType)
+            || Object.prototype.hasOwnProperty.call(customCategories, legacyType)
+            ? legacyType : defaults.vehicleType;
         const vehicleCount = positiveInteger(source.vehicleCount, defaults.vehicleCount, false);
-        const capacityPerVehicle = positiveInteger(
-            source.capacityPerVehicle,
-            capacityDefaults[vehicleType],
-            false,
-        );
         const availablePacks = positiveInteger(source.availablePacks, defaults.availablePacks, true);
         const packKgNumber = Number(source.packKg);
         const packKg = Number.isFinite(packKgNumber) && packKgNumber >= 0.1 && packKgNumber <= 100
             ? packKgNumber : defaults.packKg;
+        const customVehicleSpecs = normalizeCustomSpecs(source.customVehicleSpecs);
+        const customCategory = customCategories[vehicleType];
+        const capacityPerVehicle = customCategory
+            ? Math.max(1, Math.floor(customVehicleSpecs[customCategory].payloadKg / packKg))
+            : predefinedProfiles[vehicleType].capacityPacks;
         const strategy = ["Closest-first", "Highest-need-first"].includes(source.strategy)
             ? source.strategy
             : defaults.strategy;
@@ -107,6 +147,7 @@
             vehicleType,
             vehicleCount,
             capacityPerVehicle,
+            customVehicleSpecs,
             fleetCapacity: capacityPerVehicle * vehicleCount,
             capacity: capacityPerVehicle * vehicleCount,
             availablePacks,
@@ -116,7 +157,7 @@
             terrainModel: source.schemaVersion >= 2
                 ? source.terrainModel === true
                 : defaults.terrainModel,
-            schemaVersion: 2,
+            schemaVersion: 3,
             selectedRoute,
             gisSelection: normalizeSelection(source.gisSelection),
         };
@@ -125,6 +166,7 @@
     function copyState() {
         return {
             ...current,
+            customVehicleSpecs: normalizeCustomSpecs(current.customVehicleSpecs),
             selectedRoute: current.selectedRoute ? { ...current.selectedRoute } : null,
             gisSelection: normalizeSelection(current.gisSelection),
         };
@@ -143,6 +185,7 @@
     let current = readSavedState() ?? normalize(defaults);
 
     function renderBindings() {
+        const profile = getVehicleProfile(current);
         const values = {
             scenarioName: current.scenarioName,
             vehicleType: current.vehicleType,
@@ -152,7 +195,7 @@
             availablePacks: current.availablePacks,
             strategy: current.strategy,
             roadCondition: current.roadCondition,
-            vehicleSummary: `${current.vehicleCount} ${current.vehicleType}${current.vehicleCount === 1 ? "" : "s"}`,
+            vehicleSummary: `${current.vehicleCount} ${profile.label}${current.vehicleCount === 1 ? "" : "s"}`,
         };
         document.querySelectorAll("[data-simulation-field]").forEach(element => {
             const value = values[element.dataset.simulationField];
@@ -173,13 +216,6 @@
         }
 
         const next = { ...current, ...patch };
-        if (
-            patch.vehicleType &&
-            patch.vehicleType !== current.vehicleType &&
-            !Object.prototype.hasOwnProperty.call(patch, "capacityPerVehicle")
-        ) {
-            next.capacityPerVehicle = capacityDefaults[patch.vehicleType];
-        }
         current = normalize(next);
 
         try {
@@ -200,6 +236,34 @@
             console.error("Could not apply updated ReliefSim scenario state.", error);
         }
     });
+
+    function getVehicleProfile(state = current) {
+        const profile = predefinedProfiles[state.vehicleType];
+        if (profile) return {
+            key: state.vehicleType,
+            label: profile.label,
+            capacityPacks: profile.capacityPacks,
+            payloadKg: profile.capacityPacks * 10,
+            speedKph: profile.speedKph,
+            fuelLPer100Km: profile.fuelLPer100Km,
+            icon: profile.icon,
+            category: profile.category,
+            custom: false,
+        };
+        const category = customCategories[state.vehicleType];
+        const spec = state.customVehicleSpecs[category];
+        return {
+            key: state.vehicleType,
+            label: customLabels[category],
+            capacityPacks: Math.max(1, Math.floor(spec.payloadKg / state.packKg)),
+            payloadKg: spec.payloadKg,
+            speedKph: spec.speedKph,
+            fuelLPer100Km: spec.fuelLPer100Km,
+            icon: customIcons[category],
+            category,
+            custom: true,
+        };
+    }
 
     window.ReliefSimSimulationState = Object.freeze({
         getState: copyState,
@@ -259,6 +323,7 @@
             }
         },
         updateScenario,
+        getVehicleProfile,
         resetAll() {
             let cleared = true;
             for (const [storage, key] of [["localStorage", storageKey], ["sessionStorage", runKey], ["sessionStorage", runsKey]]) {

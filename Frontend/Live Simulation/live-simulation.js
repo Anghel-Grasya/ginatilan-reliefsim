@@ -35,10 +35,19 @@ async function initializePlayback() {
             })),
         ]);
         const playback = setupPlayback({scene, world, selectSimulationView: () => scene.setMapMode("simulation")});
-        playback.showRun(result, VEHICLE_SPEED_KPH[result.vehicle]);
+        const vehicleProfile = result.vehicle_profiles?.[result.vehicle];
+        playback.showRun(result, vehicleProfile?.base_speed_kph ?? VEHICLE_SPEED_KPH[result.vehicle]);
         const strategy = result.strategy === "nearest" ? "Closest-first" : "Highest-need-first";
-        byId("runScenario").textContent = `${scenario.name} · ${scenario.condition} · ${strategy} · ` +
-            `${result.fleet} × ${result.vehicle} · Active depot: ${depot}`;
+        byId("runVehicleName").textContent = `${scenario.name} · ${scenario.condition} · ${strategy} · ` +
+            `${result.fleet} × ${vehicleProfile?.label ?? result.vehicle} · Active depot: ${depot}`;
+        const icon = byId("runVehicleIcon");
+        icon.setAttribute("data-lucide", {
+            truck: "truck", elf_van: "truck", elf_dropside: "truck", l300: "truck",
+            six_wheeler: "truck", hilux: "car", innova: "car", vios: "car", car: "car",
+            motorcycle: "bike", custom_truck: "truck", custom_car: "car",
+            custom_motorcycle: "bike",
+        }[result.vehicle] ?? "truck");
+        window.lucide?.createIcons?.();
         byId("runDescription").textContent = scenario.description;
         byId("runDescription").hidden = !scenario.description.trim();
         byId("closures").textContent = result.blocked.length.toLocaleString();
