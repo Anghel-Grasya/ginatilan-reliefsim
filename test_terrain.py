@@ -14,7 +14,10 @@ ROOT = Path(__file__).resolve().parent / 'assets' / 'gis'
 class TerrainTests(unittest.TestCase):
     def test_snapshot_checksums(self):
         manifest = json.loads((ROOT / 'checksums.json').read_text())
-        self.assertEqual(len(manifest), 5)
+        self.assertEqual(set(manifest), {
+            'barangays.geojson', 'landmarks.json', 'buildings.geojson', 'osm-buildings-source.json',
+            'terrain.json', 'terrarium-12-3450-1938.png', 'terrarium-12-3451-1938.png',
+        })
         for name, expected in manifest.items():
             self.assertEqual(hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), expected)
 

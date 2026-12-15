@@ -1,3 +1,4 @@
+import {loadPlaces} from "../../web/places.mjs";
 import {TOUCH} from "three";
 import {loadReference, loadWorld} from "../../web/api.js";
 import {ROAD_STYLES} from "../../web/geo.mjs";
@@ -17,7 +18,7 @@ const modeHelp = {
     end: "Add receiver. Click an existing road to place a receiving center.",
     block: "Block / reopen road. Click a road link to toggle a hypothetical closure.",
 };
-let world, scene, selection, preview;
+let world, scene, selection, preview, places;
 let mode = "start", view = "roads", viewRequest = 0;
 let mapAssets, assetRequest;
 let revision = 0, running = false, requestFailed = false, referenceSites = [];
@@ -138,6 +139,7 @@ function renderItemDetails() {
             key === selection.start ? "Active dispatch depot" : "Alternative dispatch depot"],
         ["Road node", String(key)],
         ["Coordinates", coordinate(world.nodes[key])],
+        ["Indicative area", places.locate(world.nodes[key]).title],
     ];
     if (kind === "receiver") {
         rows.push(["Assumed packs", invalidDemandDrafts.has(key) ? "Invalid demand" : number(site.demand)],
@@ -358,6 +360,13 @@ function popoverContent() {
             toggleClosure(key);
         }));
         box.append(actions);
+    }
+    if (kind === "road" || kind === "depot" || kind === "receiver") {
+        const [a, b] = kind === "road" ? world.edges[key] : [key, key];
+        const midpoint = world.nodes[a].map((value, i) => (value + world.nodes[b][i]) / 2);
+        const {title, reference} = places.locate(midpoint);
+        const basis = kind === "road" ? "Link midpoint" : "Site";
+        head.after(makeElement("small", `${basis} · ${title} (indicative) · ${reference}`));
     }
     return box;
 }
@@ -797,9 +806,68 @@ async function switchView(next) {
     }
 }
 
+function setupPlaces() {
+    const panel = $("placesPanel");
+    const select = $("gisPlace");
+    const features = [...places.areas, ...places.landmarks];
+    panel.hidden = false;
+    for (const place of features) {
+        select.add(new Option(place.id ? place.name : "Brgy. " + place.name, String(place.id ?? place.code)));
+    }
+    const selected = () => features.find(place => String(place.id ?? place.code) === select.value);
+    function inspect(place) {
+        scene.focusedPlace = place;
+        scene.requestRender();
+        $("gisFocus").disabled = !place;
+        if (!place) {
+            text("placeDetail", "Select a barangay or landmark to see details.");
+            return;
+        }
+        panel.open = true;
+        select.value = String(place.id ?? place.code);
+        text("placeDetail", place.id
+            ? `${place.name} · OSM way ${place.id} · Approx. ${coordinate(place.point)} · ${places.locate(place.point).title} (indicative)`
+            : `Brgy. ${place.name} · PSGC ${place.code} · Indicative boundary, NAMRIA & PSA via OCHA`);
+    }
+    scene.addPlaces(places, inspect);
+    select.onchange = () => inspect(selected());
+    panel.ontoggle = () => {
+        if (!panel.open) {
+            scene.focusedPlace = null;
+            scene.requestRender();
+        }
+    };
+    $("gisFocus").onclick = () => {
+        const place = selected();
+        if (!place) return;
+        const from = scene.cameraPose();
+        const [x, , z] = scene.project.toLocal(place.point);
+        scene.cameraMotion = null;
+        scene.camera.position.x = scene.controls.target.x = x;
+        scene.camera.position.z = scene.controls.target.z = z;
+        scene.camera.zoom = place.id ? 16 : 3;
+        if (matchMedia("(max-width: 1023px)").matches) panel.open = false;
+        scene.camera.updateProjectionMatrix();
+        scene.startCameraMotion(from);
+        scene.requestRender();
+    };
+    $("gisNames").onchange = event => {
+        scene.placesVisible = event.target.checked;
+        scene.requestRender();
+    };
+    $("gisBoundaries").disabled = !places.areas.length;
+    $("gisBoundaries").onchange = event => {
+        scene.areaLines.visible = event.target.checked;
+        scene.requestRender();
+    };
+    if (!places.areas.length || !places.landmarks.length) {
+        text("placeDetail", !places.areas.length ? "Barangay boundaries unavailable." : "Landmarks unavailable.");
+    }
+}
+
 async function initialize() {
     try {
-        world = await loadWorld();
+        [world, places] = await Promise.all([loadWorld(), loadPlaces()]);
         selection = store.getGISSelection(world);
         scene = createScene();
         scene.reportEmptyPicks = true;
@@ -808,6 +876,7 @@ async function initialize() {
         scene.controls.mouseButtons.LEFT = scene.controls.mouseButtons.RIGHT;
         scene.controls.touches.ONE = TOUCH.PAN;
         scene.setView("top");
+        setupPlaces();
         text("gisRoadCount", number(world.metadata.road_features));
         text("gisComponentCount", number(world.metadata.component_sizes.length));
         for (const [type, style] of Object.entries(ROAD_STYLES)) {

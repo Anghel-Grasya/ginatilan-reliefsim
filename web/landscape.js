@@ -291,8 +291,10 @@ export function buildVegetation(grid, image, points, edges, footprints, sample, 
     instance.rotation.y = variant * Math.PI * 2;
     const palm = palms && variant < .34;
     const trunkHeight = height * (palm ? .85 : .58);
-    instance.position.set(x, y + trunkHeight / 2, z);
-    instance.scale.set(palm ? .51 : 1, trunkHeight, palm ? .51 : 1);
+    // Seat the trunk below the downhill edge of its base on sloped terrain.
+    const rootDepth = rural ? .65 : 0;
+    instance.position.set(x, y + (trunkHeight - rootDepth) / 2, z);
+    instance.scale.set(palm ? .51 : 1, trunkHeight + rootDepth, palm ? .51 : 1);
     instance.updateMatrix();
     trunk.setMatrixAt(i, instance.matrix);
     if (palm) {
@@ -337,11 +339,23 @@ function addSurfaceGrain(meshes) {
   grain.generateMipmaps = true;
   grain.needsUpdate = true;
   for (const mesh of meshes) {
+    const pavement = mesh.geometry.hasAttribute('roadEnds');
+    if (pavement) mesh.material.defines.USE_ROAD_ENDS = 1;
     mesh.material.onBeforeCompile = shader => {
       shader.uniforms.surfaceGrain = {value: grain};
-      shader.vertexShader = 'varying vec2 ground, edge;\n' + shader.vertexShader.replace(
-        '#include <begin_vertex>', '#include <begin_vertex>\n ground = position.xz; edge = uv;');
-      shader.fragmentShader = 'uniform sampler2D surfaceGrain; varying vec2 ground, edge;\n' +
+      shader.vertexShader = `
+        varying vec2 ground, edge;
+        #ifdef USE_ROAD_ENDS
+          attribute vec2 roadEnds;
+          varying vec2 ends;
+        #endif
+      ` + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        ground = position.xz; edge = uv;
+        #ifdef USE_ROAD_ENDS
+          ends = roadEnds;
+        #endif
+      `);
+      shader.fragmentShader = 'uniform sampler2D surfaceGrain; varying vec2 ground, edge, ends;\n' +
         shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
           float fine = texture2D(surfaceGrain, ground / 48.).r - .5;
           float broad = texture2D(surfaceGrain, ground / 390.).r - .5;
@@ -354,6 +368,14 @@ function addSurfaceGrain(meshes) {
             } else {
               float margin = (1. - abs(edge.x)) * edge.y + .36 * fine + .18 * grit;
               float wear = smoothstep(.05, .4, abs(abs(edge.x) - .53));
+              #ifdef USE_ROAD_ENDS
+                // No verge or wheel tracks across the middle of a junction.
+                float join = 1. - smoothstep(0., 4., min(ends.x, ends.y));
+                float closeView = 1. - smoothstep(.25, .45, diffuseColor.r);
+                diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.137,.143,.135), join * closeView);
+                margin += join;
+                wear = mix(wear, .65, join);
+              #endif
               diffuseColor.rgb *= .9 + .15 * wear + .36 * fine + .24 * grit + .31 * broad;
               diffuseColor.rgb = mix(vec3(.23,.198,.14), diffuseColor.rgb, smoothstep(.0,.65,margin));
             }

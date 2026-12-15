@@ -158,6 +158,17 @@
   </aside>
 
   <div class="stage-bottom">
+    <details class="glass legend-box" id="placesPanel" hidden>
+      <summary>Barangays &amp; landmarks</summary>
+      <div class="place-controls">
+        <label><input type="checkbox" id="gisNames" checked> Place names</label>
+        <label><input type="checkbox" id="gisBoundaries"> Barangay boundaries</label>
+        <select id="gisPlace" aria-label="Find a barangay or landmark"><option value="">Find a place…</option></select>
+        <button id="gisFocus" type="button" disabled>Focus</button>
+      </div>
+      <p class="map-caption" id="placeDetail">Indicative boundaries · NAMRIA &amp; PSA via OCHA. Landmarks © OpenStreetMap contributors.</p>
+      <a href="../../assets/gis/ATTRIBUTION.md" target="_blank" rel="noopener">Sources and limitations ↗</a>
+    </details>
     <details class="glass legend-box">
       <summary>Map legend</summary>
       <div class="legend" aria-label="Map legend">
@@ -177,7 +188,7 @@
       <p id="mapStatus" class="map-caption" role="status">Loading Ginatilan roads…</p>
       <p id="referenceStatus" class="map-caption" role="status"></p>
       <p class="map-source">Roads © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
-        ESA WorldCover Sentinel-2 imagery.
+        ESA WorldCover Sentinel-2 imagery. Barangays · NAMRIA &amp; PSA via OCHA.
         <a href="../../assets/gis/ATTRIBUTION.md">Full attribution</a>.</p>
     </div>
   </div>

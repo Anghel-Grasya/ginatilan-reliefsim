@@ -472,3 +472,18 @@ html[data-motion="reduced"] *::after {
 @media (max-width: 540px) {
     .project-menu .avatar + span, .project-menu .avatar ~ svg { display: none; }
 }
+
+/* Geographic labels sit below the interactive facility and vehicle badges. */
+.area-label, .landmark-label {
+    position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+    color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .03em;
+    text-shadow: 0 1px 3px #041822, 0 0 4px #041822, 1px 1px 1px #041822;
+}
+.landmark-label { padding: 4px 7px; border-radius: 6px; font-size: 11px; background: #08232ceb; }
+.place-selected { outline: 2px solid #65ecda; border-radius: 6px; background: #08232ceb; }
+.landmark-label::before { content: "◆"; color: #84f8e3; margin-right: 5px; }
+.landmark-label.dot { font-size: 0; background: transparent; padding: 0; }
+.landmark-label.dot::before { font-size: 13px; margin: 0; }
+@media (max-width: 600px) {
+    .area-label { font-size: 11px; }
+}

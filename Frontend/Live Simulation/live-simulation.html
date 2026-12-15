@@ -71,6 +71,27 @@
                     </div>
 
                     <div class="left-stack">
+                        <details class="glass overlay" id="locationPanel">
+                            <summary aria-label="Location"><i data-lucide="map-pin"></i><span id="areaName">Ginatilan, Cebu</span></summary>
+                            <div class="info-body">
+                                <div>Ginatilan, Cebu · Indicative area</div>
+                                <p id="nearestPlace"></p>
+                                <strong id="locatedVehicle"></strong>
+                                <div id="legStatus"></div>
+                                <div id="coordinates"></div>
+                                <div class="focus-actions">
+                                    <button id="locateVehicle">Locate vehicle</button>
+                                    <button id="focusDepot">Focus depot</button>
+                                    <select id="focusSite" aria-label="Receiver to focus"></select>
+                                    <button id="focusReceiver">Focus receiver</button>
+                                </div>
+                            </div>
+                        </details>
+                        <details class="glass overlay" id="miniPanel">
+                            <summary aria-label="Mini-map"><i data-lucide="map"></i>Mini-map</summary>
+                            <svg id="miniMap" viewBox="0 -6 200 196" role="img" aria-label="North-up Ginatilan roads, selected route and closures"></svg>
+                            <div class="mini-key"><span>● Vehicle</span><span>W Depot</span><span>R Receiver</span></div>
+                        </details>
                         <details class="glass overlay" id="scenarioPanel" open>
                             <summary><i data-lucide="clipboard-list"></i>Scenario</summary>
                             <div class="info-body">
@@ -91,13 +112,16 @@
                         <details class="glass overlay" id="layersPanel">
                             <summary><i data-lucide="layers"></i>Map layers</summary>
                             <div class="info-body">
+                                <label><input type="checkbox" id="placeNames" checked>Place names</label>
                                 <label><input type="checkbox" data-layer="terrainMesh" checked>Terrain</label>
                                 <label><input type="checkbox" data-layer="scenery" checked>Buildings &amp; trees</label>
                                 <label><input type="checkbox" data-layer="roadLayer" checked>Road network</label>
                                 <label><input type="checkbox" data-layer="routes" checked>Delivery routes</label>
                                 <label><input type="checkbox" data-layer="facilities" checked>Depot &amp; receivers</label>
                                 <label><input type="checkbox" data-layer="blockLayer" checked>Road closures</label>
+                                <select id="landmarkFocus" aria-label="Focus a landmark"><option value="">Focus a landmark…</option></select>
                                 <p id="sourceNote"></p>
+                                <p>Indicative barangays · NAMRIA &amp; PSA via OCHA. Landmarks © OpenStreetMap contributors. Coordinates follow simulated travel.</p>
                                 <p>Roads and vehicles enlarged for visibility. Trees and roof heights are illustrative.</p>
                                 <a href="../../assets/gis/ATTRIBUTION.md" target="_blank" rel="noopener">Map data &amp; credits ↗</a>
                             </div>

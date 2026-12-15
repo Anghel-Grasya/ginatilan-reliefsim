@@ -20,6 +20,7 @@ DASHBOARD = '/Frontend/Dashboard/dashboard.html'
 PUBLIC_FILES = {
     '/index.html', '/style.css', '/app.js', '/python-ui.js', '/lgu-ui.js',
     '/ginatilan_boundary.geojson', '/ginatilan_roads_clipped.geojson',
+    '/web/places.mjs', '/assets/gis/landmarks.json', '/assets/gis/barangays.geojson', '/Frontend/Live Simulation/location.js',
     '/web/api.js', '/web/scene.js', '/web/geo.mjs', '/web/playback.mjs', '/web/terrain.mjs', '/web/landscape.js',
     '/vendor/three.module.js', '/vendor/OrbitControls.js', '/vendor/THREE-LICENSE.txt',
     '/vendor/lucide.min.js', '/vendor/LUCIDE-LICENSE.txt',

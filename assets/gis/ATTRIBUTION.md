@@ -76,8 +76,9 @@ not a count of all real Ginatilan buildings; the box also includes context.
 
 None has a usable `height` tag. Three have `building:levels`, rendered with an
 assumed 3 m per level; the other 283 use an assumed 6 m. Building walls extend from below the lowest
-sampled corner to a stylized flat roof above the highest sampled corner to
-reduce floating on hillsides. Roof colours, roof shape and rendered height are
+sampled edge to a roof above the highest sampled point to reduce floating
+on hillsides. Live 3D gives eligible four-sided footprints pitched roofs,
+trim and openings. Other footprints retain a flat roof. Roof colours, roof shape and rendered height are
 illustrative. A usable future OSM height tag appears with a blue roof and
 remains an unverified tag.
 
@@ -89,3 +90,62 @@ documentation; the original release, license variant and accuracy are not
 independently established. Resolve boundary provenance before a public data
 release. Bundled Three.js 0.170.0 and OrbitControls retain their existing MIT
 license in `vendor/README.txt`. No new third-party software is installed.
+
+## Barangays and landmark references
+
+The offline `barangays.geojson` is the unchanged Ginatilan member
+`geojson/municities/hires/bgysubmuns-municity-702225000.0.1.json` of James
+Faeldon's [Philippines JSON Maps v1.1.1](https://github.com/faeldon/philippines-json-maps/releases/tag/v1.1.1).
+The [GeoJSON high-resolution archive](https://github.com/faeldon/philippines-json-maps/releases/download/v1.1.1/geojson-hires.zip)
+had SHA-256 `d6aedda878af0884f112d992183639df61f5e74af380cf71a589055f9437a348`.
+See [source release v1.0.1](https://github.com/faeldon/philippines-psgc-shapefiles/tree/v1.0.1)
+and the [release manifest](https://github.com/faeldon/philippines-json-maps/blob/v1.1.1/latest/manifest.json).
+
+Credit the National Mapping and Resource Information Authority (NAMRIA) and
+Philippine Statistics Authority (PSA) via [OCHA Philippines COD-AB](https://data.humdata.org/dataset/cod-ab-phl),
+[CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/).
+The upstream project matched the 6 November 2023 geometry to 3Q 2026 PSGC
+names and codes, reprojected it to WGS84 and simplified it to 10% of vertices.
+All 14 features have source geometry and municipal PSGC 0702225000.
+These indicative boundaries are for orientation only. Their agreement with
+surveyed limits, the existing municipal outline, satellite pixels and road
+centrelines is unverified. A crossing can therefore appear early or late.
+The app uses polygon containment, excludes shared edges and holes, and
+leaves ambiguous or missing coverage unassigned.
+
+`landmarks.json` is a separate ODbL extract from the existing 25 November
+2026 OpenStreetMap building data above. © OpenStreetMap contributors.
+Each ID is the source way number, viewable at
+[OpenStreetMap](https://www.openstreetmap.org/way/958713846) by substituting
+that ID in the URL. Names retain source spellings, including Cañorong where
+the boundary dataset says Canorong. The 11 points are interior label anchors
+computed by `labelPoint` in `web/places.mjs` and checked against the source
+ways in `test_places.mjs`. They approximate mapped buildings. They do not
+identify entrances, field-verified facilities, or approved relief sites.
+Distances are approximate straight-line offsets to the nearest included
+landmark. Vehicle coordinates reflect the simulated road position.
+No Google Maps assets, screenshot coordinates or private LGU data were used.
+
+### Philippines JSON Maps license
+
+MIT License
+
+Copyright (c) James Faeldon.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -150,17 +150,21 @@ function addShoulder(shoulder, corners, a, b, width, grid) {
     const across = (px, pz) => dx * (pz - z) - dz * (px - x);
     const span = across(...outer[i]);
     if (!span) continue;
-    const strip = drapePolygon([corners[i], corners[j], outer[j], outer[i]], grid, ROAD_LIFT);
+    // Tuck the inside edge under the pavement. At a bend the next
+    // segment crosses this apron, so coplanar gravel would show through.
+    const inset = (p, q) => p.map((v, axis) => v + (v - q[axis]) * .04);
+    const strip = drapePolygon([inset(corners[i], outer[i]), inset(corners[j], outer[j]),
+      outer[j], outer[i]], grid, ROAD_LIFT);
     for (const [px, py, pz] of strip) {
       const t = THREE.MathUtils.clamp(across(px, pz) / span, 0, 1);
-      shoulder.positions.push(px, py - t * (ROAD_LIFT - .02), pz);
+      shoulder.positions.push(px, py - .04 - t * (ROAD_LIFT - .06), pz);
       shoulder.uv.push(t, 0);
     }
   }
 }
 
 function ribbonGeometry(segments, width, grid, shoulder = null) {
-  const uv = [];
+  const uv = [], ends = [];
   const vertices = [];
   for (const [a, b] of segments) {
     const dx = b[0] - a[0], dz = b[2] - a[2];
@@ -189,12 +193,19 @@ function ribbonGeometry(segments, width, grid, shoulder = null) {
       if (shoulder) {
         const lateral = ((point[0] - a[0]) * -dz + (point[2] - a[2]) * dx) / length;
         uv.push(lateral / (width / 2), width / 2);
+        // Interpolate distance to each end independently, even on long DEM facets.
+        const along = ((point[0] - a[0]) * dx + (point[2] - a[2]) * dz) / length;
+        const start = shoulder.junctions.get(a), end = shoulder.junctions.get(b);
+        ends.push(start ? along - start : 100, end ? length - along - end : 100);
       }
     }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  if (shoulder) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (shoulder) {
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geometry.setAttribute('roadEnds', new THREE.Float32BufferAttribute(ends, 2));
+  }
   return geometry;
 }
 
@@ -309,6 +320,7 @@ export class GISScene {
       this.prepareCamera?.();
       this.camera.updateMatrixWorld();
       this.updateLabels();
+      if (this.placeLabels) this.updatePlaceLabels();
       this.renderer.render(this.scene, this.camera);
       this.frames = (this.frames || 0) + 1;
     });
@@ -447,6 +459,12 @@ export class GISScene {
       shape.holes = paths.slice(1).map(path => new THREE.Path(path));
       const {height, basis} = buildingHeight(feature.properties ?? {});
       const ground = rings[0].map(this.elevation);
+      // Long walls can cross low terrain between their two mapped corners.
+      if (this.rural) for (let i = 1; i < local[0].length; i++) {
+        const [x, , z] = local[0][i - 1], [u, , v] = local[0][i];
+        const steps = Math.ceil(Math.hypot(u - x, v - z) / 4);
+        for (let j = 1; j < steps; j++) ground.push(this.sampleLocal(x + (u - x) * j / steps, z + (v - z) * j / steps));
+      }
       const base = Math.min(...ground) - 1;
       const depth = Math.max(...ground) + height - base;
       const [anchor] = local[0];
@@ -537,7 +555,17 @@ export class GISScene {
   }
 
   buildRoads() {
-    const shoulder = this.rural && this.grid ? {positions: [], uv: []} : null;
+    const shoulder = this.rural && this.grid ? {positions: [], uv: [], junctions: new Map()} : null;
+    if (shoulder) {
+      const widths = new Map();
+      for (const [a, b, , type] of this.world.edges) for (const node of [a, b]) {
+        const point = this.points[node];
+        const previous = widths.get(point);
+        const radius = Math.max(previous ?? 0, ROAD_STYLES[type].width / 2);
+        if (previous) shoulder.junctions.set(point, radius);
+        widths.set(point, radius);
+      }
+    }
     const casing = [];
     for (const [type, style] of Object.entries(ROAD_STYLES)) {
       const segments = this.world.edges.filter(e => e[3] === type).map(e => [this.points[e[0]], this.points[e[1]]]);
@@ -554,7 +582,11 @@ export class GISScene {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(shoulder.positions, 3));
       geometry.setAttribute('uv', new THREE.Float32BufferAttribute(shoulder.uv, 2));
-      this.roadLayer.add(new THREE.Mesh(geometry, roadMaterial(ROAD_CASING, 1)));
+      const gravel = roadMaterial(ROAD_CASING, 1);
+      // A slope-dependent depth bias can pull the steep ends of a shoulder
+      // through a neighbouring road at a junction, especially in Follow.
+      gravel.polygonOffsetFactor = 0;
+      this.roadLayer.add(new THREE.Mesh(geometry, gravel));
       return;
     }
     const vertices = new Float32Array(casing.reduce((total, positions) => total + positions.length, 0));
@@ -812,6 +844,73 @@ export class GISScene {
       }
       label.element.style.left = `${(p.x + 1) / 2 * width}px`;
       label.element.style.top = `${(1 - p.y) / 2 * height}px`;
+    }
+  }
+
+  addPlaces(places, inspect) {
+    this.placesVisible = true;
+    this.placeLabels = [...places.areas, ...places.landmarks].map(place => {
+      const [x, , z] = this.project.toLocal(place.point);
+      const position = new THREE.Vector3(x, this.sampleLocal(x, z) + (place.id ? 14 : 3), z);
+      const element = document.createElement(inspect ? 'button' : 'span');
+      element.className = place.id ? 'landmark-label' : 'area-label';
+      element.textContent = place.name;
+      element.title = place.name + (place.id ? ' · OpenStreetMap landmark' : ' · Indicative barangay');
+      if (inspect) {
+        element.type = 'button';
+        element.onclick = () => inspect(place);
+      }
+      this.labelLayer.prepend(element);
+      return {place, position, element};
+    });
+    if (inspect) {
+      // One dashed line object in the flat GIS, outside picking and route layers.
+      const lines = [];
+      for (const area of places.areas) for (const polygon of polygons(area.geometry)) {
+        for (const ring of polygon) for (let i = 1; i < ring.length; i++) {
+          lines.push(...this.project.toLocal(ring[i - 1], 1), ...this.project.toLocal(ring[i], 1));
+        }
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
+      this.areaLines = new THREE.LineSegments(geometry, new THREE.LineDashedMaterial({
+        color: '#b9ece0', transparent: true, opacity: .68, dashSize: 48, gapSize: 34,
+      }));
+      this.areaLines.computeLineDistances();
+      this.areaLines.visible = false;
+      this.scene.add(this.areaLines);
+    }
+    this.requestRender();
+  }
+
+  updatePlaceLabels() {
+    const width = this.canvas.clientWidth, height = this.canvas.clientHeight;
+    const distance = this.controls.getDistance();
+    const perspective = this.camera.isPerspectiveCamera;
+    const placed = this.labels.filter(l => !l.element.hidden).map(({element}) => ({
+      x: parseFloat(element.style.left), y: parseFloat(element.style.top) - (parseFloat(element.style.getPropertyValue('--lift')) || 0) - 14,
+      half: width < 600 ? 30 : 86,
+    }));
+    const zoom = perspective ? this.span / distance : this.camera.zoom;
+    const overview = zoom < 1.7;
+    const labels = this.focusedPlace ? [...this.placeLabels].sort((a, b) =>
+      Number(b.place === this.focusedPlace) - Number(a.place === this.focusedPlace)) : this.placeLabels;
+    for (const {place, position, element} of labels) {
+      element.hidden = true;
+      if (!this.placesVisible || (perspective && distance < 400 && !place.id)) continue;
+      if (perspective && distance < 1200 && position.distanceTo(this.camera.position) > distance + 350) continue;
+      const p = position.clone().project(this.camera);
+      const x = (1 + p.x) * width / 2, y = (1 - p.y) * height / 2;
+      const dot = place.id && overview && this.focusedPlace !== place;
+      const half = dot ? 13 : place.name.length * (place.id ? 3.5 : 3.8) + 12;
+      if (Math.abs(p.z) > 1 || x < half || x > width - half || y < 18 || y > height - 18) continue;
+      if (placed.some(a => Math.abs(a.x - x) < a.half + half && Math.abs(a.y - y) < 31)) continue;
+      element.classList.toggle('dot', Boolean(dot));
+      element.classList.toggle('place-selected', this.focusedPlace === place);
+      element.hidden = false;
+      element.style.left = x + 'px';
+      element.style.top = y + 'px';
+      placed.push({x, y, half});
     }
   }
 

@@ -160,3 +160,34 @@
 @media (min-width: 1024px) {
     .stage-panel-body { max-height: calc(100dvh - var(--stage-top) - var(--stage-gap) - 60px); }
 }
+
+.gis-labels .area-label, .gis-labels .landmark-label {
+    border: 0; padding: 4px 6px; min-height: 26px; max-width: 240px;
+}
+.gis-labels .area-label { background: transparent; }
+.gis-labels .landmark-label.dot { min-width: 24px; }
+.gis-labels :is(.area-label, .landmark-label):is(:hover, :focus-visible) { background: #103544; }
+#placesPanel { font-size: 12px; max-width: 350px; }
+#placesPanel[open] { background: var(--glass-strong); padding: 10px 12px; }
+#placesPanel summary { color: var(--color-accent-bright); }
+.place-controls { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin: 10px 0; }
+.place-controls label { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; }
+.place-controls input { margin: 0; width: 15px; min-height: 15px; accent-color: var(--color-accent); }
+.place-controls select { grid-column: 1 / -1; min-width: 0; font-size: 13px; }
+.place-controls button { grid-column: 1 / -1; }
+#placeDetail { margin-bottom: 6px; }
+@media (max-width: 1023px) {
+    .stage-side:has(#gisRoutePanel:not(.is-collapsed)) { z-index: 5; }
+    .stage-bottom:has(#placesPanel[open]) { z-index: 6; }
+    .stage-bottom:has(#placesPanel[open]) > :not(#placesPanel) { display: none; }
+}
+@media (max-width: 720px) {
+    .stage-top { gap: 4px; }
+    .stage-title { flex: 1 1 100%; }
+    .stage-group.map-views, .stage-group.map-camera { padding: 3px; gap: 3px; }
+    .stage-top .stage-group button { font-size: 11px; padding: 4px 5px; }
+    .map-actions { top: 112px; }
+    .map-camera #stageFullscreen { font-size: 0; }
+    #stageFullscreen::before { content: "⛶"; font-size: 16px; }
+    .place-controls { grid-template-columns: 1fr; }
+}
