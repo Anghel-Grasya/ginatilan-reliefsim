@@ -211,22 +211,13 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   assert.equal(await read('gisScenarioStrategy'), 'Highest-need-first');
   assert.equal(await read('gisScenarioCondition'), 'Under Clearing');
 
-  const locations = await evaluate(`(async () => {
-    const world = await (await fetch('/api/world')).json();
-    const map = window.ReliefSimGISIntegration;
-    return [world.demo.start, world.demo.end, world.edges[4654][0]].map(node => map.roadNodeScreen(node));
+  await click('#loadGisExample');
+  await waitFor("Number.isInteger(window.ReliefSimSimulationState.getState().gisSelection?.end)");
+  await evaluate(`(() => {
+    const context = document.getElementById('gisContext');
+    context.value = 'receiver';
+    context.dispatchEvent(new Event('change'));
   })()`);
-  async function mapClick([x, y]) {
-    await call('Input.dispatchMouseEvent', {type: 'mousePressed', x, y, button: 'left', clickCount: 1});
-    await call('Input.dispatchMouseEvent', {type: 'mouseReleased', x, y, button: 'left', clickCount: 1});
-  }
-  await mapClick(locations[0]);
-  await waitFor("window.ReliefSimSimulationState.getState().gisSelection.start !== null");
-  await click("[data-map-mode='end']");
-  await mapClick(locations[1]);
-  await waitFor("window.ReliefSimSimulationState.getState().gisSelection.end !== null");
-  // Change an actual GIS field, then review supply and fleet assumptions before blocking roads.
-  await click('#gisReceiversSummary');
   await click('#receiverList .location-editor summary');
   await evaluate(`(() => {
     const field = document.querySelector('#receiverList input[type=number]');
@@ -238,7 +229,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   assert.equal(await read('planDemand'), '125 packs');
   assert.equal(await read('planShortfall'), '69 packs');
   const openRoute = await read('planRoutes');
-  assert.match(openRoute, /Planning receiver 1.*125 packs.*Reachable/);
+  assert.match(openRoute, /Connected example receiver.*125 packs.*Reachable/);
   await viewport(375, 812, true);
   await selectStep(1);
   await set('availablePacks', '');
@@ -264,14 +255,19 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
   await viewport(1366, 768);
   await click('.summary a');
   await waitFor("!!document.querySelector('[data-map-mode]:enabled')");
-  await click("[data-map-mode='block']");
-  await mapClick(locations[2]);
-  await waitFor("window.ReliefSimSimulationState.getState().gisSelection.blocked.length === 1");
+  // The GIS browser suite covers canvas placement and toggling road closures.
+  // Seed a known detour here to focus on how Setup restores and runs the plan.
+  await evaluate(`(() => {
+    const store = window.ReliefSimSimulationState;
+    store.updateScenario({gisSelection: {...store.getState().gisSelection, blocked: [4654]}});
+  })()`);
+  await call('Page.reload');
+  await waitFor("document.getElementById('gisClosureCount')?.textContent === '1'");
   const expected = await evaluate('window.ReliefSimSimulationState.getState().gisSelection');
   await click("a[href='../simulationSetup/simulation.html']:not(.sidebar a)");
   await waitFor(`location.pathname === '${setupPath}' && (${setupReady})`);
   await waitFor("document.getElementById('mapStatus').textContent.includes('selected route')");
-  assert.equal(await read('summaryWarehouse'), 'Planning depot 1');
+  assert.equal(await read('summaryWarehouse'), 'Connected example depot');
   assert.equal(await read('summaryReceiver'), '1 selected in GIS');
   assert.equal(await read('previewDemand'), '125 packs');
   await waitFor("document.getElementById('planAccess').textContent.includes('1 reachable')");
@@ -295,7 +291,7 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
     await screenshot(`wizard-step-${step + 1}-${name}.png`);
   }
   assert.deepEqual(await Promise.all(['warehouse', 'receiver', 'selectedClosures'].map(reviewValue)), [
-    'Planning depot 1', '1 selected in GIS', `Link ${expected.blocked[0]}`,
+    'Connected example depot', '1 selected in GIS', `Link ${expected.blocked[0]}`,
   ]);
   assert.equal(await evaluate("document.querySelector('#reviewSetup [data-node=warehouse]').textContent"), `Road node ${expected.start}`);
   assert.equal(await evaluate("document.querySelector('#reviewSetup [data-node=receiver]').textContent"), `Road node ${expected.end}`);
@@ -331,8 +327,8 @@ export async function reviewSetup({call, evaluate, waitFor, baseUrl, out}) {
     const python = await fetch(new URL('/api/simulate', baseUrl), {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({scenario_id: 'gis-planning', graph_sha256: expected.graphId, start: expected.start,
-        blocked: expected.blocked, destinations: expected.destinations.map((site, i) => ({
-          ...site, id: `synthetic-node-${site.node}`, name: `Planning receiver ${i + 1}`,
+        blocked: expected.blocked, destinations: expected.destinations.map(site => ({
+          ...site, id: `synthetic-node-${site.node}`,
         })), stock: 56, fleet: 2, vehicle: 'car', strategy, pack_kg: 10, terrain_model: true, include_playback: true}),
     });
     assert.equal(python.status, 200);

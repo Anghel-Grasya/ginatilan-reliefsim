@@ -185,3 +185,6 @@
     .vehicle-phase { display: none !important; }
     .info-body label { min-height: 39px; }
 }
+
+.fleet-vehicle { display: flex; align-items: center; gap: 6px; }
+.fleet-vehicle svg { width: 16px; height: 16px; flex: none; color: var(--color-accent-bright); }

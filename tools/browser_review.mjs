@@ -12,11 +12,13 @@ import {reviewSetup} from './setup_browser.mjs';
 import {reviewGIS} from './gis_browser.mjs';
 import {reviewUI} from './ui_browser.mjs';
 import {reviewTerrainModel} from './terrain_browser.mjs';
+import {reviewVehicleCatalog} from './vehicle_catalog_browser.mjs';
 
 const out = process.env.RELIEFSIM_REVIEW_OUT
   ? pathToFileURL(resolve(process.env.RELIEFSIM_REVIEW_OUT) + sep)
   : new URL('../docs/evidence/', import.meta.url);
 const setupMode = process.argv.includes('--setup');
+const vehicleMode = process.argv.includes('--vehicle-catalog');
 const uiMode = process.argv.includes('--ui');
 const terrainMode = process.argv.includes('--terrain-model');
 const gisReferenceMode = process.argv.includes('--gis-reference');
@@ -56,7 +58,7 @@ try {
       if (value.error) p.reject(new Error(JSON.stringify(value.error)));
       else p.resolve(value.result);
     } else if (errors.length < 10) {
-      if ((setupMode || gisMode || uiMode || terrainMode) && value.method === 'Network.responseReceived' && value.params.response.status >= 400)
+      if ((setupMode || gisMode || uiMode || terrainMode || vehicleMode) && value.method === 'Network.responseReceived' && value.params.response.status >= 400)
         errors.push([value.params.response.status, value.params.response.url]);
       if (value.method === 'Runtime.exceptionThrown') errors.push(value.params.exceptionDetails);
       if (value.method === 'Runtime.consoleAPICalled' && value.params.type === 'error') {
@@ -90,12 +92,16 @@ try {
   await call('Runtime.enable');
   await call('Performance.enable');
   await call('Network.enable');
-  if (!uiMode && !terrainMode && !setupMode && !gisMode) {
+  if (!uiMode && !terrainMode && !setupMode && !gisMode && !vehicleMode) {
     await call('Network.setCacheDisabled', {cacheDisabled: true});
   }
   await call('Network.setBlockedURLs', {urls: ['https://*']});
   await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
-  if (terrainMode) {
+  if (vehicleMode) {
+    const result = await reviewVehicleCatalog({call, evaluate, waitFor, baseUrl, out});
+    if (errors.length) throw new Error(JSON.stringify(errors));
+    console.log(JSON.stringify(result, null, 2));
+  } else if (terrainMode) {
     const result = await reviewTerrainModel({call, evaluate, waitFor, baseUrl});
     if (errors.length) throw new Error(JSON.stringify(errors));
     console.log(JSON.stringify(result, null, 2));

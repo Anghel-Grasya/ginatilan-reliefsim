@@ -6,11 +6,6 @@ export const VEHICLE_SPEED_KPH = {
     truck: 25, elf_van: 40, l300: 45, elf_dropside: 40, six_wheeler: 35,
     hilux: 50, innova: 50, vios: 50, car: 35, motorcycle: 30,
 };
-const VEHICLE_IDS = {
-    Truck: 'truck', Elf_van: 'elf_van', L300: 'l300', Elf_dropside: 'elf_dropside',
-    Six_wheeler: 'six_wheeler', Hilux: 'hilux', Innova: 'innova', Vios: 'vios',
-    Car: 'car', Motorcycle: 'motorcycle',
-};
 export const travelModelLabel = terrain => terrain ? "Terrain-aware speed and fuel" : "Flat baseline";
 export const receiverName = (index, site) => site?.name || `Planning receiver ${index + 1}`;
 export const candidateName = (index, site) => site?.name || `Planning depot ${index + 1}`;
@@ -29,6 +24,14 @@ function requestFor(selection, state) {
     if (destinations.reduce((total, site) => total + site.demand, 0) > 100000) {
         throw new Error('Total assumed demand must be 100,000 packs or less.');
     }
+    const profile = window.ReliefSimSimulationState.getVehicleProfile(state);
+    const customProfile = profile.custom ? {
+        label: profile.label,
+        payload_kg: profile.payloadKg,
+        base_speed_kph: profile.speedKph,
+        fuel_l_per_100km: profile.fuelLPer100Km,
+        category: profile.category,
+    } : null;
     return {
         scenario_id: 'gis-planning',
         graph_sha256: graphId,
@@ -38,7 +41,8 @@ function requestFor(selection, state) {
             ({id: `synthetic-node-${site.node}`, node: site.node, demand: site.demand, name: receiverName(i, site)})),
         stock: state.availablePacks,
         pack_kg: state.packKg ?? 10,
-        vehicle: VEHICLE_IDS[state.vehicleType] ?? state.vehicleType.toLowerCase(),
+        vehicle: state.vehicleType.toLowerCase(),
+        ...(customProfile ? {vehicle_profile: customProfile} : {}),
         fleet: Math.min(state.vehicleCount, 10),
         strategy: strategies[state.strategy],
         include_playback: true,
@@ -47,8 +51,18 @@ function requestFor(selection, state) {
 }
 
 function matchesRequest(result, request) {
-    return result?.graph_sha256 === request.graph_sha256 && result.start === request.start
+    const profile = request.vehicle_profile;
+    const resultProfile = result?.vehicle_profiles?.[request.vehicle];
+    const profileMatches = !profile || (
+        resultProfile?.label === profile.label
+        && resultProfile?.payload_kg === profile.payload_kg
+        && resultProfile?.category === profile.category
+        && resultProfile?.base_speed_kph === profile.base_speed_kph
+        && resultProfile?.fuel_l_per_100km === profile.fuel_l_per_100km
+    );
+    return profileMatches && result?.graph_sha256 === request.graph_sha256 && result.start === request.start
         && result.stock === request.stock && result.vehicle === request.vehicle
+        && (result.pack_kg ?? 10) === request.pack_kg
         && result.fleet === request.fleet && result.strategy === request.strategy
         && (result.travel?.model === 'terrain-v1') === (request.terrain_model === true)
         && Array.isArray(result.blocked) && result.blocked.length === request.blocked.length
