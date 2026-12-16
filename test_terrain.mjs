@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {terrainSampler, buildingHeight, drapePolygon} from './web/terrain.mjs';
+import {terrainSampler, buildingHeight, drapePolygon, imageryWindow} from './web/terrain.mjs';
 
 const load = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 
@@ -52,4 +52,28 @@ test('unusable building heights are explicit assumptions, never parsed as metres
   assert.match(buildingHeight({'building:levels': '3'}).basis, /assumed/);
   assert.equal(buildingHeight({}).height, 6);
   assert.equal(buildingHeight({height: '-5'}).height, 6);
+});
+
+test('SRTM posts align with satellite pixels and cover all mapped features', () => {
+  const imagery = load('./assets/gis/imagery.json').bounds;
+  const dem = load('./assets/gis/srtm.json');
+  const sample = terrainSampler(dem);
+  const {west, east, north, south} = dem.bounds;
+  assert.deepEqual(imageryWindow(imagery, imagery), {u:0, v:0, width:1, height:1});
+  assert.throws(() => imageryWindow(dem.bounds, imagery), /cover/);
+  const crop = imageryWindow(imagery, dem.bounds);
+  const check = p => {
+    assert.ok(Number.isFinite(sample(p)));
+    const u = crop.u + (p[0] - west) / (east - west) * crop.width;
+    const v = crop.v + (p[1] - south) / (north - south) * crop.height;
+    assert.ok(Math.abs(imagery.west + u * (imagery.east - imagery.west) - p[0]) < 1e-10);
+    assert.ok(Math.abs(imagery.south + v * (imagery.north - imagery.south) - p[1]) < 1e-10);
+  };
+  const walk = a => typeof a[0] === 'number' ? check(a) : a.forEach(walk);
+  for (const file of ['ginatilan_boundary.geojson','ginatilan_roads_clipped.geojson','assets/gis/buildings.geojson']) {
+    for (const feature of load('./' + file).features) walk(feature.geometry.coordinates);
+  }
+  for (const {point} of load('./assets/gis/landmarks.json')) check(point);
+  assert.equal(sample([west,north]),dem.heights[0]);
+  assert.equal(sample([east,south]),dem.heights.at(-1));
 });

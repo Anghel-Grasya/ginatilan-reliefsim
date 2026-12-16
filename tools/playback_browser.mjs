@@ -110,7 +110,7 @@ export async function reviewPlayback({call, evaluate, waitFor, pause, profile, b
     supply: await read('liveSupply'), demand: await read('liveDemand'),
     returnedTrips: await read('liveTrips'), vehicle: await read('vehicleRows')};
   assert.deepEqual(final, {clock: '75.57 min', delivered: '100', supply: '0', demand: '0', returnedTrips: '1',
-    vehicle: 'V1 · truckAvailable · 0 packs on board'});
+    vehicle: 'V1 · TruckAvailable · 0 packs on board'});
   const returned = (await vehicles())[0];
   const horizontal = ({position: [x, , z]}) => [x, z];
   assert.deepEqual(horizontal(returned), horizontal(parked), 'Return must end on the original Python node');

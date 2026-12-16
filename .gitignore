@@ -11,6 +11,11 @@ venv/
 Thumbs.db
 *.log
 
+# Original NASA SRTM download and extracted tile
+/N09E123.SRTMGL1.hgt/
+/N09E123.SRTMGL1.hgt.zip
+/N09E123.hgt
+
 # Local academic inputs and private LGU records
 /Ginatilan_LGU_Integration_Kit/
 /data/lgu_private/

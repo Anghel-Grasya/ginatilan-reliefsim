@@ -301,3 +301,9 @@
     .camera-tools { max-width: 98%; }
     #sceneLabels button.facility-label { min-width: 40px; min-height: 38px; }
 }
+
+/* Filled pins identify a mapped building. A dashed outline denotes a scenario site. */
+#sceneLabels .facility-label[data-source="Illustrative site"],
+#sceneLabels .facility-label[data-source="Road node"] { border-style: dashed; }
+#sceneLabels .facility-label[data-source="Road node"]::before { border-radius: 50%; }
+#sceneLabels .facility-label[data-source="Mapped building"]::before { border-radius: 2px; }

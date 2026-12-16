@@ -18,7 +18,7 @@ class LiveScene extends GISScene {
         lightLandscape(this);
         this.camera.fov = 37;
         this.camera.updateProjectionMatrix();
-        this.controls.minDistance = 32;
+        this.controls.minDistance = 5;
         this.controls.maxDistance = this.span * 7;
         this.controls.maxPolarAngle = Math.PI * .47;
         this.controls.enableDamping = !this.reduced;
@@ -67,8 +67,9 @@ class LiveScene extends GISScene {
             const model = this.vehicles.get(this.selected)?.model;
             if (!model) return this.preset("overview", false);
             target.copy(model.position);
-            target.y += 5;
-            this.camera.position.copy(target).add(new THREE.Vector3(28, 17, -30));
+            target.y += model.userData.badgeHeight * .48;
+            const distance = model.userData.axle * 8;
+            this.camera.position.copy(target).add(new THREE.Vector3(.72, .38, -.85).multiplyScalar(distance));
             this.controls.autoRotate = !this.reduced;
             this.controls.autoRotateSpeed = .7;
         } else {
@@ -168,7 +169,7 @@ class LiveScene extends GISScene {
         this.chaseTime = now;
         this.chaseHeading += blend * Math.atan2(Math.sin(delta), Math.cos(delta));
         const forward = new THREE.Vector3(Math.sin(this.chaseHeading), 0, Math.cos(this.chaseHeading));
-        const scale = Math.max(.39, model.userData.axle / 8);
+        const scale = Math.max(.15, model.userData.axle / 8);
         const target = this.controls.target.copy(model.position).addScaledVector(forward, 11 * scale);
         target.y += 10 * scale;
         const wide = this.camera.aspect >= 1;
@@ -184,6 +185,22 @@ class LiveScene extends GISScene {
         this.camera.lookAt(target);
     }
 
+    // Reuse a single shadow map. Refresh it only on entering a different
+    // inspection area, never for moving vehicles on every frame.
+    frameSun(target, distance) {
+        if (!this.sun.castShadow) return;
+        const {shadow} = this.sun;
+        const extent = distance < 210 ? 145 : 725;
+        const center = extent === 145 ? target : this.town;
+        if (shadow.camera.right === extent && this.sun.target.position.distanceTo(center) < extent*.5) return;
+        this.sun.target.position.copy(center);
+        this.sun.position.copy(center).add(new THREE.Vector3(-740,825,-930));
+        Object.assign(shadow.camera, {left:-extent,right:extent,bottom:-extent,top:extent});
+        shadow.camera.updateProjectionMatrix();
+        shadow.normalBias = extent === 145 ? .13 : .55;
+        this.renderer.shadowMap.needsUpdate = true;
+    }
+
     prepareCamera() {
         const {camera, controls, span, center} = this;
         const target = controls.target;
@@ -194,6 +211,7 @@ class LiveScene extends GISScene {
         }
         // Keep the sight line above ridges in close views, without moving the vehicle.
         const distance = camera.position.distanceTo(target);
+        this.frameSun(target, distance);
         const eye = camera.position;
         for (let i = 1; i <= (distance < 1000 ? 8 : 1); i++) {
             const t = distance < 1000 ? i / 8 : 1;
@@ -245,7 +263,7 @@ class LiveScene extends GISScene {
         this.watchedNodes = nodes;
         const links = nodes.slice(1).map((node, i) => [this.points[nodes[i]], this.points[node]]);
         this.overlay(this.routeLayer, links, "#36ffdc", 39, 5);
-        this.overlay(this.nearRoute, links, "#32e2c2", 1.55, 5);
+        this.overlay(this.nearRoute, links, "#36b59e", .58, 5);
         for (const layer of [this.routeLayer, this.nearRoute]) {
             for (const line of layer.children) line.material.fog = false;
         }
@@ -266,14 +284,53 @@ class LiveScene extends GISScene {
         // Fuel totals are in Live status. Keep the map badge short enough to stay legible.
         super.updateVehicles(poses.map(([id, {x, z, heading, status, loading, cargo, speedKph}]) =>
             [id, {x, z, heading, status, loading, cargo, speedKph}]));
-        for (const {label, model} of this.vehicles.values()) {
-            label.position.y = model.position.y + model.userData.badgeHeight;
-        }
+        this.spaceVehicles();
         if (this.view === "vehicleOrbit" && !this.cameraMotion) {
             const target = this.vehicles.get(this.selected).model.position.clone();
-            target.y += 5;
+            target.y += this.vehicles.get(this.selected).model.userData.badgeHeight * .48;
             this.camera.position.add(target.clone().sub(this.controls.target));
             this.controls.target.copy(target);
+        }
+    }
+
+    // The route sampler, Follow target, coordinates and mini-map all use the
+    // outer pivot. Spread only coincident symbols across a narrow road strip.
+    spaceVehicles() {
+        const groups = [];
+        for (const vehicle of this.vehicles.values()) {
+            const {model} = vehicle;
+            const group = groups.find(([first]) =>
+                first.model.position.distanceTo(model.position) < model.userData.axle * 3.3);
+            if (group) group.push(vehicle);
+            else groups.push([vehicle]);
+        }
+        for (const group of groups) {
+            const first = group[0];
+            const {track, axle} = first.model.userData;
+            const width = Math.max(.95, track * 2.9);
+            const columns = Math.min(group.length, Math.ceil(Math.sqrt(group.length * 2)));
+            const rows = Math.ceil(group.length / columns);
+            const scale = group.length <= 2 ? 1 : Math.min(1, 6 / (columns * width), 9 / (rows * axle * 3.6));
+            group.forEach(({model, label}, i) => {
+                const {display, badgeHeight} = model.userData;
+                const offset = (i % columns - (columns - 1) / 2) * width * scale;
+                const along = (Math.floor(i / columns) - (rows - 1) / 2) * axle * 3.6 * scale;
+                display.position.set(offset, 0, along).applyQuaternion(first.model.quaternion);
+                const point = label.position.copy(model.position).add(display.position);
+                if (group.length > 1) {
+                    point.y = this.roadSurface(point.x, point.z);
+                    display.position.y = point.y - model.position.y;
+                }
+                const isParkedTogether = group.length > 1 && model.position.distanceTo(first.model.position) < .01;
+                const inverse = model.quaternion.clone().invert();
+                display.position.applyQuaternion(inverse).divideScalar(model.scale.x);
+                if (isParkedTogether) display.quaternion.copy(inverse).multiply(first.model.quaternion);
+                else display.quaternion.identity();
+                display.scale.setScalar(scale);
+                point.y += badgeHeight * scale + .25;
+                const note = group.length > 1 ? "Shared position · vehicles spaced for display" : "";
+                if (label.element.title !== note) label.element.title = note;
+            });
         }
     }
 
@@ -292,9 +349,6 @@ class LiveScene extends GISScene {
                 top: box.top - origin.top, bottom: box.bottom - origin.top}] : [];
         });
         super.updateLabels();
-        // At enlarged symbol scale, models along a shared leg can intersect.
-        // Prioritize the selected body and retain all real positions and badges.
-        const drawn = [];
         const placed = [];
         const width = this.canvas.clientWidth;
         // Reserve the selected place before stacking nearby facility badges.
@@ -325,9 +379,6 @@ class LiveScene extends GISScene {
             if (label.vehicleId) {
                 const watched = label.vehicleId === this.selected;
                 el.classList.toggle("show-phase", watched);
-                const model = this.vehicles.get(label.vehicleId).model;
-                model.visible = !drawn.some(p => p.distanceTo(model.position) < model.userData.axle * 3.4);
-                if (model.visible) drawn.push(model.position);
             }
             if (el.hidden) continue;
             const anchor = parseFloat(el.style.left), y = parseFloat(el.style.top);
@@ -436,7 +487,7 @@ function configureRun(scene, scenario, result, places) {
         return nodes.slice(1).map((node,i) => [scene.points[nodes[i]], scene.points[node]]);
     });
     scene.overlay(scene.otherRoutes, links, "#ffb65c", 24, 3);
-    scene.overlay(scene.nearAlternatives, links, "#ffb65c", 1, 3);
+    scene.overlay(scene.nearAlternatives, links, "#d39852", .42, 3);
     for (const button of document.querySelectorAll("[data-camera]")) {
         button.onclick = () => scene.preset(button.dataset.camera);
     }
@@ -451,7 +502,10 @@ function configureRun(scene, scenario, result, places) {
         control.onchange = () => {
             if (key === "routes") scene.routesEnabled = control.checked;
             else layer.visible = control.checked;
-            if (key === "scenery" && scene.terrainMesh) scene.terrainMesh.receiveShadow = control.checked;
+            if (key === "scenery" && scene.terrainMesh) {
+                scene.terrainMesh.receiveShadow = control.checked;
+                scene.renderer.shadowMap.needsUpdate = true;
+            }
             scene.requestRender();
         };
     }
@@ -511,15 +565,16 @@ async function initializePlayback() {
         }
         const warnings = [];
         const [terrain, places] = await Promise.all([
-            loadLandscape(world, message => warnings.push(message)), loadPlaces(),
+            loadLandscape(world, message => warnings.push(message), {live: true}), loadPlaces(),
         ]);
         indexFacilities(places, world);
         liveRun.hidden = false;
         const scene = new LiveScene(world, terrain);
         configureRun(scene, scenario, result, places);
-        const source = !terrain ? "Flat map · terrain unavailable" : terrain.texture
-            ? "Mapzen DEM 1× · Sentinel-2 2021" : "Mapzen DEM 1× · shaded relief";
-        byId("sourceNote").textContent = [source, ...warnings].join(" ");
+        const source = !terrain ? "Flat map · terrain unavailable"
+            : terrain.source + " 1× · " + (terrain.texture ? "Sentinel-2 2021" : "shaded relief");
+        const model = result.travel ? "Terrain-aware travel uses the separate Mapzen grid." : "Flat travel model.";
+        byId("sourceNote").textContent = [source, model, ...warnings].join(" ");
         byId("mapCredit").textContent = source + " · © OpenStreetMap";
         byId("emptyRun").hidden = true;
         status.textContent = result.trips ? "Python timeline ready." : "No delivery trips were dispatched.";

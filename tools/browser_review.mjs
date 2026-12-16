@@ -59,7 +59,7 @@ try {
       if (value.error) p.reject(new Error(JSON.stringify(value.error)));
       else p.resolve(value.result);
     } else if (errors.length < 10) {
-      if ((setupMode || gisMode || uiMode || terrainMode || vehicleMode || process.argv.includes('--facilities')) && value.method === 'Network.responseReceived' && value.params.response.status >= 400)
+      if ((setupMode || gisMode || uiMode || terrainMode || vehicleMode || process.argv.includes('--twin') || process.argv.includes('--facilities')) && value.method === 'Network.responseReceived' && value.params.response.status >= 400)
         errors.push([value.params.response.status, value.params.response.url]);
       if (value.method === 'Runtime.exceptionThrown') errors.push(value.params.exceptionDetails);
       if (value.method === 'Runtime.consoleAPICalled' && value.params.type === 'error') {
@@ -98,7 +98,15 @@ try {
   }
   await call('Network.setBlockedURLs', {urls: ['https://*']});
   await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
-  if (process.argv.includes('--facilities')) {
+  if (process.argv.includes('--twin')) {
+    const {reviewTwin} = await import('./twin_browser.mjs');
+    await reviewTwin({call, evaluate, waitFor, pause, baseUrl, out});
+    if (errors.length) throw new Error(JSON.stringify(errors));
+  } else if (process.argv.includes('--dem')) {
+    const {reviewDEM} = await import('./dem_browser.mjs');
+    await reviewDEM({call, evaluate, waitFor, pause, baseUrl, out, socket});
+    if (errors.length) throw new Error(JSON.stringify(errors));
+  } else if (process.argv.includes('--facilities')) {
     const {reviewFacilities} = await import('./facilities_browser.mjs');
     await reviewFacilities({call, evaluate, waitFor, pause, baseUrl, out});
     if (errors.length) throw new Error(JSON.stringify(errors));

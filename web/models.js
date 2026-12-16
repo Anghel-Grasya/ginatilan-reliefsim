@@ -1,0 +1,336 @@
+import * as THREE from 'three';
+import {finishMesh, PAINT, CONCRETE, METAL, GLASS, WOOD, BRICK, CHROME} from './materials.js';
+
+export function paintedMesh(parts, finishes) {
+  const positions = [], colors = [], normals = [], surfaces = [];
+  for (const [shape, shade, surface = PAINT] of parts) {
+    const triangles = shape.index ? shape.toNonIndexed() : shape;
+    const vertices = triangles.getAttribute('position');
+    const normal = triangles.getAttribute('normal');
+    const color = new THREE.Color(shade);
+    for (let i = 0; i < vertices.count; i++) {
+      positions.push(vertices.getX(i), vertices.getY(i), vertices.getZ(i));
+      normals.push(normal.getX(i), normal.getY(i), normal.getZ(i));
+      surfaces.push(surface);
+      colors.push(color.r, color.g, color.b);
+    }
+    if (triangles !== shape) triangles.dispose();
+    shape.dispose();
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  if (finishes) return finishMesh(geometry, finishes, surfaces);
+  return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({vertexColors: true}));
+}
+
+export const box = (color, width, height, length, x, y, z, surface) =>
+  [new THREE.BoxGeometry(width, height, length).translate(x, y, z), color, surface];
+
+export function makeVehicle(type, color, finishes) {
+  const model = new THREE.Group();
+  const trim = '#232d36', glass = '#203947', silver = '#cbd5db', tire = '#15191b';
+  // Keep the badge hue, with less saturated enamel under direct sunlight.
+  color = new THREE.Color(color).lerp(new THREE.Color('#657477'),.23).multiplyScalar(.88);
+  const bike = type === 'motorcycle' || type === 'custom_motorcycle';
+  const truck = ['truck', 'elf_van', 'l300', 'elf_dropside', 'six_wheeler', 'hilux', 'custom_truck'].includes(type);
+  // Four modelling units per metre. Keep the pose pivot midway between axles.
+  const axle = truck ? 8 : bike ? 2.94 : 5.55;
+  const track = truck ? 4.22 : bike ? 0 : 3.13;
+  const radius = truck ? 2.05 : bike ? 1.27 : 1.41;
+  const body = [];
+  const finish = shade => shade === glass ? GLASS : shade === silver ? CHROME : PAINT;
+  const part = (shade,...args) => body.push(box(shade,...args,finish(shade)));
+  // Loft chamfered horizontal sections [height, half-width, rear, nose, corner].
+  // The rake of each window and the taper of the body follow these profiles.
+  function shell(shade, ...sections) {
+    const points = [], index = [];
+    for (const [y,w,rear,nose,r] of sections) {
+      const k = points.length / 3;
+      for (const [x,z] of [[-w+r,rear],[-w,rear+r],[-w,nose-r],[-w+r,nose],
+        [w-r,nose],[w,nose-r],[w,rear+r],[w-r,rear]]) points.push(x,y,z);
+      if (k) for (let i=0;i<8;i++) {
+        const a=k+i, b=k+(i+1)%8;
+        index.push(a-8,b-8,b,a-8,b,a);
+      }
+    }
+    const last = points.length/3-8;
+    for (let j=1;j<7;j++) index.push(0,j+1,j,last,last+j,last+j+1);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+    g.setIndex(index);
+    const faces = g.toNonIndexed();
+    faces.computeVertexNormals();
+    body.push([faces,shade,finish(shade)]);
+  }
+  function sloped(shade, w, h, l, x, y, z, pitch) {
+    body.push([new THREE.BoxGeometry(w, h, l).rotateX(pitch).translate(x,y,z), shade]);
+  }
+  if (truck) {
+    part(trim, 8.3, 1.4, 25.8, 0, 3.6, 0);
+    shell('#d6d9d5',[4.4,4.92,-13,3.7,.16],[12.86,4.92,-13,3.7,.16],[13,4.78,-12.9,3.6,.14]);
+    part(color, 9.9,.61,16.8,0,6.3,-4.65);
+    part(trim,9.97,.35,16.87,0,4.5,-4.65);
+    shell(color,[3.62,4.24,4.15,12.37,.55],[4.44,4.7,4.15,12.72,.6],
+      [7.38,4.73,4.15,12.61,.53],[7.61,4.61,4.15,12.42,.48]);
+    shell(glass,[7.56,4.61,4.2,12.43,.48],[10.4,4.32,4.2,11.83,.51]);
+    shell(color,[10.36,4.4,4.12,11.94,.52],[10.88,4.32,4.16,11.81,.65],
+      [11.1,4,4.35,11.56,.65]);
+    shell('#e5e4db',[11.06,3.85,4.42,10.97,.65],[12.56,3.65,4.48,6.15,.57]);
+    part(trim,8.9,.18,.65,0,10.46,11.92);
+    part(color,9.19,2.9,1.26,0,8.94,4.88);
+    part(trim,6.1,1.65,.22,0,5.7,12.62);
+    for (const y of [5.12,5.65,6.18]) part(silver,5.72,.12,.28,0,y,12.69);
+    part(trim,8.9,.8,.24,0,3.57,12.52);
+    part('#f2eee3',1.98,.54,.18,0,4.05,13.06);
+    part(trim,7.9,.09,.17,0,7.68,12.46);
+    for (const side of [-1,1]) {
+      body.push([new THREE.BoxGeometry(2.6,.08,.09).rotateZ(.13).translate(2*side,7.92,12.41),trim]);
+      part(silver,.13,.32,1.1,side*4.76,6.95,6.18);
+      sloped(color,.36,3,.37,4.26*side,8.99,11.86,-.2);
+      part(trim,.15,.13,6.4,4.73*side,7.33,8.14);
+      part(trim,.27,3.07,.16,4.44*side,8.93,6.23);
+      part(silver,.12,1.28,.4,5.46*side,9.04,10.88);
+      part(trim,.21,.23,6.2,5*side,4.54,8);
+      part(silver,.33,.25,6,4.53*side,2.31,-.24);
+      part(silver,.33,.25,6,4.53*side,3.29,-.24);
+      part(trim,.4,2.2,.25,4.16*side,3,1.9);
+      part(trim,.4,2.2,.25,4.16*side,3,-2.24);
+      part('#b12621',.2,.28,1,4.99*side,4.87,-12.12);
+      for (let z=-10;z<4;z+=4) part('#ffe5a4',.16,.23,1.23,side*5,4.87,z);
+      for (let y=5.7;y<13;y+=2.9) part(silver,.62,.25,.16,side*4.42,y,-13.1);
+    }
+    part(silver, 9.9, 1, .66, 0, 3.9, 12.67);
+    part(trim, 9.95, .93, .64, 0, 3.8, -13);
+    part(trim,.12,8.72,.1,0,8.56,-13.12);
+    for (const s of [-1,1]) {
+      part(silver,.15,7.9,.2,s*2.3,8.6,-13.14);
+      part(trim,.55,1.7,.75,s*5.18,9,11);
+      part(trim,1.2,.18,.22,s*4.93,8.6,11);
+      for (let z = -12; z < 4; z += 2) part(silver,.12,5.6,.14,s*5,9.8,z);
+      part('#fffcda',1.3,.9,.25,s*3.92,5.25,12.47);
+      part('#ff4436',1.75,.8,.22,s*3.8,4.65,-13.15);
+      part(silver, .34, .45, 16.7, s*4.89, 12.93, -4.65);
+    }
+  } else if (!bike) {
+    part(trim, 6.8, 1, 17, 0, 1.72, 0);
+    shell(color,[1.48,3.32,-8.59,8.6,.54],[2.28,3.68,-8.92,8.94,.63],
+      [3.22,3.69,-8.86,8.87,.64],[3.84,3.46,-8.6,7.84,.6],[4.06,3.34,-6.25,5.93,.51]);
+    shell(glass,[4.03,3.34,-6.27,5.98,.4],[5.91,2.98,-3.52,2.68,.45]);
+    shell(color,[5.89,3.06,-3.62,2.8,.49],[6.14,2.77,-3.19,2.28,.55]);
+    part(trim,6.13,.45,.15,0,1.95,8.89);
+    part(silver,5.95,.08,.16,0,2.19,8.92);
+    part(trim,6.35,1.94,.31,0,4.99,-.51);
+    for (const s of [-1,1]) {
+      for (const z of [-3.62,.05]) part(silver,.13,.11,.71,3.66*s,3.44,z);
+      part(trim,.16,.23,15.1,3.53*s,1.76,0);
+      part(silver,.18,.11,11.64,3.32*s,4.05,-.14);
+      part(trim,.14,1.89,.048,3.64*s,2.88,-.51);
+      part('#fafae8',1.54,.45,.17,2.32*s,3.09,8.86);
+      part('#b71919',1.63,.56,.16,2.41*s,3.13,-8.9);
+      part('#ffeed0',1.34,.11,.18,2.37*s,3.22,-8.92);
+      part(color,.85,.46,.59,3.6*s,4.31,3.63);
+      sloped(color,.29,.23,3.94,s*3.12,4.99,4.35,.51);
+      sloped(color,.38,.23,3.41,s*3.12,4.98,-4.93,-.6);
+    }
+    part(trim,3.06,.71,.16,0,2.64,8.97);
+    part(silver,2,.5,.18,0,2.59,-8.98);
+  } else {
+    // Two wheels, fork, seat, rear cargo case and a helmeted rider.
+    part(trim,1.4,1.5,3.82,0,2.04,0);
+    const oval = (shade,x,y,z,w,h,l,pitch=0) =>
+      body.push([new THREE.SphereGeometry(1,16,12).scale(w,h,l).rotateX(pitch).translate(x,y,z),shade,finish(shade)]);
+    oval(color,0,3,.76,1,.78,1.32);
+    for (const s of [-1,1]) {
+      oval(silver,.72*s,1.94,-.12,.21,.58,.6);
+      oval(trim,1.11*s,1.21,.07,.35,.25,.68);
+      oval(trim,1.15*s,2.93,.13,.37,.45,1.21,.39);
+      oval(tire,1.6*s,4.4,1.93,.24,.25,.33);
+      oval(glass,1.71*s,5.09,2.1,.36,.23,.12);
+      sloped(silver,.09,.72,.09,1.61*s,4.74,2,-.22);
+    }
+    sloped(silver,.41,.44,2.5,1.01,1.41,-1.94,.19);
+    oval(color,0,2.57,2.87,.46,.16,.97);
+    oval('#fff7c5',0,3.51,2.79,.59,.54,.3);
+    part(tire,1.93,.48,3.26,0,3.12,-1.17);
+    part(color,2.84,1.96,2.06,0,4.05,-2.84);
+    part(trim,2.96,.28,2.17,0,5,-2.84);
+    part('#ff434e',1.6,.32,.24,0,3.4,-3.95);
+    part(silver,3.4,.24,.3,0,4.4,1.94);
+    oval(color,0,4.6,-.29,1.18,1.61,.89,.23);
+    oval('#d8e769',0,4.77,-.29,1.204,.27,.92,.23);
+    oval('#f2f4ec',0,6.84,.15,1.02,1.09,1.07);
+    oval(glass,0,6.84,.6,.99,.54,.8);
+    for (const s of [-1,1]) {
+      sloped(silver,.23,3.47,.25,s*.59,2.81,2.58,-.24);
+      part(trim,.28,.3,3.02,s*.59,1.42,-1.72);
+      sloped(trim,.58,2.64,.58,s*1.06,2.52,.36,.35);
+      sloped(trim,.56,2.59,.56,s*1.25,4.86,.82,-1.1);
+    }
+  }
+  // The outer group is always the true playback pose. Only this inner
+  // presentation group can be displaced when multiple vehicles coincide.
+  const display = new THREE.Group();
+  model.add(display);
+  display.add(paintedMesh(body, finishes));
+  const wheels = [];
+  // Instances share the tread, rim and hub. Only their transforms change on playback.
+  function wheelMesh() {
+    const width = truck ? 1.68 : bike ? .67 : 1.3;
+    const cylinder = (r,w) => new THREE.CylinderGeometry(r,r,w,r < radius*.2 ? 8 : 24).rotateZ(Math.PI/2);
+    const ring = (r,t) => new THREE.TorusGeometry(r,t,7,24).rotateY(Math.PI/2);
+    const parts = [[ring(radius*.8,radius*.2),tire],
+      [cylinder(radius*.54,width*.8),trim],[cylinder(radius*.26,width*.96),silver,CHROME]];
+    if (!bike) parts.push([cylinder(radius*.92,width*.86),tire]);
+    for (const side of bike ? [-1,1] : [1]) {
+      const face = side*width*.45;
+      parts.push([ring(radius*.61,radius*.058).translate(face,0,0),silver,CHROME],
+        [cylinder(radius*.51,.05).translate(face,0,0),'#495562']);
+      for (let n=0;n<6;n++) {
+        const angle = n*Math.PI/3;
+        parts.push([new THREE.BoxGeometry(.09,radius*1.16,radius*(bike ? .037 : .11))
+          .rotateX(angle).translate(face*1.03,0,0),silver,CHROME]);
+        parts.push([cylinder(radius*.055,.12)
+          .translate(face*1.1,Math.cos(angle)*radius*.19,Math.sin(angle)*radius*.19),trim]);
+      }
+    }
+    return paintedMesh(parts, finishes);
+  }
+  const tireMesh = wheelMesh();
+  const assembly = new THREE.InstancedMesh(tireMesh.geometry, tireMesh.material, bike ? 2 : 4);
+  assembly.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  display.add(assembly);
+  for (const z of [-axle, axle]) for (const x of bike ? [0] : [-track, track]) {
+    const wheel = new THREE.Object3D();
+    if (x < 0) wheel.rotation.z = Math.PI;
+    wheel.position.set(x,radius,z);
+    wheels.push(wheel);
+  }
+  function roll(distance) {
+    wheels.forEach((wheel, i) => {
+      wheel.rotation.x = (wheel.rotation.x + distance / model.userData.radius) % (Math.PI * 2);
+      wheel.updateMatrix();
+      assembly.setMatrixAt(i,wheel.matrix);
+    });
+    assembly.instanceMatrix.needsUpdate = true;
+  }
+  model.userData = {display, wheels, roll, radius, axle, track: track || .32, badgeHeight: truck ? 14 : 9};
+  roll(0);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 20),
+    new THREE.MeshBasicMaterial({color: '#081322', opacity: .43, transparent: true, depthWrite: false}));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.scale.set((track || 1.1)*1.7, axle*2.1, 1);
+  shadow.position.y = .14;
+  shadow.material.onBeforeCompile = shader => {
+    shader.fragmentShader = 'varying vec2 footprint;\n' + shader.fragmentShader.replace(
+      '#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= 1. - smoothstep(.6,1.,length(footprint));');
+    shader.vertexShader = 'varying vec2 footprint;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n footprint=position.xy;');
+  };
+  display.add(shadow);
+  return model;
+}
+
+
+// Only instantiated for a hypothetical site that has passed the space and slope checks.
+export function transferBuilding(depot, depth, finishes, drop) {
+  const parts = [];
+  const add = (...args) => parts.push(box(...args));
+  const steel = '#345461', roof = '#537785', yellow = '#e8b046', dark = '#273238';
+  const concrete = '#b6b2a2', cream = '#ddd7c4';
+  const w = depot ? 16 : 10;
+  add(concrete,w+.32,depth,depot?16:10,0,-depth/2,0,CONCRETE);
+  const y = depot ? 5.8 : 3.55, z = depot ? -2 : -1;
+  const half = depot ? 5.65 : 3.5;
+  for (const s of [-1,1]) {
+    parts.push([new THREE.BoxGeometry(w+1,.14,half+.16).rotateX(s*.21)
+      .translate(0,y+half*.1,z+s*half*.48),roof,METAL]);
+    add(steel,w+1,.24,.15,0,y-.07,z+s*half);
+    add(steel,.14,y,.14,s*(w/2-.06),y/2,z+half-.6);
+    add(steel,.14,y,.14,s*(w/2-.06),y/2,z-half+.6);
+    for (let k=0;k<9;k++) {
+      // Ventilated gable infill.
+      add(k<3 ? steel : '#819298',.13,half*.022,half*(1.97-k*.23),s*w/2,y+k*half*.022,z);
+    }
+  }
+  add(steel,w+1,.17,.35,0,y+half*.21,z);
+  if (depot) {
+    add(cream,15.94,y,9.92,0,y/2,z,CONCRETE);
+    add('#77756d',16,.93,9.98,0,.465,z,BRICK);
+    add(steel,16,.28,10.04,0,4.32,z);
+    for (const side of [-1,1]) {
+      const x = side*3.67;
+      add(dark,5.4,4.15,.18,x,2.08,3.08);
+      for (let i=0;i<26;i++) {
+        add('#94a0a0',4.96,.14,.12,x,4.02-i*.151,3.2);
+      }
+      for (const edge of [-1,1]) {
+        add(steel,.24,4.32,.38,x+edge*2.61,2.16,3.15);
+        add(dark,.2,.98,.2,x+edge*2.7,.49,3.86);
+        for (let j=0;j<3;j++) add(yellow,.21,.14,.21,x+edge*2.7,.22+j*.32,3.86);
+        add(yellow,.09,.018,4,x+edge*2.5,.012,5.84);
+      }
+      for (let k=-6;k<3;k+=2) {
+        add(steel,.18,y,.16,side*7.98,y/2,k);
+        add(dark,.1,1.15,1.75,side*7.97,4.96,k);
+        for (const d of [-.4,.4]) add('#3a5861',.14,.95,.73,side*7.99,4.96,k+d,GLASS);
+      }
+      for (let k=-6;k<=6;k+=2) add('#557078',1.82,.66,.12,k,5.03,3,GLASS);
+      add('#fbf3d4',2,.08,.36,x,4.16,3.75);
+    }
+    parts.push([new THREE.BoxGeometry(15,.15,2.5).rotateX(.075).translate(0,4.41,4.04),steel,METAL]);
+    for (const x of [-7,0,7]) {
+      parts.push([new THREE.BoxGeometry(.13,.14,2.3).rotateX(-.43).translate(x,3.83,4),steel]);
+    }
+  } else {
+    add(cream,9.9,3.5,.28,0,1.75,-3.94,CONCRETE);
+    add(steel,9.96,.88,.34,0,.44,-3.94);
+    for (const x of [-3,0,3]) {
+      add(steel,.18,3.5,.18,x,1.75,1.93);
+      add('#989487',.4,.79,.4,x,.4,1.93,CONCRETE);
+      add(steel,2.5,.92,.12,x,.46,.33);
+      add('#b8a784',2.58,.13,.84,x,1,.33,WOOD);
+      add('#f6ebd0',1.38,.08,.24,x,3.23,-1);
+      add(steel,2.52,.74,.12,x,2.11,-3.77);
+      add('#788d8a',2.33,.58,.14,x,2.11,-3.73,GLASS);
+      add(yellow,.1,.03,2.16,x,.02,3.61);
+    }
+    add(steel,10,.33,.18,0,y-.24,1.92);
+  }
+  // Stacked cartons on timber skids, clear of loading lanes.
+  for (const x of depot ? [-7,7] : [-4,4]) {
+    const front = depot ? 5.52 : 2.95;
+    for (const d of [-.46,0,.46]) add('#755837',.16,.14,1,x+d,.07,front,WOOD);
+    add('#b99261',1.27,.09,1.1,x,.16,front,WOOD);
+    for (const col of [-.3,.3]) for (let j=0;j<3;j++) {
+      add('#b88958',.58,.42,.84,x+col,.42+j*.44,front);
+      add('#d8bd90',.09,.43,.85,x+col,.42+j*.44,front);
+      add('#ede5cc',.21,.11,.02,x+col+.12,.48+j*.44,front+.42);
+    }
+  }
+  // Steps descend from the platform into the sampled grade. No driveway is
+  // inferred between the hypothetical facility and the road access point.
+  const n = Math.min(depot ? 17 : 10, Math.max(1,Math.ceil(drop/.18)));
+  const run = n*.24;
+  const rise = drop/n;
+  const front = depot ? 8 : 5;
+  for (let i=0;i<n;i++) {
+    add(concrete,2.4,depth, .245,0,-depth/2-i*rise,front+(i+.5)*.24,CONCRETE);
+    add('#cab370',2.4,.025,.052,0,-i*rise+.01,front+(i+.92)*.24);
+  }
+  for (const side of [-1,1]) {
+    for (const t of [0,1]) add(steel,.07,1,.07,1.17*side,.47-t*drop,front+t*run);
+    parts.push([new THREE.BoxGeometry(.08,.08,Math.hypot(run,drop)+.1)
+      .rotateX(Math.atan2(drop,run)).translate(1.17*side,.94-drop/2,front+run/2),steel]);
+  }
+  // Small electrical service cabinet and conduit on the side wall.
+  if (depot) {
+    add('#a8abaa',.32,.91,.75,8.13,1.55,-2.74);
+    add(steel,.08,3.21,.07,8.11,3.6,-2.74);
+    add(dark,.07,.23,.38,8.31,1.68,-2.74);
+  }
+  const mesh = paintedMesh(parts,finishes);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
