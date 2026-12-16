@@ -5,8 +5,12 @@ import {buildingHeight, drapePolygon} from './terrain.mjs';
 import {addHouse, buildVegetation} from './landscape.js';
 
 const vector = coordinates => new THREE.Vector3(...coordinates);
-const ROAD_LIFT = 0.9;
-const SITE_RADIUS = 34, SITE_STROKE = 7;
+const ROAD_LIFT = 0.24;
+// Flat GIS fills sit 0.4 m above the grid. Keep the original flat overlay order.
+const FLAT_ROAD_LIFT = 0.9;
+const SITE_RADIUS = 8, SITE_STROKE = 1.5;
+// Scale enlarged presentation symbols together. Graph coordinates stay in metres.
+const LIVE_SCALE = .56;
 const ROAD_CASING = '#46413a';
 
 function roadMaterial(color, depthOrder) {
@@ -38,6 +42,61 @@ function paintedMesh(parts) {
 
 const box = (color, width, height, length, x, y, z) =>
   [new THREE.BoxGeometry(width, height, length).translate(x, y, z), color];
+
+// A hypothetical transfer bay faces the selected road node. Never replace an
+// OSM footprint or imply an access road. Omit the prop if we cannot fit it.
+function stagingBay(view, node, depot) {
+  const origin = vector(view.points[node]);
+  const {grid, points, world, buildingBounds = [], treeSites = []} = view;
+  if (!grid || !view.context.buildings.features.length) return null;
+  const radius = depot ? 13 : 8;
+  const nearby = world.edges.filter(([a,b]) => Math.min(points[a][0], points[b][0]) <= origin.x + 60
+    && Math.max(points[a][0], points[b][0]) >= origin.x - 60
+    && Math.min(points[a][2], points[b][2]) <= origin.z + 60
+    && Math.max(points[a][2], points[b][2]) >= origin.z - 60);
+  for (let i = 0; i < 12; i++) {
+    const angle = i * Math.PI / 6;
+    const center = origin.clone().addScaledVector(new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)), -radius - 10);
+    const {x,z} = center;
+    const bounds = new THREE.Box3().setFromCenterAndSize(center, new THREE.Vector3(2*radius, 2000, 2*radius));
+    if (buildingBounds.some(box => box.intersectsBox(bounds)) || view.bayBounds.some(box => box.intersectsBox(bounds))
+        || treeSites.some(([u,,v]) => Math.hypot(u-x,v-z) < radius + 4)) continue;
+    if (nearby.some(([a,b]) => new THREE.Line3(vector(points[a]), vector(points[b]))
+        .closestPointToPoint(center, true, new THREE.Vector3()).distanceTo(center) < radius + 8)) continue;
+    const heights = [center, bounds.min, bounds.max, new THREE.Vector3(bounds.min.x,0,bounds.max.z),
+      new THREE.Vector3(bounds.max.x,0,bounds.min.z)].map(p => view.context.sample(view.project.toGeographic(p)));
+    const high = Math.max(...heights), low = Math.min(...heights);
+    if (heights.includes(null) || low < 0 || high - low > 2.8) continue;
+    const depth = high - low + .5;
+    const parts = [box('#98988b',depot ? 17 : 10,depth,depot ? 16 : 10,0,-depth/2,0)];
+    if (depot) {
+      parts.push(box('#e1dcc5',16,5.6,10,0,2.8,-2));
+      for (const side of [-1,1]) {
+        parts.push([new THREE.BoxGeometry(17,.32,5.7).rotateX(side*.26)
+          .translate(0,6.3,-2 + side*2.7),'#456a76']);
+        parts.push(box('#234451',5,4,.15,side*3.7,2,3.05));
+        for (let j=1;j<10;j++) parts.push(box('#74858a',4.7,.28,.2,side*3.7,j*.39,3.1));
+      }
+      parts.push(box('#355666',16,.22,2.7,0,4.3,4.2));
+    } else {
+      parts.push(box('#d5ba79',10,.28,6,0,3.4,-1));
+      for (const a of [-4.6,4.6]) for (const b of [-3.7,1.7]) parts.push(box('#5d655e',.19,3.4,.19,a,1.7,b));
+    }
+    const front = depot ? 6 : 3;
+    for (const x of [-4,0,4]) parts.push(box('#ffe4a1',.14,.03,3,x,.02,front));
+    for (const x of [-2.8,-1.5]) {
+      parts.push(box('#a77950',1.2,1.1,1,x,.55,front), box('#e6cb98',.15,1.12,1.02,x,.56,front));
+    }
+    const mesh = paintedMesh(parts);
+    mesh.rotation.y = angle;
+    mesh.position.set(x, high + .1, z);
+    mesh.name = depot ? 'Illustrative warehouse' : 'Illustrative receiving canopy';
+    view.bayBounds.push(new THREE.Box3().setFromObject(mesh));
+    view.facilities.add(mesh);
+    return mesh.position;
+  }
+  return null;
+}
 
 function makeVehicle(type, color) {
   const model = new THREE.Group();
@@ -142,7 +201,7 @@ function makeVehicle(type, color) {
 function addShoulder(shoulder, corners, a, b, width, grid) {
   const outer = corners.map(([x, z], i) => {
     const end = i < 4 ? a : b;
-    return [x + (x - end[0]) * 5 / width, z + (z - end[2]) * 5 / width];
+    return [x + (x - end[0]) * 3 / width, z + (z - end[2]) * 3 / width];
   });
   for (let i = 0; i < corners.length; i++) {
     const j = (i + 1) % corners.length;
@@ -186,7 +245,7 @@ function ribbonGeometry(segments, width, grid, shoulder = null) {
       [b[0] + dx * cap + x, b[2] + dz * cap + z],
     ];
     const surface = grid ? drapePolygon(corners, grid, ROAD_LIFT)
-      : [corners[0], corners[1], corners[2], corners[0], corners[2], corners[3]].map(([x, z]) => [x, ROAD_LIFT, z]);
+      : [corners[0], corners[1], corners[2], corners[0], corners[2], corners[3]].map(([x, z]) => [x, FLAT_ROAD_LIFT, z]);
     if (shoulder) addShoulder(shoulder, corners, a, b, width, grid);
     for (const point of surface) {
       vertices.push(...point);
@@ -557,13 +616,18 @@ export class GISScene {
   buildRoads() {
     const shoulder = this.rural && this.grid ? {positions: [], uv: [], junctions: new Map()} : null;
     if (shoulder) {
-      const widths = new Map();
+      const connections = new Map();
       for (const [a, b, , type] of this.world.edges) for (const node of [a, b]) {
         const point = this.points[node];
-        const previous = widths.get(point);
-        const radius = Math.max(previous ?? 0, ROAD_STYLES[type].width / 2);
-        if (previous) shoulder.junctions.set(point, radius);
-        widths.set(point, radius);
+        const other = this.points[node === a ? b : a];
+        const direction = vector(other).sub(vector(point)).normalize();
+        const previous = connections.get(point);
+        const radius = Math.max(previous?.radius ?? 0, ROAD_STYLES[type].width * LIVE_SCALE / 2);
+        // Keep the verge through gentle bends. Blend only sharp turns and junctions.
+        if (previous && (previous.count > 1 || previous.type !== type || previous.direction.dot(direction) > -.88)) {
+          shoulder.junctions.set(point, radius);
+        }
+        connections.set(point, {direction, radius, type, count: (previous?.count ?? 0) + 1});
       }
     }
     const casing = [];
@@ -574,7 +638,7 @@ export class GISScene {
         casing.push(outline.getAttribute('position').array);
         outline.dispose();
       }
-      const mesh = new THREE.Mesh(ribbonGeometry(segments, style.width, this.grid, shoulder), roadMaterial(style.color, 2));
+      const mesh = new THREE.Mesh(ribbonGeometry(segments, style.width * (this.rural ? LIVE_SCALE : 1), this.grid, shoulder), roadMaterial(style.color, 2));
       mesh.name = `GIS roads: ${type}`;
       this.roadLayer.add(mesh);
     }
@@ -625,7 +689,7 @@ export class GISScene {
       const [a, b] = this.world.edges[id];
       return [this.points[a], this.points[b]];
     });
-    this.overlay(this.blockLayer, segments, '#ff536e', 35, 4);
+    this.overlay(this.blockLayer, segments, '#ff536e', this.rural ? 6 : 35, 6);
     // Every closed link remains red. Drawing the first 64 signs bounds geometry for large selections.
     const signs = [];
     for (const [[aX, , aZ], [bX, , bZ]] of segments.slice(0, 64)) {
@@ -638,6 +702,7 @@ export class GISScene {
           box('#303744', 1.7, 7, 2.5, side * 10, 3.5, 0));
       }
       for (const part of parts) {
+        if (this.rural) part[0].scale(.38,.38,.38);
         part[0].rotateY(angle).translate(x, base, z);
         signs.push(part);
       }
@@ -656,20 +721,34 @@ export class GISScene {
 
   showSites(sites) {
     removeContents(this.facilities);
+    this.bayBounds = [];
+    this.siteWays = new Set(sites.flatMap(site => site.facility ? [site.facility.id] : []));
     for (const label of this.labels.filter(item => item.facility)) label.element.remove();
     this.labels = this.labels.filter(item => !item.facility);
-    for (const {node, point, name, color, onSelect, onContext, shortName} of sites) {
+    for (const site of sites) {
+      const {node, point, name, color, onSelect, onContext, shortName} = site;
       if (node === null && !point) continue;
       const [x, , z] = node === null ? this.project.toLocal(point) : this.points[node];
       const elevation = this.sampleLocal(x, z);
-      const perimeter = Array.from({length: 24}, (_, i) => {
-        const angle = i / 24 * Math.PI * 2;
-        return [x + SITE_RADIUS * Math.cos(angle), 0, z + SITE_RADIUS * Math.sin(angle)];
-      });
-      const segments = perimeter.map((at, i) => [at, perimeter[(i + 1) % perimeter.length]]);
-      // Keep the marker open so a parked truck can occupy the actual connected node.
-      this.facilities.add(new THREE.Mesh(ribbonGeometry(segments, SITE_STROKE, this.grid), roadMaterial(color, 5)));
-      const anchor = new THREE.Vector3(x, elevation + (this.camera.isPerspectiveCamera ? 6 : 72), z);
+      if (this.rural) {
+        // The dock stripes are symbols at the road stop, never a driveway to the building.
+        const marks = [-1,1].map(side => [[x - 2,0,z + side * 2], [x + 2,0,z + side * 2]]);
+        this.facilities.add(new THREE.Mesh(ribbonGeometry(marks, .4, this.grid), roadMaterial(color, 7)));
+        if (!site.facility && site.kind !== 'Alternative depot') {
+          site.bay = stagingBay(this, node, site.kind === 'Depot');
+        }
+      } else {
+        const perimeter = Array.from({length: 24}, (_, i) => {
+          const angle = i / 24 * Math.PI * 2;
+          return [x + SITE_RADIUS * Math.cos(angle), 0, z + SITE_RADIUS * Math.sin(angle)];
+        });
+        const segments = perimeter.map((at, i) => [at, perimeter[(i + 1) % perimeter.length]]);
+        // Keep the marker open so a parked truck can occupy the actual connected node.
+        this.facilities.add(new THREE.Mesh(ribbonGeometry(segments, SITE_STROKE, this.grid), roadMaterial(color, 5)));
+      }
+      const anchor = site.facility
+        ? vector(this.project.toLocal(site.facility.point, this.elevation(site.facility.point) + (this.rural ? 8 : 72)))
+        : new THREE.Vector3(x, elevation + (this.camera.isPerspectiveCamera ? 6 : 72), z);
       const label = this.addLabel(name, anchor, 'facility-label', true, onSelect, onContext);
       if (this.camera.isPerspectiveCamera && onSelect) {
         const caption = document.createElement('span');
@@ -697,6 +776,10 @@ export class GISScene {
     for (const vehicle of fleet) {
       const color = VEHICLE_COLORS[(vehicle.id - 1) % VEHICLE_COLORS.length];
       const model = makeVehicle(vehicle.type, color);
+      if (this.rural) {
+        model.scale.setScalar(LIVE_SCALE);
+        for (const key of ['axle','track','radius','badgeHeight']) model.userData[key] *= LIVE_SCALE;
+      }
       const label = this.addLabel(`V${vehicle.id}`, new THREE.Vector3(), 'vehicle-label');
       label.element.style.borderColor = color;
       label.element.style.color = color;
@@ -910,6 +993,7 @@ export class GISScene {
       const selected = this.focusedPlace === place;
       element.classList.toggle('place-selected', selected);
       if (!selected) {
+        if (this.facilities.visible && this.siteWays?.has(place.id)) continue;
         if (!this.placesVisible || (place.id ? this.landmarkNames : this.areaNames) === false) continue;
         if (perspective && distance < 400 && !place.id) continue;
         if (perspective && distance < 1200 && position.distanceTo(this.camera.position) > distance + 350) continue;
@@ -1044,7 +1128,7 @@ export class GISScene {
   }
 
   roadSurface(x, z) {
-    return this.sampleLocal(x, z) + ROAD_LIFT;
+    return this.grid ? this.sampleLocal(x, z) + ROAD_LIFT : FLAT_ROAD_LIFT;
   }
 
   projectRoadPoint(point, rect) {
@@ -1064,7 +1148,7 @@ export class GISScene {
     if (!this.camera.isOrthographicCamera || !this.facilities.visible) return null;
     const rect = this.canvas.getBoundingClientRect();
     const scale = rect.height * this.camera.zoom / (this.camera.top - this.camera.bottom);
-    let distance = Math.max(5, (SITE_RADIUS + SITE_STROKE / 2) * scale);
+    let distance = Math.max(12, (SITE_RADIUS + SITE_STROKE / 2) * scale);
     let nearest = null;
     for (const label of this.labels) {
       if (!label.facility || !label.onContext || label.element.hidden) continue;

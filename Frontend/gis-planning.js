@@ -97,7 +97,10 @@ export async function runGISPlan(selection, state) {
     return {
         scenario: {name: state.scenarioName.trim() || 'GIS planning scenario',
             description: state.scenarioDescription, condition: conditions[state.roadCondition],
-            depotName: activeDepotName(selection)},
+            depotName: activeDepotName(selection),
+            // Snapshot only explicit OSM choices. Later draft edits must not relocate a saved run.
+            facilityWays: Object.fromEntries([...selection.depotCandidates, ...selection.destinations]
+                .filter(site => site.wayId).map(site => [site.node, site.wayId]))},
         result: await submit(requestFor(selection, state)),
     };
 }

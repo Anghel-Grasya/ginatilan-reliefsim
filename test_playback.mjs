@@ -138,7 +138,9 @@ test('concurrent vehicles keep trip fuel totals isolated', () => {
   player.vehicles.get(1).tank_litres = 10;
   player.vehicles.get(2).tank_litres = 20;
   player.start();
-  player.advance(27);
+  player.advance(14);
+  assert.deepEqual([...player.vehicles.values()].map(v => player.pose(v).liveFuelL), [1, 2]);
+  player.advance(13);
   assert.deepEqual([...player.vehicles.values()].map(vehicle =>
     [vehicle.id, vehicle.cumulativeFuelL, vehicle.liveFuelSpentL]),
   [[1, 1.5, 1.5], [2, 3, 3]]);
