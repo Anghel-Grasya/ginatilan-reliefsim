@@ -81,13 +81,16 @@ export class Playback {
     this.completedTrips = 0;
     this.vehicles = new Map(this.timeline.vehicles.map(vehicle => {
       const [x, , z] = this.points[vehicle.start_node];
+      const dispatch = this.schedules.get(vehicle.id).find(e => e.type === 'DEPART');
+      const firstPath = this.paths.get(dispatch?.destination_id)?.outbound;
+      const heading = firstPath ? samplePath(firstPath, 0).heading : 0;
       return [vehicle.id, {...vehicle, status: 'Available', cargo: 0, loading: 0,
         eventIndex: 0, completedMetres: 0,
         destination: null, destinationId: null, leg: null, trip: null, liveFuelL: 0,
         liveFuelSpentL: 0, cumulativeFuelL: 0,
         baseSpeedKph: this.result.vehicle_profiles?.[vehicle.type]?.base_speed_kph
           ?? BASE_SPEED_KPH[vehicle.type] ?? null,
-        stationary: {x, z, heading: 0}}];
+        stationary: {x, z, heading}}];
     }));
   }
 
@@ -153,6 +156,12 @@ export class Playback {
         vehicle.liveFuelL = vehicle.cumulativeFuelL ?? 0;
         break;
       case 'ARRIVE':
+        // Arrival can fall between frames. Settle the full outbound amount
+        // before rendering a stationary pose, including after a large time step.
+        if (vehicle.trip) {
+          vehicle.liveFuelSpentL = vehicle.cumulativeFuelL + (vehicle.trip.outbound_fuel_l ?? 0);
+          vehicle.liveFuelL = vehicle.liveFuelSpentL;
+        }
         vehicle.status = 'Unloading';
         vehicle.stationary = samplePath(paths.outbound, 1);
         vehicle.leg = null;

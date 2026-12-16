@@ -73,8 +73,12 @@
 
                     <section class="glass" id="featureDetails" aria-labelledby="featureName" hidden>
                         <strong id="featureName"></strong>
-                        <div id="featureInfo"></div>
+                        <div id="featureInfo">
+                            <div id="featureSource"></div>
+                            <div id="featurePlan"></div>
+                        </div>
                         <button id="focusFeature" class="icon-btn" data-tip="Focus" aria-label="Focus" data-icon="crosshair"><i data-lucide="crosshair" aria-hidden="true"></i><span class="icon-label">Focus</span></button>
+                        <button id="returnFeature" type="button" title="Return to previous view">Previous view</button>
                         <button id="closeFeature" class="icon-btn" data-tip="Close" aria-label="Close" data-icon="x"><i data-lucide="x" aria-hidden="true"></i><span class="icon-label">Close</span></button>
                     </section>
 
@@ -82,7 +86,7 @@
                         <details class="glass overlay" id="locationPanel">
                             <summary aria-label="Location" data-tip-from="#areaName"><i data-lucide="map-pin"></i><span class="sr-label" id="areaName">Ginatilan, Cebu</span></summary>
                             <div class="info-body">
-                                <div>Ginatilan, Cebu · Indicative area</div>
+                                <strong class="mission-title">Ginatilan · <span id="missionArea"></span></strong>
                                 <p id="nearestPlace"></p>
                                 <strong id="locatedVehicle"></strong>
                                 <div id="legStatus"></div>
@@ -95,6 +99,8 @@
                                 </dl>
                                 <div class="leg-row" id="legRow"><progress id="legProgress" max="1" aria-label="Current leg progress"></progress><span id="legPercent"></span></div>
                                 <div id="nextEvent"></div>
+                                <div id="vehicleFuel"></div>
+                                <div id="missionOutcome"></div>
                                 <details id="cameraShortcuts">
                                     <summary>Camera shortcuts</summary>
                                     <div class="focus-actions">
@@ -142,7 +148,7 @@
                                 <select id="landmarkFocus" aria-label="Focus a landmark"><option value="">Focus a landmark…</option></select>
                                 <p id="sourceNote"></p>
                                 <p>Indicative barangays · NAMRIA &amp; PSA via OCHA. Landmarks © OpenStreetMap contributors. Coordinates follow simulated travel.</p>
-                                <p>Roads and vehicles enlarged for visibility. Trees and roof heights are illustrative.</p>
+                                <p>Roads and vehicles enlarged for visibility. Buildings, transfer bays and vegetation are illustrative. Site badges mark buildings where identified. Stripes mark road stops.</p>
                                 <a href="../../assets/gis/ATTRIBUTION.md" target="_blank" rel="noopener">Map data &amp; credits ↗</a>
                             </div>
                         </details>

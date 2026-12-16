@@ -1,4 +1,4 @@
-import {setupPlaceSearch} from '../../web/places.mjs';
+import {accessNote, setupPlaceSearch} from '../../web/places.mjs';
 import {candidateName, matchesPlan} from '../gis-planning.js';
 import {polygons} from '../../web/geo.mjs';
 
@@ -55,7 +55,7 @@ function miniMap(scene, result) {
   };
 }
 
-function setupFeatures(scene, places, result, depot) {
+function setupFeatures(scene, places, result, depot, facilityWays) {
   const store = window.ReliefSimSimulationState;
   const plan = store.getGISSelection(scene.world);
   const alternatives = matchesPlan(store.getPreviewRun(), plan, store.getState())
@@ -72,6 +72,12 @@ function setupFeatures(scene, places, result, depot) {
     ...alternatives,
   ].filter(site => scene.points[site.node]);
 
+  for (const site of sites) {
+    const wayId = site.kind === 'Alternative depot'
+      ? plan.depotCandidates.find(item => item.node === site.node)?.wayId : facilityWays?.[site.node];
+    site.facility = places.facility({node: site.node, wayId});
+    site.onSelect = () => inspect(site);
+  }
   const panel = $('featureDetails');
   function close() {
     panel.hidden = true;
@@ -93,35 +99,53 @@ function setupFeatures(scene, places, result, depot) {
   }
   function inspect(item, focus = false) {
     const {name, kind, place, node, demand, reachable} = item;
-    const point = place?.point ?? scene.world.nodes[node];
+    const building = item.facility ?? place;
+    const point = building?.point ?? scene.world.nodes[node];
     if (focus) {
       remember();
-      scene.focusPoint(place ? scene.project.toLocal(point) : scene.points[node], place?.code ? 6 : 1);
+      scene.focusPoint(item.bay?.toArray() ?? scene.project.toLocal(point), place?.code ? 6 : 1, scene.points[node]);
     }
     scene.focusedPlace = place;
     scene.selectedSite = node;
     const info = [kind];
+    const details = [];
+    if (building?.type) {
+      info.push(building.type, 'OSM way ' + building.id);
+      if (building.name !== name) info.push(building.name);
+      details.push(node == null ? accessNote(building)
+        : `Planning role · Node ${node} is ${building.metres.toFixed(1)} m away. Access and relief use unverified.`);
+    }
     if (place?.code) info.push('PSGC ' + place.code, 'Indicative boundary · NAMRIA & PSA via OCHA');
     else {
-      if (place) info.push('OSM way ' + place.id);
-      else {
-        info.push('Node ' + node);
-        if (Number.isFinite(demand)) info.push(demand.toLocaleString() + ' packs requested');
-        if (reachable === false) info.push('Unreachable');
+      if (place && !place.type) info.push('OSM way ' + place.id);
+      if (!place) {
+        if (!building) info.push('Hypothetical site', 'OSM road graph · Node ' + node);
+        if (item.bay) details.push(kind === 'Depot' ? 'Illustrative warehouse' : 'Illustrative receiving canopy');
+        if (Number.isFinite(demand)) {
+          details.push(demand.toLocaleString() + ' packs requested',
+            reachable ? 'Reachable · ' + (item.distance_m / 1000).toFixed(2) + ' km by road' : 'Unreachable');
+        } else if (node === result.start) {
+          details.push(result.stock.toLocaleString() + ' packs at start',
+            result.destinations.filter(s => s.reachable).length + '/' + result.destinations.length + ' receivers reachable');
+        } else details.push('Inactive · route not evaluated');
       }
       info.push(places.locate(point).title + ' (indicative)',
         'Approx. ' + point[1].toFixed(5) + '° N, ' + point[0].toFixed(5) + '° E');
     }
     text('featureName', name);
-    text('featureInfo', info.join(' · '));
+    text('featureSource', info.join(' · '));
+    text('featurePlan', details.join(' · '));
     panel.hidden = false;
+    panel.scrollTop = 0;
     $('focusFeature').onclick = () => inspect(item, true);
+    $('returnFeature').hidden = $('mapBack').hidden;
     scene.requestRender();
   }
   const remember = setupPlaceSearch(scene, places, () => sites, item => inspect(item, true), restore);
   $('closeFeature').onclick = close;
   scene.closeFeature = close;
-  scene.showSites(sites.map(site => ({...site, onSelect: () => inspect(site)})));
+  scene.showSites(sites);
+  $('returnFeature').onclick = () => $('mapBack').click();
   const inspectPlace = (place, focus) => inspect({
     place, name: place.name, kind: place.id ? 'Landmark' : 'Barangay',
   }, focus);
@@ -173,8 +197,8 @@ function navigation({speed, driven, remaining, progress, next}) {
     ? events[next.type] + ' in ' + (next.minutes < .1 ? '<0.1' : next.minutes.toFixed(1)) + ' sim min' : '');
 }
 
-export function setupLocation(scene, places, result, depot) {
-  setupFeatures(scene, places, result, depot);
+export function setupLocation(scene, places, result, depot, facilityWays) {
+  setupFeatures(scene, places, result, depot, facilityWays);
   text('originName', 'From ' + depot);
   const updateMap = miniMap(scene, result);
   let last;
@@ -185,6 +209,12 @@ export function setupLocation(scene, places, result, depot) {
     const metrics = player.navigation(vehicle);
     if (player.mode === 'ready') metrics.next = null;
     navigation(metrics);
+    const used = vehicle.liveFuelSpentL;
+    text('vehicleFuel', result.travel && Number.isFinite(vehicle.tank_litres)
+      ? `${used.toFixed(2)} L used · ${Math.max(0, vehicle.tank_litres - used).toFixed(2)} L left` : '');
+    text('missionOutcome', player.mode === 'finished'
+      ? `Run complete · ${result.delivered.toLocaleString()} delivered · ${result.unmet.toLocaleString()} unmet`
+      : `${player.delivered.toLocaleString()} delivered · ${player.demand.toLocaleString()} remaining`);
     const position = scene.vehicles.get(vehicle.id).model.position.toArray();
     const key = [vehicle.id, vehicle.status, vehicle.destinationId, position[0], position[2]].join('/');
     if (last === key) return;
@@ -195,6 +225,7 @@ export function setupLocation(scene, places, result, depot) {
     const route = player.timeline.routes[vehicle.destinationId];
     const destination = returning ? depot : vehicle.destination;
     text('areaName', title);
+    text('missionArea', title + ' (approx.)');
     text('nearestPlace', reference);
     text('coordinates', point[1].toFixed(5) + '° N  ·  ' + point[0].toFixed(5) + '° E');
     text('locatedVehicle', $('followVehicle').selectedOptions[0].text);

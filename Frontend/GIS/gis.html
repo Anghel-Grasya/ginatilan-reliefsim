@@ -163,13 +163,18 @@
 
   <div class="stage-bottom">
     <details class="glass legend-box" id="placesPanel" hidden>
-      <summary>Barangays &amp; landmarks</summary>
+      <summary>Barangays, landmarks &amp; facilities</summary>
       <div class="place-controls">
         <label><input type="checkbox" id="gisNames" checked> Place names</label>
         <label><input type="checkbox" id="gisBoundaries"> Barangay boundaries</label>
         <select id="gisPlace" aria-label="Find a barangay or landmark"><option value="">Find a place…</option></select>
         <button id="gisFocus" type="button" disabled class="icon-btn" data-tip="Focus" aria-label="Focus" data-icon="crosshair"><i data-lucide="crosshair" aria-hidden="true"></i><span class="icon-label">Focus</span></button>
       </div>
+      <form id="facilityPlan" hidden>
+        <button type="button" id="addDepot">Add as depot</button>
+        <input type="number" id="facilityDemand" min="1" max="100000" required placeholder="Packs" aria-label="Planned receiver demand in packs">
+        <button type="submit">Add receiver</button>
+      </form>
       <p class="map-caption" id="placeDetail">Indicative boundaries · NAMRIA &amp; PSA via OCHA. Landmarks © OpenStreetMap contributors.</p>
       <a href="../../assets/gis/ATTRIBUTION.md" target="_blank" rel="noopener">Sources and limitations ↗</a>
     </details>

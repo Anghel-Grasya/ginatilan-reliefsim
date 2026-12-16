@@ -1,4 +1,4 @@
-import {loadPlaces} from "../../web/places.mjs";
+import {indexFacilities, loadPlaces} from "../../web/places.mjs";
 import {setupLocation} from "./location.js";
 import {loadWorld} from "../../web/api.js";
 import * as THREE from "three";
@@ -29,7 +29,8 @@ class LiveScene extends GISScene {
         });
         this.otherRoutes = new THREE.Group();
         this.nearRoute = new THREE.Group();
-        this.scene.add(this.otherRoutes, this.nearRoute);
+        this.nearAlternatives = new THREE.Group();
+        this.scene.add(this.otherRoutes, this.nearRoute, this.nearAlternatives);
         this.ready = true;
         this.preset("overview", false);
     }
@@ -45,7 +46,8 @@ class LiveScene extends GISScene {
         }
     }
 
-    preset(mode, smooth = true) {
+    preset(mode, smooth = true, focusing = false) {
+        if (!focusing) this.clearPlaceHistory?.();
         this.closeFeature?.();
         const from = this.cameraPose();
         // Flush residual drag momentum before calculating a repeatable preset.
@@ -66,7 +68,7 @@ class LiveScene extends GISScene {
             if (!model) return this.preset("overview", false);
             target.copy(model.position);
             target.y += 5;
-            this.camera.position.copy(target).add(new THREE.Vector3(42, 23, -46));
+            this.camera.position.copy(target).add(new THREE.Vector3(28, 17, -30));
             this.controls.autoRotate = !this.reduced;
             this.controls.autoRotateSpeed = .7;
         } else {
@@ -96,13 +98,26 @@ class LiveScene extends GISScene {
         this.requestRender();
     }
 
-    focusPoint([x, , z], scale = 1) {
+    focusPoint([x, , z], scale = 1, stop = null) {
         const from = this.cameraPose();
-        this.preset("overview", false);
+        this.preset("overview", false, true);
         this.view = "free";
         if (compact.matches) for (const panel of panels) panel.open = false;
-        this.controls.target.set(x, this.sampleLocal(x, z) + 4, z);
-        this.camera.position.copy(this.controls.target).addScaledVector(new THREE.Vector3(0, 175, 125), scale);
+        const offset = new THREE.Vector3(0, 175, 125);
+        let height = 4;
+        if (stop) {
+            // Frame both the footprint and the actual road stop, looking in from the road.
+            const dx = stop[0] - x, dz = stop[2] - z;
+            const gap = Math.hypot(dx, dz);
+            const angle = (gap > 1 ? Math.atan2(dx, dz) : 0) + 1.12;
+            offset.set(Math.sin(angle) * 67, 49, Math.cos(angle) * 67);
+            scale = Math.max(1, gap / 32) * (this.camera.aspect < 1 ? 1.4 : 1);
+            x += dx * .4;
+            z += dz * .4;
+            height = 3;
+        }
+        this.controls.target.set(x, this.sampleLocal(x, z) + height, z);
+        this.camera.position.copy(this.controls.target).addScaledVector(offset, scale);
         this.camera.lookAt(this.controls.target);
         this.controls.update();
         if (!this.reduced) this.startCameraMotion(from);
@@ -118,6 +133,7 @@ class LiveScene extends GISScene {
     }
 
     followVehicle(id) {
+        this.clearPlaceHistory?.();
         this.closeFeature?.();
         if (!this.vehicles.has(id)) return;
         const from = this.cameraPose();
@@ -152,7 +168,7 @@ class LiveScene extends GISScene {
         this.chaseTime = now;
         this.chaseHeading += blend * Math.atan2(Math.sin(delta), Math.cos(delta));
         const forward = new THREE.Vector3(Math.sin(this.chaseHeading), 0, Math.cos(this.chaseHeading));
-        const scale = Math.max(.55, model.userData.axle / 8);
+        const scale = Math.max(.39, model.userData.axle / 8);
         const target = this.controls.target.copy(model.position).addScaledVector(forward, 11 * scale);
         target.y += 10 * scale;
         const wide = this.camera.aspect >= 1;
@@ -188,20 +204,27 @@ class LiveScene extends GISScene {
         if (distance < 300 && this.scenery.visible && this.buildingBounds?.length) {
             const sight = new THREE.Ray(target, eye.clone().sub(target).normalize());
             const hit = new THREE.Vector3();
-            for (const bounds of this.buildingBounds) {
-                if (!sight.intersectBox(bounds, hit)) continue;
+            for (const bounds of this.buildingBounds.concat(this.bayBounds ?? [])) {
+                if (bounds.containsPoint(target) || !sight.intersectBox(bounds, hit)) continue;
                 const fraction = hit.distanceTo(target) / distance;
                 if (fraction > 1 || fraction < .05) continue;
                 eye.y = Math.max(eye.y, target.y + (bounds.max.y + 2 - target.y) / fraction);
             }
         }
         camera.lookAt(target);
+        // Preserve sub-metre depth separation at municipal overview distances.
+        const near = THREE.MathUtils.clamp(Math.floor(distance / 120), 1, 100);
+        if (camera.near !== near) {
+            camera.near = near;
+            camera.updateProjectionMatrix();
+        }
         this.scene.fog.near = Math.max(130, distance - span * .36);
         this.scene.fog.far = distance + (distance < 1000 ? 4200 : span * 1.25);
         const close = distance < 1200;
         this.nearRoute.visible = close && this.routesEnabled;
         this.routeLayer.visible = !close && this.routesEnabled;
         this.otherRoutes.visible = !close && this.routesEnabled;
+        this.nearAlternatives.visible = close && this.routesEnabled;
         if (this.close !== close) {
             this.close = close;
             this.roadLayer.children.forEach((mesh, i) => {
@@ -222,7 +245,7 @@ class LiveScene extends GISScene {
         this.watchedNodes = nodes;
         const links = nodes.slice(1).map((node, i) => [this.points[nodes[i]], this.points[node]]);
         this.overlay(this.routeLayer, links, "#36ffdc", 39, 5);
-        this.overlay(this.nearRoute, links, "#23e9c4", 3.2, 5);
+        this.overlay(this.nearRoute, links, "#32e2c2", 1.55, 5);
         for (const layer of [this.routeLayer, this.nearRoute]) {
             for (const line of layer.children) line.material.fog = false;
         }
@@ -287,6 +310,7 @@ class LiveScene extends GISScene {
         const leftOpen = !compact.matches && document.querySelector(".left-stack .overlay[open]");
         const priority = label => {
             if (label.vehicleId === this.selected) return 3;
+            if (label.closure) return 2;
             if (label.facility && label.node === this.selectedSite) return 2;
             return label.facility ? 1 : 0;
         };
@@ -297,6 +321,7 @@ class LiveScene extends GISScene {
                 el.hidden = true;
                 continue;
             }
+            if (label.closure && !this.blockLayer.visible) el.hidden = true;
             if (label.vehicleId) {
                 const watched = label.vehicleId === this.selected;
                 el.classList.toggle("show-phase", watched);
@@ -306,7 +331,9 @@ class LiveScene extends GISScene {
             }
             if (el.hidden) continue;
             const anchor = parseFloat(el.style.left), y = parseFloat(el.style.top);
-            const half = label.facility ? 78 : label.vehicleId === this.selected ? (width < 600 ? 20 : 108) : 18;
+            const small = label.facility && label.node !== this.selectedSite && (!this.close || width < 600);
+            el.classList.toggle("compact-pin", Boolean(small));
+            const half = label.facility ? (small ? 22 : 78) : label.vehicleId === this.selected ? (width < 600 ? 20 : 108) : 18;
             // Keep the badge outside the expanded side panels. The leader
             // still points to the same projected location.
             const left = leftOpen ? 265 : 4, right = width - (rightOpen ? 253 : 4);
@@ -393,13 +420,23 @@ function configureRun(scene, scenario, result, places) {
     byId("viewOrbit").disabled = !scene.selected;
     scene.routesEnabled = true;
     scene.showBlocks(result.blocked);
+    for (const edge of result.blocked.slice(0, 12)) {
+        const [a,b] = scene.world.edges[edge];
+        const position = new THREE.Vector3(...scene.points[a]).lerp(new THREE.Vector3(...scene.points[b]), .5);
+        position.y = scene.roadSurface(position.x, position.z) + 4;
+        const label = scene.addLabel("⛔", position, "closure-label");
+        label.closure = true;
+        label.element.title = "Hypothetical closure · link " + edge;
+        label.element.setAttribute("aria-label", label.element.title);
+    }
     // Use only routes dispatched by Python. An inaccessible site has no path.
     const dispatched = new Set(result.playback.events.filter(e => e.type === "DEPART").map(e => e.destination_id));
     const links = [...dispatched].flatMap(id => {
         const {nodes} = result.playback.routes[id];
         return nodes.slice(1).map((node,i) => [scene.points[nodes[i]], scene.points[node]]);
     });
-    scene.overlay(scene.otherRoutes, links, "#ffb65c", 29, 3);
+    scene.overlay(scene.otherRoutes, links, "#ffb65c", 24, 3);
+    scene.overlay(scene.nearAlternatives, links, "#ffb65c", 1, 3);
     for (const button of document.querySelectorAll("[data-camera]")) {
         button.onclick = () => scene.preset(button.dataset.camera);
     }
@@ -421,7 +458,7 @@ function configureRun(scene, scenario, result, places) {
     const bar = byId("timeline");
     bar.max = result.playback.duration_min || 1;
     const watched = byId("followVehicle");
-    const locate = setupLocation(scene, places, result, depot);
+    const locate = setupLocation(scene, places, result, depot, scenario.facilityWays);
     let currentPlayer;
     const playback = setupPlayback({
         scene, selectSimulationView: () => {},
@@ -446,6 +483,9 @@ function configureRun(scene, scenario, result, places) {
     // Read-only diagnostics for checking the rendered models against the Python timeline.
     window.ReliefSimLiveView = () => ({
         view: scene.view, followed: scene.followed, selected: scene.selected, frames: scene.frames, moving: Boolean(scene.cameraMotion),
+        sites: scene.labels.filter(label => label.facility).map(label => ({
+            node: label.node, point: scene.project.toGeographic(label.position.toArray()),
+        })),
         terrain: Boolean(scene.grid), imagery: Boolean(scene.context?.texture),
         camera: scene.camera.position.toArray(), calls: scene.renderer.info.render.calls,
         vehicles: [...scene.vehicles].map(([id,{model,status}]) => ({
@@ -473,6 +513,7 @@ async function initializePlayback() {
         const [terrain, places] = await Promise.all([
             loadLandscape(world, message => warnings.push(message)), loadPlaces(),
         ]);
+        indexFacilities(places, world);
         liveRun.hidden = false;
         const scene = new LiveScene(world, terrain);
         configureRun(scene, scenario, result, places);

@@ -1,4 +1,4 @@
-import {polygons, projection} from './geo.mjs';
+import {EARTH_RADIUS_M, polygons, projection} from './geo.mjs';
 
 // Crossing parity for closed GeoJSON rings. Keep shared edges unassigned.
 function ringContains([x, y], ring) {
@@ -83,7 +83,48 @@ export async function loadPlaces() {
   const [areas, ways] = await Promise.allSettled([
     read('barangays.geojson'), read('landmarks.json'),
   ]);
-  return makePlaces(areas.value ?? {features: []}, ways.value ?? []);
+  const landmarks = Array.isArray(ways.value) ? ways.value.filter(place =>
+    Number.isSafeInteger(place?.id) && typeof place.name === 'string' &&
+    Array.isArray(place.point) && place.point.length === 2 && place.point.every(Number.isFinite)) : [];
+  return makePlaces(areas.value ?? {features: []}, landmarks);
+}
+
+// Match simulation.distance_m and lgu_scenario.snap, including first-index ties.
+// Only the node enters the routing request. The offset is never a travel leg.
+export function nearestRoad(point, nodes) {
+  const rad = Math.PI / 180;
+  let node = null, metres = Infinity;
+  nodes.forEach(([x, y], index) => {
+    const distance = EARTH_RADIUS_M * Math.hypot((y - point[1]) * rad,
+      Math.cos((y + point[1]) * rad / 2) * (x - point[0]) * rad);
+    if (distance < metres) {
+      node = index;
+      metres = distance;
+    }
+  });
+  return {node, metres};
+}
+
+export function indexFacilities(places, world) {
+  const byWay = new Map();
+  for (const place of places.landmarks) {
+    if (!place.type || !places.areaAt(place.point)
+        || !world.boundary.features.some(f => contains(f.geometry, place.point))) continue;
+    const {node, metres} = nearestRoad(place.point, world.nodes);
+    Object.assign(place, {node, metres, eligible: metres <= 100});
+    byWay.set(place.id, place);
+  }
+  // Validate persisted provenance against this graph, never a user-editable name.
+  places.facility = site => {
+    const place = byWay.get(site?.wayId);
+    return place?.eligible && place.node === site.node ? place : null;
+  };
+}
+
+export function accessNote(place) {
+  if (!Number.isFinite(place.metres)) return 'Inspection only · location or road association unverified.';
+  return `${place.type} · ${place.eligible ? 'Planning candidate' : 'Inspection only'} · ` +
+    `Nearest road node ${place.node} · ${place.metres.toFixed(1)} m offset (100 m limit). Access and relief use unverified.`;
 }
 
 // Both maps use the current plan at search time. Names never become HTML.
@@ -105,7 +146,7 @@ export function setupPlaceSearch(scene, places, sites, choose, restore) {
   scene.canvas.closest('.simulation-area, .content').append(panel);
   const input = panel.querySelector('input'), results = panel.querySelector('#placeResults');
   const mapped = [...places.areas, ...places.landmarks].map(place => ({
-    kind: place.id ? 'Landmark' : 'Barangay', name: place.name, place,
+    kind: place.type ?? (place.id ? 'Landmark' : 'Barangay'), name: place.name, place,
   }));
   const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
   let previous;
@@ -113,6 +154,10 @@ export function setupPlaceSearch(scene, places, sites, choose, restore) {
     previous ??= {...scene.cameraPose(), view: scene.view, followSnapshot: scene.followSnapshot};
     back.hidden = false;
   }
+  scene.clearPlaceHistory = () => {
+    previous = null;
+    back.hidden = true;
+  };
   function close() {
     panel.hidden = true;
     scene.requestRender();
@@ -121,8 +166,7 @@ export function setupPlaceSearch(scene, places, sites, choose, restore) {
   back.onclick = () => {
     close();
     restore(previous);
-    previous = null;
-    back.hidden = true;
+    scene.clearPlaceHistory();
     trigger.focus({preventScroll: true});
   };
   function render() {

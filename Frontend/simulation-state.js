@@ -136,11 +136,12 @@
             : [];
         const label = name => typeof name === "string" ? name.trim().slice(0, 100) : "";
         const start = node(value.start);
+        const provenance = item => Number.isSafeInteger(item.wayId) && item.wayId > 0 ? {wayId: item.wayId} : {};
         const depotCandidates = new Map();
         for (const item of Array.isArray(value.depotCandidates) ? value.depotCandidates : []) {
             const id = node(item?.node);
             if (id !== null && !depotCandidates.has(id)) {
-                depotCandidates.set(id, {node: id, name: label(item.name)});
+                depotCandidates.set(id, {node: id, name: label(item.name), ...provenance(item)});
             }
         }
         if (start !== null && !depotCandidates.has(start)) depotCandidates.set(start, {node: start, name: ""});
@@ -155,7 +156,7 @@
                 || item.demand < 0 || item.demand > 100000) continue;
             seen.add(id);
             const name = label(item.name);
-            destinations.push(name ? {node: id, demand: item.demand, name} : {node: id, demand: item.demand});
+            destinations.push({node: id, demand: item.demand, ...(name ? {name} : {}), ...provenance(item)});
         }
         return {graphId: value.graphId, start, end: destinations[0]?.node ?? null,
             depotCandidates: [...depotCandidates.values()], destinations, blocked};

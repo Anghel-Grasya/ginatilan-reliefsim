@@ -1,7 +1,7 @@
 ﻿import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {contains, makePlaces, labelPoint} from './web/places.mjs';
+import {contains, makePlaces, labelPoint, indexFacilities, nearestRoad} from './web/places.mjs';
 
 const read = file => JSON.parse(readFileSync(new URL('./assets/gis/' + file, import.meta.url)));
 const boundaries = read('barangays.geojson');
@@ -20,10 +20,15 @@ test('Ginatilan has 14 source polygons and each label lies in its own area', () 
 
 test('landmarks reproduce interior points and names of original OSM ways', () => {
   const footprints = read('buildings.geojson').features;
-  assert.equal(new Set(places.landmarks.map(f => f.id)).size, 11);
+  assert.equal(new Set(places.landmarks.map(f => f.id)).size, 14);
   for (const landmark of places.landmarks) {
     const way = footprints.find(f => f.id === landmark.id);
     assert.equal(way.properties.name, landmark.name);
+    const tags = way.properties;
+    const type = tags.amenity === 'townhall'
+      ? (tags['townhall:type'] === 'barangay' ? 'Barangay hall' : 'Municipal hall')
+      : tags.name.endsWith('Covered Court') ? 'Covered court' : undefined;
+    assert.equal(landmark.type, type);
     assert.deepEqual(labelPoint(way.geometry), landmark.point);
     assert.ok(contains(way.geometry, landmark.point));
     assert.ok(places.areaAt(landmark.point));
@@ -42,4 +47,24 @@ test('holes, disconnected parts, boundary edges and ambiguous coverage', () => {
   assert.equal(outside.title, 'Barangay uncertain');
   assert.match(outside.reference, /^Approx\./);
   assert.equal(makePlaces({features: []}, []).locate([123.31, 9.57]).reference, '');
+});
+
+test('facility identity needs the matching OSM way and graph node, with a 100 m limit', () => {
+  const places = makePlaces(boundaries, read('landmarks.json'));
+  const boundary = JSON.parse(readFileSync(new URL('ginatilan_boundary.geojson', import.meta.url)));
+  const nodes = [[123.311879, 9.5698411]];
+  indexFacilities(places, {boundary, nodes});
+  const hall = places.facility({wayId: 958713846, node: 0});
+  assert.equal(hall.name, 'Bulwagang Pambayan ng Ginatilan');
+  assert.equal(hall.type, 'Municipal hall');
+  assert.equal(hall.metres.toFixed(1), '31.0');
+  assert.notDeepEqual(hall.point, nodes[0]);
+  assert.equal(places.facility({node: 0, name: hall.name}), null);
+  assert.equal(places.facility({node: 1, wayId: hall.id}), null);
+  assert.equal(places.facility({node: 0, wayId: 958711903}), null);
+  assert.equal(places.landmarks.some(p => p.id === 1102809040), false);
+  assert.equal(nearestRoad(hall.point, [...nodes,...nodes]).node, 0);
+  const missing = makePlaces(boundaries, []);
+  indexFacilities(missing, {boundary, nodes});
+  assert.equal(missing.facility({node: 0, wayId: hall.id}), null);
 });

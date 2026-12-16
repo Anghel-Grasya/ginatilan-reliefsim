@@ -118,13 +118,28 @@ leaves ambiguous or missing coverage unassigned.
 Each ID is the source way number, viewable at
 [OpenStreetMap](https://www.openstreetmap.org/way/958713846) by substituting
 that ID in the URL. Names retain source spellings, including Cañorong where
-the boundary dataset says Canorong. The 11 points are interior label anchors
+the boundary dataset says Canorong. The 14 points are interior label anchors
 computed by `labelPoint` in `web/places.mjs` and checked against the source
 ways in `test_places.mjs`. They approximate mapped buildings. They do not
 identify entrances, field-verified facilities, or approved relief sites.
 Distances are approximate straight-line offsets to the nearest included
 landmark. Vehicle coordinates reflect the simulated road position.
 No Google Maps assets, screenshot coordinates or private LGU data were used.
+
+### Planning candidates
+
+The landmark extract includes the three additional in-boundary covered courts
+at Anao, Cagsing and Cañorong. Types come from OSM town hall tags and the
+covered court names. The app checks each anchor against both local boundary
+layers before considering it for planning. The closest Python graph node
+within 100 m is used, following the distance and tie rule in
+`lgu_scenario.snap`. The straight-line gap is shown separately and excluded
+from routing, time, distance and fuel. The node is a planning assumption.
+Only Python route checks establish model reachability under selected closures.
+The building, road access, current availability, official relief role and
+historical use are unverified. Covered-court slabs, facades, bays and other
+architectural details are illustrative. Manual staging models are offset
+symbols and do not represent additional surveyed buildings or roads.
 
 ### Philippines JSON Maps license
 

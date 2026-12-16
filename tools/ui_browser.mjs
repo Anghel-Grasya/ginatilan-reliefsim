@@ -74,7 +74,15 @@ export async function reviewUI({call, evaluate, waitFor, baseUrl, out}) {
       await waitFor("document.getElementById('sidebar').getBoundingClientRect().left >= -1");
       assert.equal(await evaluate("document.activeElement.getAttribute('aria-current')"), 'page');
     } else {
-      assert.ok(await evaluate("document.getElementById('sidebar').getBoundingClientRect().right > 200"));
+      // PR #35 switched desktop navigation to the 84px icon rail.
+      assert.ok(await evaluate(`(() => {
+        const sidebar = document.getElementById('sidebar');
+        const box = sidebar.getBoundingClientRect();
+        return box.left === 0 && box.width === 84 && [...sidebar.querySelectorAll('nav a')].every(link => {
+          const icon = link.querySelector('svg').getBoundingClientRect();
+          return link.getAttribute('aria-label') && icon.width > 0 && icon.left >= box.left && icon.right <= box.right;
+        });
+      })()`), path);
       if (desktopGIS) {
         const width = await evaluate("document.querySelector('#map canvas').clientWidth");
         await click('.menu-toggle');

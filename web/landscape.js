@@ -76,13 +76,16 @@ export function addHouse(ring, base, roofY, height, index, tags, vertices, color
   const [a, b, c, d] = corners;
   const length = a.distanceTo(b), width = a.distanceTo(d);
   const eave = roofY - Math.min(width * .23, height * .36, 3.2);
-  const inset = Math.min(.42, width * .35 / length);
+  const open = tags.building === 'roof' || tags.leisure === 'sports_hall';
+  const school = tags.building === 'school';
+  const civic = tags.amenity === 'townhall';
+  const inset = open || school ? 0 : Math.min(.42, width * .35 / length);
   const west = a.clone().lerp(d, .5), east = b.clone().lerp(c, .5);
   const left = west.clone().lerp(east, inset).setY(roofY);
   const right = east.clone().lerp(west, inset).setY(roofY);
   const metal = ['#ae5440', '#778f95', '#537988', '#b0ada1', '#827d73', '#904640', '#598277'];
   const wall = new THREE.Color(['#e5d8b9', '#d6d5c9', '#c2d3be', '#d3b79a'][index % 4]);
-  const roof = new THREE.Color(metal[index % metal.length]);
+  const roof = new THREE.Color(civic ? '#38647b' : school ? '#994f3b' : open ? '#548286' : metal[index % metal.length]);
   const trim = new THREE.Color('#594d40'), window = new THREE.Color('#31494e');
   const sill = new THREE.Color('#e8ddc1');
   const face = (color, p, q, r, s) => {
@@ -93,12 +96,19 @@ export function addHouse(ring, base, roofY, height, index, tags, vertices, color
   };
   for (const p of corners) p.y = eave;
   face(roof, a, b, right, left);
-  face(roof, b, c, right);
+  face(inset ? roof : wall, b, c, right);
   face(roof, c, d, left, right);
-  face(roof, d, a, left);
-
-  const open = tags.building === 'roof' || tags.leisure === 'sports_hall';
-  const school = tags.building === 'school';
+  face(inset ? roof : wall, d, a, left);
+  const floor = roofY - height + .16;
+  if (open) {
+    const deck = corners.map(p => p.clone().setY(floor));
+    face(new THREE.Color('#acaa99'), ...deck);
+    const outline = deck.map((p, i) => p.clone().lerp(deck[(i+2)%4], .06).setY(floor + .03));
+    for (const [i, p] of outline.entries()) {
+      const q = outline[(i+1)%4];
+      face(sill, p, q, q.clone().lerp(outline[(i+3)%4], .006), p.clone().lerp(outline[(i+2)%4], .006));
+    }
+  }
   for (const [i, p] of corners.entries()) {
     const q = corners[(i + 1) % 4], span = p.distanceTo(q);
     const normal = new THREE.Vector3(p.z - q.z, 0, q.x - p.x).normalize();
@@ -107,20 +117,38 @@ export function addHouse(ring, base, roofY, height, index, tags, vertices, color
       face(color, point(start, low, offset), point(end, low, offset),
         point(end, high, offset), point(start, high, offset));
     if (open) {
-      panel(wall, 0, Math.min(.15, .35 / span), base, eave, 0);
+      panel(trim, 0, 1, base, floor, 0);
+      const bays = Math.max(1, Math.round(span / 5));
+      for (let j = 0; j < bays; j++) {
+        const t = j / bays;
+        const end = t + .4 / span;
+        panel(wall, t, end, floor, eave, 0);
+        panel(wall, end, t, floor, eave, -.4);
+        for (const edge of [t, end]) {
+          const outer = edge === t ? 0 : -.4, inner = -.4 - outer;
+          face(wall, point(edge,floor,inner), point(edge,floor,outer),
+            point(edge,eave,outer), point(edge,eave,inner));
+        }
+      }
+      panel(trim, 0, 1, eave - .45, eave, 0);
     } else {
-      const floor = eave - Math.min(3.25, height * .58);
       panel(wall.clone().multiplyScalar(.63), 0, 1, base, floor, 0);
       panel(wall, 0, 1, floor, eave, 0);
+      if (school || civic) panel(civic ? roof : trim, 0, 1, floor, floor + .32, .03);
       const bays = Math.min(10, Math.floor(span / (school ? 2.6 : 3.4)));
       for (let j = 0; j < bays; j++) {
         const door = i === 0 && j === Math.floor(bays / 2);
         const start = (j + .23) / bays, end = (j + .77) / bays;
-        const bottom = door ? floor : eave - 2.08;
-        panel(door ? trim : window, start, end, bottom, eave - .83, .045);
+        const top = eave - Math.min(.72, height * .12);
+        const bottom = door ? floor : floor + (top - floor) * .32;
+        panel(door ? trim : window, start, end, bottom, top, .045);
+        if (school || civic) {
+          panel(roof, start - .04, end + .04, top, top + .13, .28);
+          if (!door) panel(sill, (start + end)/2, (start + end)/2 + .08/span, bottom, top, .07);
+        }
         if (!door) {
           panel(sill, start, end, bottom - .1, bottom, .065);
-          panel(trim, start, end, bottom + .74, bottom + .81, .065);
+          panel(trim, start, end, (bottom + top)/2, (bottom + top)/2 + .06, .065);
         }
       }
     }
@@ -212,7 +240,7 @@ export function buildVegetation(grid, image, points, edges, footprints, sample, 
   const width = grid.dx * (grid.width - 1), depth = grid.dz * (grid.height - 1);
 
   // Screen out the mapped roads and footprint envelopes with a small buffer.
-  const spacing = 20, stride = Math.ceil(width / spacing) + 2;
+  const spacing = rural ? 14 : 20, stride = Math.ceil(width / spacing) + 2;
   const blocked = new Set();
   const reserve = (minX, minZ, maxX, maxZ, margin) => {
     const column = x => Math.floor((x - grid.x) / spacing);
@@ -226,7 +254,7 @@ export function buildVegetation(grid, image, points, edges, footprints, sample, 
     const steps = Math.ceil(Math.hypot(endX - x, endZ - z) / (rural ? 8 : spacing));
     for (let step = 0; step <= steps; step++) {
       const t = step / Math.max(1, steps), px = x + (endX - x) * t, pz = z + (endZ - z) * t;
-      reserve(px, pz, px, pz, rural ? 22 : 19);
+      reserve(px, pz, px, pz, rural ? 20 : 19);
     }
   }
   for (const ring of footprints) {

@@ -167,7 +167,8 @@ body.stage-page .content { overflow: clip; }
     .map-actions { max-width: calc(100% - 24px); flex-wrap: nowrap; overflow-x: auto; }
     .map-actions button { flex: 0 0 auto; white-space: nowrap; }
     .stage-side { top: auto; left: var(--stage-gap); width: auto; max-height: 48dvh; }
-    .stage-panel-body { max-height: calc(48dvh - 60px); }
+    /* Let the body shrink around the actual icon header, padding and gap. */
+    .stage-side:not(:has(.planning-section:not([hidden]))) #gisRoutePanel { max-height: 48dvh; }
     .stage-bottom { bottom: 64px; width: calc(100% - 24px); }
     .stage-side:has(.is-collapsed) ~ .stage-bottom { bottom: 64px; }
     .stage-title p, #gisZoomIn, #gisZoomOut { display: none; }
@@ -178,7 +179,7 @@ body.stage-page .content { overflow: clip; }
     .stage-status .map-source { display: none; }
 }
 @media (min-width: 1024px) {
-    .stage-panel-body { max-height: calc(100dvh - var(--stage-top) - var(--stage-gap) - 60px); }
+    .stage-side:not(:has(.planning-section:not([hidden]))) #gisRoutePanel { max-height: 100%; }
 }
 
 .gis-labels .area-label, .gis-labels .landmark-label {
@@ -196,6 +197,11 @@ body.stage-page .content { overflow: clip; }
 .place-controls select { grid-column: 1 / -1; min-width: 0; font-size: 13px; }
 .place-controls button { grid-column: 1 / -1; }
 #placeDetail { margin-bottom: 6px; }
+#placesPanel[open] { max-height: 65dvh; overflow-y: auto; }
+#facilityPlan:not([hidden]) { display: flex; gap: 5px; margin-bottom: 8px; }
+#facilityPlan input { flex: 1; min-width: 58px; width: 72px; }
+#facilityPlan :is(button,input) { font-size: 12px; min-height: 36px; padding: 5px; }
+#facilityPlan button { background: var(--color-accent); color: var(--color-accent-ink); }
 @media (max-width: 1023px) {
     .stage-side:has(#gisRoutePanel:not(.is-collapsed)), .stage-side:has(.planning-section:not([hidden])) { z-index: 5; }
     .stage-bottom:has(#placesPanel[open]) { z-index: 6; }

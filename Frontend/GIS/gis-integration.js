@@ -1,4 +1,4 @@
-import {loadPlaces, setupPlaceSearch} from "../../web/places.mjs";
+import {accessNote, indexFacilities, loadPlaces, setupPlaceSearch} from "../../web/places.mjs";
 import {TOUCH} from "three";
 import {loadReference, loadWorld} from "../../web/api.js";
 import {ROAD_STYLES} from "../../web/geo.mjs";
@@ -153,6 +153,10 @@ function renderItemDetails() {
         ["Coordinates", coordinate(world.nodes[key])],
         ["Indicative area", places.locate(world.nodes[key]).title],
     ];
+    const place = places.facility(site);
+    if (place) rows.push(["Mapped building", place.name + " · OSM way " + place.id],
+        ["Building point", coordinate(place.point)], ["Planning basis", accessNote(place)]);
+    else rows.push(["Planning basis", "Hypothetical site on the OSM road graph"]);
     if (kind === "receiver") {
         rows.push(["Assumed packs", invalidDemandDrafts.has(key) ? "Invalid demand" : number(site.demand)],
             ["Route", row.querySelector(".receiver-route").textContent]);
@@ -190,13 +194,13 @@ function inspectMapItem(kind, key) {
 
 function redrawMarkers() {
     const depots = selection.depotCandidates.map((site, index) => ({
-        node: site.node, name: candidateName(index, site), shortName: site.node === selection.start ? "W" : `W${index + 1}`,
+        facility: places.facility(site), node: site.node, name: candidateName(index, site), shortName: site.node === selection.start ? "W" : `W${index + 1}`,
         color: site.node === selection.start ? color.depot : color.candidate,
         onSelect: () => inspectMapItem("depot", site.node), onContext: () => openItemPopover("depot", site.node),
     }));
     const routes = routeByNode();
     const receivers = selection.destinations.map((site, index) => ({
-        node: site.node, name: receiverName(index, site), shortName: `R${index + 1}`,
+        facility: places.facility(site), node: site.node, name: receiverName(index, site), shortName: `R${index + 1}`,
         color: routes.get(site.node)?.reachable === false ? color.disconnected : color.receiver,
         onSelect: () => inspectMapItem("receiver", site.node), onContext: () => openItemPopover("receiver", site.node),
     }));
@@ -382,7 +386,10 @@ function popoverContent() {
         const [a, b] = kind === "road" ? world.edges[key] : [key, key];
         const midpoint = world.nodes[a].map((value, i) => (value + world.nodes[b][i]) / 2);
         const {title, reference} = places.locate(midpoint);
-        const basis = kind === "road" ? "Link midpoint" : "Site";
+        const site = (kind === "receiver" ? selection.destinations : selection.depotCandidates).find(s => s.node === key);
+        const facility = kind !== "road" && places.facility(site);
+        if (facility) box.append(makeElement("small", `${facility.name} · OSM way ${facility.id} · ${coordinate(facility.point)} · ${accessNote(facility)}`));
+        const basis = kind === "road" ? "Link midpoint" : "Road node";
         head.after(makeElement("small", `${basis} · ${title} (indicative) · ${reference}`));
     }
     return box;
@@ -732,6 +739,8 @@ async function inspectReference() {
             item.tabIndex = -1;
             item.append(makeElement("strong", site.name),
                 makeElement("small", site.point ? coordinate(site.point) : "Missing source coordinates"),
+                makeElement("small", site.node == null ? "No road snap" :
+                    `Road node ${site.node} · ${site.snap_distance_m} m offset · 2022 listing only, historical use unverified`),
                 makeElement("small", site.warning || (site.reachable
                     ? `Reachable from the reference depot · ${(site.distance_m / 1000).toFixed(2)} km`
                     : "Unreachable from the reference depot")));
@@ -829,6 +838,33 @@ function setupPlaces() {
     const panel = $("placesPanel");
     const select = $("gisPlace");
     const features = [...places.areas, ...places.landmarks];
+    function addFacility(receiver) {
+        const place = selected();
+        if (!place?.eligible) return;
+        const node = place.node;
+        const existing = selection.depotCandidates.some(site => site.node === node) ? "depot"
+            : selection.destinations.some(site => site.node === node) ? "receiver" : null;
+        if (existing) {
+            inspectMapItem(existing, node);
+            text("mapStatus", "This road node is already in the plan. Existing site kept.");
+            return;
+        }
+        const site = {node, name: place.name, wayId: place.id};
+        if (receiver) {
+            selection.destinations.push({...site, demand: $("facilityDemand").valueAsNumber});
+        } else {
+            selection.depotCandidates.push(site);
+            selection.start ??= node;
+        }
+        recalculate();
+        inspectMapItem(receiver ? "receiver" : "depot", node);
+        text("mapStatus", `Planning site added at road node ${node}. The offset to the building is excluded from travel.`);
+    }
+    $("addDepot").onclick = () => addFacility(false);
+    $("facilityPlan").onsubmit = event => {
+        event.preventDefault();
+        addFacility(true);
+    };
     panel.hidden = false;
     for (const place of features) {
         select.add(new Option(place.id ? place.name : "Brgy. " + place.name, String(place.id ?? place.code)));
@@ -838,6 +874,8 @@ function setupPlaces() {
         scene.focusedPlace = place;
         scene.requestRender();
         $("gisFocus").disabled = !place;
+        $("facilityPlan").hidden = !place?.eligible;
+        $("facilityDemand").value = "";
         if (!place) {
             text("placeDetail", "Select a barangay or landmark to see details.");
             return;
@@ -849,6 +887,7 @@ function setupPlaces() {
         text("placeDetail", place.id
             ? `${place.name} · OSM way ${place.id} · Approx. ${coordinate(place.point)} · ${places.locate(place.point).title} (indicative)`
             : `Brgy. ${place.name} · PSGC ${place.code} · Indicative boundary, NAMRIA & PSA via OCHA`);
+        if (place.type) $("placeDetail").append(" · " + accessNote(place));
     }
     scene.addPlaces(places, inspect);
     select.onchange = () => inspect(selected());
@@ -871,10 +910,11 @@ function setupPlaces() {
     const focusPlace = place => focus(scene.project.toLocal(place.point), place.id ? 16 : 3);
     $("gisFocus").onclick = () => {
         if (!selected()) return;
+        remember();
         focusPlace(selected());
         if (matchMedia("(max-width: 1023px)").matches) panel.open = false;
     };
-    setupPlaceSearch(scene, places, () => [
+    const remember = setupPlaceSearch(scene, places, () => [
         ...selection.depotCandidates.map((site, i) => ({kind: "Depot", node: site.node, name: candidateName(i, site)})),
         ...selection.destinations.map((site, i) => ({kind: "Receiver", node: site.node, name: receiverName(i, site)})),
     ], ({place, kind, node}) => {
@@ -883,7 +923,9 @@ function setupPlaces() {
             focusPlace(place);
         } else {
             inspectMapItem(kind.toLowerCase(), node);
-            focus(scene.points[node], 8);
+            const site = [...selection.depotCandidates, ...selection.destinations].find(item => item.node === node);
+            const facility = places.facility(site);
+            focus(facility ? scene.project.toLocal(facility.point) : scene.points[node], 8);
         }
     }, pose => {
         closePopover();
@@ -908,6 +950,7 @@ function setupPlaces() {
 async function initialize() {
     try {
         [world, places] = await Promise.all([loadWorld(), loadPlaces()]);
+        indexFacilities(places, world);
         selection = store.getGISSelection(world);
         scene = createScene();
         scene.reportEmptyPicks = true;

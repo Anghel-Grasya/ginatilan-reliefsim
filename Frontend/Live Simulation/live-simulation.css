@@ -274,3 +274,30 @@
 .overlay[open] summary { justify-content: flex-start; }
 .overlay:not([open]) summary { padding: 10px 13px; gap: 0; }
 .camera-tools button { min-width: 42px; justify-content: center; }
+
+#sceneLabels button.facility-label { min-height: 30px; min-width: 34px; justify-content: center; }
+#sceneLabels .compact-pin { padding: 3px; border-radius: 7px; }
+#sceneLabels .compact-pin span { display: none; }
+#sceneLabels .compact-pin::before { color: inherit; background: transparent; font-size: 12px; }
+#sceneLabels .closure-label { color: #ff727f; padding: 3px; font-size: 14px; }
+#featurePlan { color: var(--copy); margin-top: 8px; line-height: 1.45; }
+#featureInfo, #vehicleFuel { color: var(--soft); font-variant-numeric: tabular-nums; }
+#missionOutcome { margin-top: 6px; color: var(--sea); }
+.mission-title { font-weight: 600; }
+#featureDetails { width: min(420px, 92%); bottom: 32px; }
+@media (min-width: 1101px) and (min-height: 621px) {
+    .left-stack { max-height: calc(100% - 75px); }
+    .overlay[open] summary::after { display: block; }
+    .overlay[open] summary::before { content: attr(aria-label); order: 1; }
+    .overlay[open] summary::after { order: 2; }
+    #locationPanel[open] > summary::before { content: "Vehicle mission"; }
+    #locationPanel #cameraShortcuts > summary { display: none; }
+}
+#featureDetails button { cursor: pointer; }
+@media (max-width: 600px) {
+    #featureDetails { bottom: 8px; padding: 9px 12px; max-height: 42%; }
+    #featureDetails button { min-height: 36px; }
+    .camera-tools button { min-width: 35px; }
+    .camera-tools { max-width: 98%; }
+    #sceneLabels button.facility-label { min-width: 40px; min-height: 38px; }
+}
