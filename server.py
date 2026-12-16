@@ -35,6 +35,8 @@ PUBLIC_FILES = {
     '/Frontend/shared.css', '/Frontend/shared.js', '/Frontend/simulation-state.js',
     '/Frontend/stage.css', '/Frontend/stage.js',
     DASHBOARD, '/Frontend/Dashboard/dashboard.css', '/Frontend/Dashboard/dashboard.js',
+    '/Frontend/Dashboard/dashboard-fx.css', '/Frontend/Dashboard/hero-fx.js',
+    '/Frontend/Dashboard/gis-preview.js',
     '/Frontend/simulationSetup/simulation.html', '/Frontend/simulationSetup/simulation.css',
     '/Frontend/simulationSetup/simulation.js', '/Frontend/simulationSetup/route-preview.js',
     '/Frontend/GIS/gis.html', '/Frontend/GIS/gis.css', '/Frontend/GIS/gis-integration.js',
