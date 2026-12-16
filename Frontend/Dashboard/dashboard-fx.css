@@ -1,0 +1,123 @@
+/* ReliefSim dashboard FX: animated hero banner + interactive GIS preview. */
+:root{--fx-k:1;--fx-spot:.17;--fx-teal:#18dbc1}
+html[data-fx="subtle"]{--fx-k:.55;--fx-spot:.09}
+html[data-fx="bold"]{--fx-k:1.9;--fx-spot:.28}
+
+/* ---------- Hero ---------- */
+.hero{position:relative;isolation:isolate;background:#03141d}
+.hero-content{position:relative;z-index:3}
+.hero-fx{position:absolute;inset:0;z-index:0;overflow:hidden;cursor:crosshair;--px:0;--py:0;--mx:72%;--my:50%}
+.hero-fx__kb{position:absolute;inset:-4%;animation:hfx-kb calc(28s / var(--fx-k)) ease-in-out infinite alternate;will-change:transform}
+@keyframes hfx-kb{from{transform:scale(1) translate(0,0)}to{transform:scale(1.1) translate(-1.5%,-1%)}}
+.hero-fx__p1,.hero-fx__p2{position:absolute;inset:0;transition:transform .35s ease-out}
+.hero-fx__p1{transform:translate(calc(var(--px) * -10px),calc(var(--py) * -6px))}
+.hero-fx__p2{transform:translate(calc(var(--px) * -26px),calc(var(--py) * -14px));pointer-events:none}
+.hero-fx__map{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero-fx__map image{filter:saturate(1.15) brightness(.9)}
+.hfx-road{fill:none;stroke:#18dbc1;stroke-opacity:.4;stroke-width:1.2;stroke-linejoin:round}
+.hfx-route{fill:none;stroke:#7ffbe6;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;animation:hfx-draw calc(8s / var(--fx-k)) ease-in-out infinite;filter:drop-shadow(0 0 4px #18dbc1)}
+@keyframes hfx-draw{0%{stroke-dashoffset:1;opacity:0}10%{opacity:1}55%{stroke-dashoffset:0;opacity:1}88%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+.hfx-dot{fill:#fff;filter:drop-shadow(0 0 5px #18dbc1)}
+.hfx-node{fill:#18dbc1}
+.hfx-pulse{fill:#18dbc1;fill-opacity:.45;transform-box:fill-box;transform-origin:center;animation:hfx-pulse calc(2.6s / var(--fx-k)) ease-out infinite}
+@keyframes hfx-pulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(3.4);opacity:0}}
+html[data-fx="subtle"] .hfx-rt:nth-of-type(n+2){display:none}
+html[data-fx="medium"] .hfx-rt:nth-of-type(n+3){display:none}
+.hfx-mist{position:absolute;width:55%;height:34%;border-radius:50%;background:radial-gradient(closest-side,rgba(220,255,248,.12),transparent);animation:hfx-mist calc(30s / var(--fx-k)) ease-in-out infinite alternate}
+.hfx-mist.m1{left:20%;top:8%}.hfx-mist.m2{left:50%;top:52%;animation-delay:-11s}
+@keyframes hfx-mist{from{transform:translateX(-8%)}to{transform:translateX(10%)}}
+.hfx-pt{position:absolute;width:3px;height:3px;border-radius:50%;background:#9ffcee;animation:hfx-float linear infinite}
+@keyframes hfx-float{0%{transform:translateY(0);opacity:0}15%{opacity:.85}100%{transform:translateY(-110px);opacity:0}}
+.hero-fx__spot{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(circle 150px at var(--mx) var(--my),rgba(130,255,230,var(--fx-spot)),transparent 72%)}
+.hero-fx__radar{position:absolute;right:18px;bottom:16px;width:84px;height:84px;border-radius:50%;border:1px solid rgba(24,219,193,.35);pointer-events:none}
+.hero-fx__radar::before,.hero-fx__radar::after{content:"";position:absolute;border:1px solid rgba(24,219,193,.18);border-radius:50%;inset:20px}
+.hero-fx__radar::after{inset:38px}
+.hero-fx__radar i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(24,219,193,.45),transparent 26%);animation:hfx-spin calc(4.5s / var(--fx-k)) linear infinite}
+@keyframes hfx-spin{to{transform:rotate(360deg)}}
+.hero-fx__shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(3,20,29,.97) 22%,rgba(3,20,29,.7) 42%,rgba(3,20,29,.12) 80%)}
+.hfx-ping{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2px solid #7ffbe6;pointer-events:none;animation:hfx-ping .95s ease-out forwards;z-index:2}
+@keyframes hfx-ping{from{transform:scale(.3);opacity:1}to{transform:scale(6);opacity:0}}
+.fx-switch{position:absolute;top:12px;right:14px;z-index:4;display:flex;align-items:center;gap:2px;padding:3px;border-radius:9px;background:rgba(3,20,29,.7);border:1px solid #1d5668;font-size:11px;color:#a9bac7;backdrop-filter:blur(4px)}
+.fx-switch span{padding:0 8px 0 6px}
+.fx-switch button{height:24px!important;padding:0 10px!important;border-radius:6px!important;border:0!important;background:transparent!important;color:#c9d6de!important;font-size:11px;font-weight:600;cursor:pointer}
+.fx-switch button[aria-pressed="true"]{background:var(--fx-teal)!important;color:#06202b!important}
+.fx-switch button:hover:not([aria-pressed="true"]){background:rgba(24,219,193,.16)!important}
+.hero-buttons button{transition:transform .18s,box-shadow .18s}
+.hero-buttons button:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(24,219,193,.28)}
+.hero.fx-paused *{animation-play-state:paused!important}
+
+/* ---------- GIS preview ---------- */
+.gis-preview{height:340px}
+.gis-preview .map-grid{position:absolute;inset:0;overflow:hidden}
+.gp-svg{position:absolute;left:0;top:0;bottom:0;right:248px;width:calc(100% - 248px);height:100%;cursor:grab;touch-action:none;user-select:none;display:block}
+.gp-svg.drag{cursor:grabbing}
+.gp-svg .layer{transition:opacity .5s}
+.gp-svg .layer.is-off{opacity:0;pointer-events:none}
+.gp-svg.hl-roads #L-boundary:not(.is-off),.gp-svg.hl-roads #L-buildings:not(.is-off),.gp-svg.hl-boundary #L-roads:not(.is-off),.gp-svg.hl-boundary #L-buildings:not(.is-off),.gp-svg.hl-buildings #L-roads:not(.is-off),.gp-svg.hl-buildings #L-boundary:not(.is-off){opacity:.2}
+#L-roads.is-off{transition-delay:.7s}
+.gp-fill{fill:rgba(24,219,193,.07)}
+.gp-brgy{fill:transparent;stroke:rgba(24,219,193,.28);stroke-width:1.4;stroke-dasharray:5 5;transition:fill .2s}
+.gp-brgy:hover,.gp-brgy.on{fill:rgba(24,219,193,.2)}
+.gp-glow{fill:none;stroke:#18dbc1;stroke-linejoin:round;animation:gp-glow calc(3.2s / var(--fx-k)) ease-in-out infinite}
+@keyframes gp-glow{0%,100%{stroke-opacity:.08;stroke-width:6}50%{stroke-opacity:.4;stroke-width:16}}
+.gp-march{fill:none;stroke:#18dbc1;stroke-width:3;stroke-linejoin:round;stroke-dasharray:14 10;animation:gp-dash calc(2.4s / var(--fx-k)) linear infinite}
+@keyframes gp-dash{to{stroke-dashoffset:-26}}
+.gp-road{fill:none;stroke:#18dbc1;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:0;transition:stroke-dashoffset .9s ease-in-out var(--dl,0s)}
+.gp-road.r-major{stroke-width:4.2}.gp-road.r-mid{stroke-width:3;stroke-opacity:.92}.gp-road.r-minor{stroke-width:1.7;stroke-opacity:.72}
+.is-off .gp-road{stroke-dashoffset:1;transition-delay:0s}
+.gp-flow{fill:none;stroke:#eafffb;stroke-width:3;stroke-linecap:round;stroke-dasharray:2 24;animation:gp-dash calc(1.8s / var(--fx-k)) linear infinite;opacity:.85}
+.gp-bld{fill:rgba(190,215,228,.85);stroke:rgba(235,248,252,.95);stroke-width:1.1;transform-box:fill-box;transform-origin:center;transition:transform .4s cubic-bezier(.3,1.7,.5,1),opacity .3s;transition-delay:var(--d,0s)}
+.is-off .gp-bld{transform:scale(0);opacity:0;transition-delay:0s}
+.gp-route{fill:none;stroke:#7ffbe6;stroke-opacity:.6;stroke-width:3.2;stroke-dasharray:7 10;animation:gp-dash calc(1.2s / var(--fx-k)) linear infinite}
+.gp-block{stroke:#ff5a5a;stroke-width:7;stroke-linecap:round;stroke-dasharray:11 9}
+.gp-x circle{fill:#2a0f14;stroke:#ff5a5a}.gp-x path{stroke:#ff5a5a;stroke-width:3;fill:none}
+.gp-truck-ring{fill:rgba(24,219,193,.3);transform-box:fill-box;transform-origin:center;animation:hfx-pulse calc(1.8s / var(--fx-k)) ease-out infinite}
+.gp-site{cursor:pointer;outline:none}
+.gp-site .ring{fill:rgba(255,180,84,.35);transform-box:fill-box;transform-origin:center;animation:hfx-pulse calc(2.6s / var(--fx-k)) ease-out infinite}
+.gp-site .dot{fill:#ffb454;stroke:#fff;stroke-width:3;transition:r .2s}
+.gp-site:hover .dot,.gp-site:focus-visible .dot,.gp-site.sel .dot{r:17}
+.gp-site text{font-size:17px;font-weight:700;fill:#412402;text-anchor:middle;pointer-events:none}
+.gp-depot rect{fill:#06202b;stroke:#fff;stroke-width:3}
+.gp-depot text{font-size:20px;fill:#e4edf2;font-weight:600}
+.gp-side{position:absolute;top:12px;right:12px;bottom:12px;width:224px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.gp-side>*{pointer-events:auto}
+.map-legend{position:static!important;padding:8px!important}
+.map-legend h4{margin:2px 6px 6px;font-size:11px;font-weight:600;letter-spacing:.06em;color:#9fb1bc;text-transform:uppercase}
+.legend-item{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:8px 10px;border:0;border-radius:7px;background:transparent;color:#fff;font:inherit;font-size:12.5px;text-align:left;cursor:pointer;transition:background .15s,color .15s}
+.legend-item:hover,.legend-item:focus-visible{background:rgba(24,219,193,.16);outline:none}
+.legend-item .line,.legend-item .box{flex:none;transition:background .2s,opacity .2s}
+.legend-item[aria-pressed="true"] .box{background:rgba(24,219,193,.5);border-color:#18dbc1}
+.legend-item[aria-pressed="true"] .box.building{background:rgba(165,190,205,.7);border-color:#cfe6ee}
+.legend-item[aria-pressed="false"]{color:#7f98a6}
+.legend-item[aria-pressed="false"] .line{background:transparent;border-bottom:3px dashed #3b6272;height:0}
+.legend-item[aria-pressed="false"] .box{opacity:.55}
+.legend-all{margin:4px 6px 2px;padding:0;border:0;background:none;color:#18dbc1;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.gp-info{flex:1;min-height:0;overflow:auto;padding:12px;border-radius:10px;background:rgba(16,43,58,.92);border:1px solid #315366;color:#d8e4ea;font-size:12px;line-height:1.5}
+.gp-info b{display:block;color:#fff;font-size:13px;margin-bottom:2px}
+.gp-info .tag{display:inline-block;margin-bottom:6px;padding:2px 8px;border-radius:99px;background:rgba(24,219,193,.15);color:#18dbc1;font-size:11px;font-weight:600}
+.gp-info .tag.demo{background:rgba(255,180,84,.16);color:#ffb454}
+.gp-info .mut{color:#9fb1bc}
+.gp-zoom{position:absolute;left:15px;top:58px;display:flex;flex-direction:column;gap:6px}
+.gp-zoom button{width:32px;height:32px;border-radius:8px;border:1px solid #315366;background:rgba(16,43,58,.92);color:#fff;font-size:17px;line-height:1;cursor:pointer}
+.gp-zoom button:hover{border-color:#18dbc1;color:#18dbc1}
+.gis-preview .north{z-index:3;cursor:pointer;border:1px solid #315366;transition:transform .5s,border-color .2s}
+.gis-preview .north:hover{transform:rotate(360deg);border-color:#18dbc1}
+#openGIS{z-index:3;transition:transform .18s,box-shadow .18s}
+#openGIS:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(24,219,193,.3)}
+.gp-tip{position:absolute;z-index:5;pointer-events:none;opacity:0;transition:opacity .12s;padding:6px 10px;border-radius:7px;background:rgba(6,32,43,.97);border:1px solid #18dbc1;color:#fff;font-size:12px;white-space:nowrap}
+.gp-loading{position:absolute;left:0;top:0;bottom:0;right:248px;display:grid;place-items:center;color:#9fb1bc;font-size:13px;pointer-events:none}
+@media(max-width:760px){
+ .gis-preview{height:420px}
+ .gp-svg{right:0;width:100%}
+ .gp-side{top:auto;left:12px;right:12px;width:auto;flex-direction:row;height:auto;max-height:150px}
+ .gp-info{display:none}
+ .gp-loading{right:0}
+}
+html[data-motion="reduced"] .hero-fx *,html[data-motion="reduced"] .gp-svg *{animation:none!important}
+html[data-motion="reduced"] .hero-fx__p1,html[data-motion="reduced"] .hero-fx__p2{transition:none;transform:none}
+html[data-motion="reduced"] .hfx-route{stroke-dashoffset:0;opacity:1}
+@media(prefers-reduced-motion:reduce){.hero-fx *,.gp-svg *{animation:none!important}.hfx-route{stroke-dashoffset:0;opacity:1}}
+#L-roads,#L-buildings{pointer-events:none}
+.gp-svg .gp-fill,.gp-svg .gp-glow,.gp-svg .gp-march{pointer-events:none}
+.gp-svg .gp-sites{pointer-events:auto}
+.gp-x .hit{fill:transparent;stroke:none;pointer-events:all}
