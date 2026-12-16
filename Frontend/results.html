@@ -13,22 +13,22 @@
 <body class="results-page">
 <div class="app">
   <aside class="sidebar" id="sidebar">
-    <a class="logo" href="/Frontend/Dashboard/dashboard.html" aria-label="Ginatilan ReliefSim 3D Dashboard">
+    <a class="logo" href="/Frontend/Dashboard/dashboard.html" data-tip="Ginatilan ReliefSim 3D" aria-label="Ginatilan ReliefSim 3D Dashboard">
       <i data-lucide="map" aria-hidden="true"></i><div><h2>Ginatilan</h2><span>ReliefSim 3D</span></div>
     </a>
     <p class="menu-title">MAIN</p>
     <nav aria-label="Main navigation">
-      <a href="/Frontend/Dashboard/dashboard.html"><i data-lucide="house" aria-hidden="true"></i>Dashboard</a>
-      <a href="/Frontend/simulationSetup/simulation.html"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Simulation Setup</a>
-      <a href="/Frontend/GIS/gis.html"><i data-lucide="map" aria-hidden="true"></i>GIS Road Network</a>
-      <a href="/Frontend/Live%20Simulation/live-simulation.html"><i data-lucide="circle-play" aria-hidden="true"></i>Live 3D Simulation</a>
-      <a href="/Frontend/results.html" aria-current="page"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>Results</a>
-      <a href="/Frontend/comparison.html"><i data-lucide="layers" aria-hidden="true"></i>Scenario Comparison</a>
+      <a href="/Frontend/Dashboard/dashboard.html" data-tip="Dashboard" aria-label="Dashboard"><i data-lucide="layout-dashboard" aria-hidden="true"></i><span class="nav-text">Dashboard</span></a>
+      <a href="/Frontend/simulationSetup/simulation.html" data-tip="Simulation Setup" aria-label="Simulation Setup"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span class="nav-text">Simulation Setup</span></a>
+      <a href="/Frontend/GIS/gis.html" data-tip="GIS Road Network" aria-label="GIS Road Network"><i data-lucide="route" aria-hidden="true"></i><span class="nav-text">GIS Road Network</span></a>
+      <a href="/Frontend/Live%20Simulation/live-simulation.html" data-tip="Live 3D Simulation" aria-label="Live 3D Simulation"><i data-lucide="cuboid" aria-hidden="true"></i><span class="nav-text">Live 3D Simulation</span></a>
+      <a href="/Frontend/results.html" aria-current="page" data-tip="Results" aria-label="Results"><i data-lucide="chart-column" aria-hidden="true"></i><span class="nav-text">Results</span></a>
+      <a href="/Frontend/comparison.html" data-tip="Scenario Comparison" aria-label="Scenario Comparison"><i data-lucide="git-compare-arrows" aria-hidden="true"></i><span class="nav-text">Scenario Comparison</span></a>
     </nav>
     <p class="menu-title system">SYSTEM</p>
     <nav aria-label="System navigation">
-      <a href="/Frontend/about.html"><i data-lucide="info" aria-hidden="true"></i>About the Project</a>
-      <a href="/Frontend/settings.html"><i data-lucide="settings" aria-hidden="true"></i>Settings</a>
+      <a href="/Frontend/about.html" data-tip="About the Project" aria-label="About the Project"><i data-lucide="info" aria-hidden="true"></i><span class="nav-text">About the Project</span></a>
+      <a href="/Frontend/settings.html" data-tip="Settings" aria-label="Settings"><i data-lucide="settings" aria-hidden="true"></i><span class="nav-text">Settings</span></a>
     </nav>
   </aside>
   <main class="main">
@@ -57,9 +57,9 @@
         <p class="subtitle">Delivery outcomes, travel performance, and resource use for this scenario.</p>
       </div>
       <div class="page-actions">
-        <a class="btn" href="simulationSetup/simulation.html"><i data-lucide="file-text" aria-hidden="true"></i>View Setup</a>
-        <button class="btn" id="downloadReport" type="button" disabled><i data-lucide="download" aria-hidden="true"></i>Download Report</button>
-        <a class="btn primary" href="simulationSetup/simulation.html"><i data-lucide="play" aria-hidden="true"></i>Run Another Simulation</a>
+        <a class="btn icon-btn" href="simulationSetup/simulation.html" data-tip="View setup" aria-label="View setup" data-icon="file-text"><i data-lucide="file-text" aria-hidden="true"></i><span class="icon-label">View setup</span></a>
+        <button class="btn icon-btn" id="downloadReport" type="button" disabled data-tip="Download report" aria-label="Download report" data-icon="download"><i data-lucide="download" aria-hidden="true"></i><span class="icon-label">Download report</span></button>
+        <a class="btn primary icon-btn" href="simulationSetup/simulation.html" aria-label="Run Another Simulation" data-tip="Run Another Simulation"><i data-lucide="play" aria-hidden="true"></i></a>
       </div>
     </section>
     <section class="card fuel-feasibility-warning" id="fuelFeasibilityWarning" role="alert" hidden>
@@ -75,7 +75,7 @@
     <section class="card error-state" id="errorState" hidden role="alert">
       <h2>Saved simulation data is incomplete.</h2>
       <p id="errorMessage">The result cannot be displayed.</p>
-      <a class="btn" href="simulationSetup/simulation.html">Run another simulation</a>
+      <a class="btn icon-btn" href="simulationSetup/simulation.html" aria-label="Run another simulation" data-tip="Run another simulation"><i data-lucide="play" aria-hidden="true"></i></a>
     </section>
 
     <div id="resultContent" hidden>
@@ -83,10 +83,10 @@
       <div class="stats" id="stats" role="group" aria-label="Travel and vehicle summary metrics"></div>
 
       <div class="result-tabs" role="tablist" aria-label="Simulation result sections">
-        <button id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="panel-overview" data-result-tab="overview"><i data-lucide="layout-dashboard" aria-hidden="true"></i>Overview</button>
-        <button id="tab-vehicles" type="button" role="tab" aria-selected="false" aria-controls="panel-vehicles" tabindex="-1" data-result-tab="vehicles"><i data-lucide="truck" aria-hidden="true"></i>Per-Vehicle</button>
-        <button id="tab-timeline" type="button" role="tab" aria-selected="false" aria-controls="panel-timeline" tabindex="-1" data-result-tab="timeline"><i data-lucide="route" aria-hidden="true"></i>Route &amp; Timeline</button>
-        <button id="tab-fuel" type="button" role="tab" aria-selected="false" aria-controls="panel-fuel" tabindex="-1" data-result-tab="fuel"><i data-lucide="fuel" aria-hidden="true"></i>Fuel Analysis</button>
+        <button id="tab-overview" type="button" role="tab" aria-label="Overview" data-tip="Overview" aria-selected="true" aria-controls="panel-overview" data-result-tab="overview"><i data-lucide="layout-dashboard" aria-hidden="true"></i></button>
+        <button id="tab-vehicles" type="button" role="tab" aria-label="Per-Vehicle" data-tip="Per-Vehicle" aria-selected="false" aria-controls="panel-vehicles" tabindex="-1" data-result-tab="vehicles"><i data-lucide="truck" aria-hidden="true"></i></button>
+        <button id="tab-timeline" type="button" role="tab" aria-label="Route &amp; Timeline" data-tip="Route &amp; Timeline" aria-selected="false" aria-controls="panel-timeline" tabindex="-1" data-result-tab="timeline"><i data-lucide="route" aria-hidden="true"></i></button>
+        <button id="tab-fuel" type="button" role="tab" aria-label="Fuel Analysis" data-tip="Fuel Analysis" aria-selected="false" aria-controls="panel-fuel" tabindex="-1" data-result-tab="fuel"><i data-lucide="fuel" aria-hidden="true"></i></button>
       </div>
 
       <section class="tab-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" data-result-panel="overview">
@@ -187,8 +187,8 @@
       </section>
 
       <div class="actions">
-        <a class="btn" href="Live%20Simulation/live-simulation.html">← Back to Live Simulation</a>
-        <a class="btn primary" href="comparison.html">Compare Scenarios →</a>
+        <a class="btn icon-btn" href="Live%20Simulation/live-simulation.html" aria-label="Back to Live Simulation" data-tip="Back to Live Simulation"><i data-lucide="arrow-left" aria-hidden="true"></i></a>
+        <a class="btn primary icon-btn" href="comparison.html" aria-label="Compare Scenarios" data-tip="Compare Scenarios"><i data-lucide="arrow-right" aria-hidden="true"></i></a>
       </div>
     </div>
   </main>

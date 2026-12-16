@@ -510,3 +510,128 @@ html[data-motion="reduced"] *::after {
     .stage-page .place-search { top: 60px; }
     .stage-title :is(#findPlace, #mapBack) { padding: 4px 7px; }
 }
+
+/* Desktop icon rail: sidebar shows icons only, the name pops up on hover or focus. */
+@media (min-width: 1024px) {
+    .sidebar {
+        z-index: 30;
+        flex-basis: 84px;
+        width: 84px;
+        padding: 24px 14px;
+        overflow: visible;
+    }
+
+    .logo {
+        position: relative;
+        justify-content: center;
+        margin-bottom: 28px;
+        padding: 0;
+    }
+
+    .logo > div,
+    .menu-title,
+    .nav-text {
+        display: none;
+    }
+
+    .sidebar nav a {
+        position: relative;
+        width: 56px;
+        min-height: 52px;
+        justify-content: center;
+        padding: 0;
+    }
+
+    .sidebar nav a svg {
+        width: 26px;
+        height: 26px;
+        flex-basis: 26px;
+    }
+
+    .logo > svg {
+        width: 34px;
+        height: 34px;
+    }
+
+    .sidebar nav + .menu-title + nav {
+        margin-top: 16px;
+        padding-top: 16px;
+        border-top: 1px solid var(--color-border);
+    }
+
+    .sidebar [data-tip]::after {
+        content: attr(data-tip);
+        position: absolute;
+        top: 50%;
+        left: calc(100% + 12px);
+        z-index: 40;
+        padding: 6px 10px;
+        border: 1px solid var(--color-border-strong);
+        border-radius: 8px;
+        background: var(--color-panel-raised);
+        box-shadow: 0 6px 18px rgb(0 0 0 / 28%);
+        color: var(--color-text);
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.2;
+        white-space: nowrap;
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-4px, -50%);
+        transition: opacity .12s ease, transform .12s ease;
+    }
+
+    .sidebar [data-tip]:hover::after,
+    .sidebar [data-tip]:focus::after,
+    .sidebar [data-tip]:focus-visible::after {
+        opacity: 1;
+        transform: translate(0, -50%);
+    }
+}
+
+/* Icon buttons: icon only, name shows in a tooltip. */
+.icon-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 8px 10px;
+}
+
+.icon-btn svg {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+}
+
+.ui-tip {
+    position: fixed;
+    z-index: 1000;
+    max-width: 240px;
+    padding: 6px 10px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 8px;
+    background: var(--color-panel-raised);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 28%);
+    color: var(--color-text);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    pointer-events: none;
+}
+
+.ui-tip[hidden],
+.icon-btn[hidden] {
+    display: none;
+}

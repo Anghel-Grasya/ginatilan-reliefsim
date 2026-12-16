@@ -67,7 +67,6 @@
 .camera-tools button:hover, .overlay summary:hover { background: #ffffff13; }
 .camera-tools button[aria-pressed="true"] { color: var(--sea); background: #1ecab326; }
 #expandPlayback { font-size: 0; gap: 0; }
-#expandPlayback::after { content: "⛶"; font-size: 20px; line-height: 1; }
 .left-stack, .right-stack {
     position: absolute; top: 16px; display: flex; flex-direction: column; gap: 8px;
     width: 218px; max-height: calc(100% - 94px);
@@ -140,7 +139,6 @@
 .simulation-controls #playStart:not(:disabled), #viewFollow[aria-pressed=true], .simulation-controls #playPause:not(:disabled) {
     color: var(--color-accent-ink); background: var(--color-accent); border-color: var(--color-accent);
 }
-#playStart::before { content: "▶"; margin-right: 7px; font-size: 11px; }
 #viewFollow { color: var(--color-accent-bright); }
 #history { margin-left: auto; }
 .history-list {
@@ -268,3 +266,11 @@
 @media (max-width: 360px) {
     .camera-tools button { min-width: 36px; padding-inline: 6px; }
 }
+
+
+/* Icon-only controls: the name floats as a tooltip (data-tip) */
+.overlay summary::after { display: none; }
+.overlay summary { justify-content: center; }
+.overlay[open] summary { justify-content: flex-start; }
+.overlay:not([open]) summary { padding: 10px 13px; gap: 0; }
+.camera-tools button { min-width: 42px; justify-content: center; }

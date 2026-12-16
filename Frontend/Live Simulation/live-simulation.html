@@ -16,22 +16,22 @@
 <body>
 <div class="app">
     <aside class="sidebar" id="sidebar">
-      <a class="logo" href="/Frontend/Dashboard/dashboard.html" aria-label="Ginatilan ReliefSim 3D Dashboard">
+      <a class="logo" href="/Frontend/Dashboard/dashboard.html" data-tip="Ginatilan ReliefSim 3D" aria-label="Ginatilan ReliefSim 3D Dashboard">
         <i data-lucide="map" aria-hidden="true"></i><div><h2>Ginatilan</h2><span>ReliefSim 3D</span></div>
       </a>
       <p class="menu-title">MAIN</p>
       <nav aria-label="Main navigation">
-        <a href="/Frontend/Dashboard/dashboard.html"><i data-lucide="house" aria-hidden="true"></i>Dashboard</a>
-        <a href="/Frontend/simulationSetup/simulation.html"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Simulation Setup</a>
-        <a href="/Frontend/GIS/gis.html"><i data-lucide="map" aria-hidden="true"></i>GIS Road Network</a>
-        <a href="/Frontend/Live%20Simulation/live-simulation.html" aria-current="page"><i data-lucide="circle-play" aria-hidden="true"></i>Live 3D Simulation</a>
-        <a href="/Frontend/results.html"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>Results</a>
-        <a href="/Frontend/comparison.html"><i data-lucide="layers" aria-hidden="true"></i>Scenario Comparison</a>
+        <a href="/Frontend/Dashboard/dashboard.html" data-tip="Dashboard" aria-label="Dashboard"><i data-lucide="layout-dashboard" aria-hidden="true"></i><span class="nav-text">Dashboard</span></a>
+        <a href="/Frontend/simulationSetup/simulation.html" data-tip="Simulation Setup" aria-label="Simulation Setup"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span class="nav-text">Simulation Setup</span></a>
+        <a href="/Frontend/GIS/gis.html" data-tip="GIS Road Network" aria-label="GIS Road Network"><i data-lucide="route" aria-hidden="true"></i><span class="nav-text">GIS Road Network</span></a>
+        <a href="/Frontend/Live%20Simulation/live-simulation.html" aria-current="page" data-tip="Live 3D Simulation" aria-label="Live 3D Simulation"><i data-lucide="cuboid" aria-hidden="true"></i><span class="nav-text">Live 3D Simulation</span></a>
+        <a href="/Frontend/results.html" data-tip="Results" aria-label="Results"><i data-lucide="chart-column" aria-hidden="true"></i><span class="nav-text">Results</span></a>
+        <a href="/Frontend/comparison.html" data-tip="Scenario Comparison" aria-label="Scenario Comparison"><i data-lucide="git-compare-arrows" aria-hidden="true"></i><span class="nav-text">Scenario Comparison</span></a>
       </nav>
       <p class="menu-title system">SYSTEM</p>
       <nav aria-label="System navigation">
-        <a href="/Frontend/about.html"><i data-lucide="info" aria-hidden="true"></i>About the Project</a>
-        <a href="/Frontend/settings.html"><i data-lucide="settings" aria-hidden="true"></i>Settings</a>
+        <a href="/Frontend/about.html" data-tip="About the Project" aria-label="About the Project"><i data-lucide="info" aria-hidden="true"></i><span class="nav-text">About the Project</span></a>
+        <a href="/Frontend/settings.html" data-tip="Settings" aria-label="Settings"><i data-lucide="settings" aria-hidden="true"></i><span class="nav-text">Settings</span></a>
       </nav>
     </aside>
 
@@ -63,24 +63,24 @@
                     <div id="sceneLabels"></div>
 
                     <div class="camera-tools glass" role="group" aria-label="Camera view">
-                        <button id="findPlace" title="Search locations" aria-label="Search locations"><i data-lucide="search"></i><span>Find</span></button>
-                        <button id="viewOverview" data-camera="overview" title="Overview" aria-label="Overview"><i data-lucide="mountain"></i><span>Overview</span></button>
-                        <button id="viewOrbit" data-camera="vehicleOrbit" title="Orbit selected vehicle" aria-label="Orbit selected vehicle"><i data-lucide="orbit"></i><span>Orbit</span></button>
-                        <button id="viewTop" data-camera="top" title="Top view" aria-label="Top view"><i data-lucide="map"></i><span>Top view</span></button>
-                        <button id="resetCamera" aria-label="Reset camera" title="Reset camera"><i data-lucide="rotate-ccw"></i></button>
-                        <button id="expandPlayback" hidden>Expand playback</button>
+                        <button id="findPlace" class="icon-btn" data-tip="Search locations" aria-label="Search locations" data-icon="search"><i data-lucide="search" aria-hidden="true"></i><span class="icon-label">Search locations</span></button>
+                        <button id="viewOverview" data-camera="overview" class="icon-btn" data-tip="Overview" aria-label="Overview" data-icon="mountain"><i data-lucide="mountain" aria-hidden="true"></i><span class="icon-label">Overview</span></button>
+                        <button id="viewOrbit" data-camera="vehicleOrbit" class="icon-btn" data-tip="Orbit selected vehicle" aria-label="Orbit selected vehicle" data-icon="orbit"><i data-lucide="orbit" aria-hidden="true"></i><span class="icon-label">Orbit selected vehicle</span></button>
+                        <button id="viewTop" data-camera="top" class="icon-btn" data-tip="Top view" aria-label="Top view" data-icon="map"><i data-lucide="map" aria-hidden="true"></i><span class="icon-label">Top view</span></button>
+                        <button id="resetCamera" class="icon-btn" data-tip="Reset camera" aria-label="Reset camera" data-icon="rotate-ccw"><i data-lucide="rotate-ccw" aria-hidden="true"></i><span class="icon-label">Reset camera</span></button>
+                        <button id="expandPlayback" hidden class="icon-btn" data-tip="Expand playback" aria-label="Expand playback" data-icon="maximize-2" data-icon-map='{"Close expanded view": "minimize-2"}'><i data-lucide="maximize-2" aria-hidden="true"></i><span class="icon-label">Expand playback</span></button>
                     </div>
 
                     <section class="glass" id="featureDetails" aria-labelledby="featureName" hidden>
                         <strong id="featureName"></strong>
                         <div id="featureInfo"></div>
-                        <button id="focusFeature">Focus</button>
-                        <button id="closeFeature">Close</button>
+                        <button id="focusFeature" class="icon-btn" data-tip="Focus" aria-label="Focus" data-icon="crosshair"><i data-lucide="crosshair" aria-hidden="true"></i><span class="icon-label">Focus</span></button>
+                        <button id="closeFeature" class="icon-btn" data-tip="Close" aria-label="Close" data-icon="x"><i data-lucide="x" aria-hidden="true"></i><span class="icon-label">Close</span></button>
                     </section>
 
                     <div class="left-stack">
                         <details class="glass overlay" id="locationPanel">
-                            <summary aria-label="Location"><i data-lucide="map-pin"></i><span id="areaName">Ginatilan, Cebu</span></summary>
+                            <summary aria-label="Location" data-tip-from="#areaName"><i data-lucide="map-pin"></i><span class="sr-label" id="areaName">Ginatilan, Cebu</span></summary>
                             <div class="info-body">
                                 <div>Ginatilan, Cebu · Indicative area</div>
                                 <p id="nearestPlace"></p>
@@ -107,12 +107,12 @@
                             </div>
                         </details>
                         <details class="glass overlay" id="miniPanel">
-                            <summary aria-label="Mini-map"><i data-lucide="map"></i>Mini-map</summary>
+                            <summary aria-label="Mini-map" data-tip="Mini-map"><i data-lucide="map"></i><span class="sr-label">Mini-map</span></summary>
                             <svg id="miniMap" viewBox="0 -6 200 196" role="img" aria-label="North-up Ginatilan roads, selected route and closures"></svg>
                             <div class="mini-key"><span>● Vehicle</span><span>W Depot</span><span>R Receiver</span></div>
                         </details>
                         <details class="glass overlay" id="scenarioPanel" open>
-                            <summary><i data-lucide="clipboard-list"></i>Scenario</summary>
+                            <summary aria-label="Scenario" data-tip="Scenario"><i data-lucide="clipboard-list"></i><span class="sr-label">Scenario</span></summary>
                             <div class="info-body">
                                 <div id="runScenario">
                                     <h2 id="scenarioName"></h2>
@@ -129,7 +129,7 @@
                             </div>
                         </details>
                         <details class="glass overlay" id="layersPanel">
-                            <summary><i data-lucide="layers"></i>Map layers</summary>
+                            <summary aria-label="Map layers" data-tip="Map layers"><i data-lucide="layers"></i><span class="sr-label">Map layers</span></summary>
                             <div class="info-body">
                                 <label><input type="checkbox" id="areaNames" checked>Barangay labels</label>
                                 <label><input type="checkbox" id="landmarkNames" checked>Landmark labels</label>
@@ -149,7 +149,7 @@
                     </div>
                     <div class="right-stack">
                         <details class="glass overlay" id="statusPanel" open>
-                            <summary><i data-lucide="activity"></i>Live status</summary>
+                            <summary aria-label="Live status" data-tip="Live status"><i data-lucide="activity"></i><span class="sr-label">Live status</span></summary>
                             <div class="info-body">
                                 <div class="totals">
                                     <div><b id="liveDelivered"></b>Delivered</div>
@@ -168,7 +168,7 @@
                             </div>
                         </details>
                         <details class="glass overlay" id="summaryPanel">
-                            <summary><i data-lucide="chart-column"></i>Run summary</summary>
+                            <summary aria-label="Run summary" data-tip="Run summary"><i data-lucide="chart-column"></i><span class="sr-label">Run summary</span></summary>
                             <div class="info-body">
                                 <dl>
                                     <div><dt>Watched route</dt><dd id="distance"></dd></div>
@@ -204,16 +204,16 @@
                         <span id="duration"></span>
                     </div>
                     <div class="simulation-controls">
-                        <button type="button" id="playStart" disabled>Start</button>
-                        <button type="button" id="playPause" disabled>Pause</button>
-                        <button type="button" id="playReset" disabled>Reset</button>
+                        <button type="button" id="playStart" disabled class="icon-btn" data-tip="Start" aria-label="Start" data-icon="play"><i data-lucide="play" aria-hidden="true"></i><span class="icon-label">Start</span></button>
+                        <button type="button" id="playPause" disabled class="icon-btn" data-tip="Pause" aria-label="Pause" data-icon="pause" data-icon-map='{"Resume": "play"}'><i data-lucide="pause" aria-hidden="true"></i><span class="icon-label">Pause</span></button>
+                        <button type="button" id="playReset" disabled class="icon-btn" data-tip="Reset" aria-label="Reset" data-icon="rotate-ccw"><i data-lucide="rotate-ccw" aria-hidden="true"></i><span class="icon-label">Reset</span></button>
                         <label for="playSpeed">Speed</label>
                         <select id="playSpeed" disabled><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
                         <label for="followVehicle">Vehicle</label>
                         <select id="followVehicle" disabled></select>
-                        <button type="button" id="viewFollow" disabled>Follow</button>
+                        <button type="button" id="viewFollow" disabled class="icon-btn" data-tip="Follow" aria-label="Follow" data-icon="locate-fixed" data-icon-map='{"Stop following": "locate-off"}'><i data-lucide="locate-fixed" aria-hidden="true"></i><span class="icon-label">Follow</span></button>
                         <details id="history">
-                            <summary><i data-lucide="history"></i>Events</summary>
+                            <summary aria-label="Events" data-tip="Events"><i data-lucide="history"></i><span class="sr-label">Events</span></summary>
                             <div class="glass history-list"><strong>Latest playback events</strong><ol id="playbackEvents"></ol></div>
                         </details>
                     </div>

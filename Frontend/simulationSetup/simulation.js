@@ -76,6 +76,7 @@ function renderProgress() {
         button.dataset.status = status;
         button.setAttribute("aria-label", `Step ${index + 1}, ${stepLabels[index]}, ${stepStatusLabels[status]}`);
         button.querySelector(".step-status").textContent = stepStatusLabels[status];
+        button.dataset.tip = `${stepLabels[index]} · ${stepStatusLabels[status]}`;
         if (active) button.setAttribute("aria-current", "step");
         else button.removeAttribute("aria-current");
         button.querySelector(".step-number").textContent = completed ? "✓" : index + 1;
@@ -331,6 +332,7 @@ function setBusy(value) {
         control.disabled = value;
     }
     runButton.querySelector("span").textContent = value ? "Running…" : "Run Preview";
+    runButton.dataset.tip = value ? "Running…" : "Run Preview";
     decrease.disabled = value || vehicleCount === 1;
     increase.disabled = value || vehicleCount === 10;
 }
