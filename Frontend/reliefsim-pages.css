@@ -1046,3 +1046,18 @@ html[data-accent] { --teal: var(--color-accent); --purple: var(--chart-series-b)
   .results-page .route-map-frame { height: 210px; }
   .results-page .actions { flex-direction: column; }
 }
+
+
+/* Icon-only result tabs: the name floats as a tooltip (data-tip) */
+.results-page .result-tabs button { min-width: 56px; padding-inline: 14px; }
+.results-page .result-tabs button svg { width: 19px; height: 19px; }
+
+
+/* Round 3: bottom icon buttons */
+.actions .btn.icon-btn { display: inline-grid; place-items: center; width: 48px; height: 48px; padding: 0; }
+.actions .btn.icon-btn svg { width: 20px; height: 20px; }
+
+
+/* Round 4: page-level icon button */
+.page-actions .btn.icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+.page-actions .btn.icon-btn svg { width: 20px; height: 20px; }

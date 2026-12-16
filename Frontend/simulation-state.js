@@ -25,22 +25,21 @@
         Vios: {label: "Toyota Vios", capacityPacks: 20, speedKph: 50,
             fuelLPer100Km: 7.5, icon: "car", category: "car"},
     };
-    const customCategories = {
-        Custom_truck: "truck",
-        Custom_car: "car",
-        Custom_motorcycle: "motorcycle",
-    };
-    const customSpecDefaults = {
+    const categoryIcons = {truck: "truck", car: "car", motorcycle: "bike"};
+    const categoryDefaults = {
         truck: {payloadKg: 1000, speedKph: 25, fuelLPer100Km: 28},
         car: {payloadKg: 300, speedKph: 35, fuelLPer100Km: 9},
         motorcycle: {payloadKg: 100, speedKph: 30, fuelLPer100Km: 3},
     };
-    const customLabels = {
-        truck: "Custom Truck",
-        car: "Custom Car",
-        motorcycle: "Custom Motorcycle",
+    // Older saved setups used three fixed "Custom ..." choices. They are migrated into normal list entries.
+    const legacyCustom = {
+        Custom_truck: {category: "truck", label: "Custom Truck"},
+        Custom_car: {category: "car", label: "Custom Car"},
+        Custom_motorcycle: {category: "motorcycle", label: "Custom Motorcycle"},
     };
-    const customIcons = {truck: "truck", car: "car", motorcycle: "bike"};
+    const maxVehicles = 30;
+    const maxLabelLength = 40;
+    const idPattern = /^[A-Za-z0-9_-]{1,40}$/;
     const defaults = {
         scenarioName: "Hypothetical Interruption",
         scenarioDescription: "",
@@ -54,7 +53,6 @@
         roadCondition: "Interrupted",
         selectedRoute: null,
         gisSelection: null,
-        customVehicleSpecs: customSpecDefaults,
     };
 
     function positiveInteger(value, fallback, allowZero) {
@@ -70,7 +68,7 @@
 
     function normalizeCustomSpecs(source) {
         const input = source && typeof source === "object" ? source : {};
-        return Object.fromEntries(Object.entries(customSpecDefaults).map(([category, defaults]) => {
+        return Object.fromEntries(Object.entries(categoryDefaults).map(([category, defaults]) => {
             const spec = input[category] && typeof input[category] === "object" ? input[category] : {};
             return [category, {
                 payloadKg: positiveNumber(spec.payloadKg, defaults.payloadKg, 0.1, 100000),
@@ -78,6 +76,56 @@
                 fuelLPer100Km: positiveNumber(spec.fuelLPer100Km, defaults.fuelLPer100Km, 0.1, 100),
             }];
         }));
+    }
+
+    // A built-in vehicle that was never edited has payloadKg === null and keeps its fixed pack capacity.
+    // Once edited (or when created by the user) it carries a payload in kg and is sent to the planner
+    // as a custom profile.
+    function seedVehicle(id) {
+        const profile = predefinedProfiles[id];
+        return {id, label: profile.label, category: profile.category, speedKph: profile.speedKph,
+            fuelLPer100Km: profile.fuelLPer100Km, capacityPacks: profile.capacityPacks, payloadKg: null};
+    }
+
+    function seedVehicles() {
+        return Object.keys(predefinedProfiles).map(seedVehicle);
+    }
+
+    function normalizeVehicle(item) {
+        if (!item || typeof item !== "object") return null;
+        const id = typeof item.id === "string" && idPattern.test(item.id) ? item.id : null;
+        const label = typeof item.label === "string"
+            ? item.label.trim().replace(/\s+/g, " ").slice(0, maxLabelLength) : "";
+        const category = Object.hasOwn(categoryIcons, item.category) ? item.category : null;
+        const speedKph = positiveNumber(item.speedKph, NaN, 1, 150);
+        const fuelLPer100Km = positiveNumber(item.fuelLPer100Km, NaN, 0.1, 100);
+        const payloadKg = positiveNumber(item.payloadKg, NaN, 0.1, 100000);
+        if (!id) return null;
+        if (!Number.isFinite(payloadKg)) return Object.hasOwn(predefinedProfiles, id) ? seedVehicle(id) : null;
+        if (!label || !category || !Number.isFinite(speedKph) || !Number.isFinite(fuelLPer100Km)) return null;
+        return {id, label, category, speedKph, fuelLPer100Km, payloadKg};
+    }
+
+    function migrateVehicles(source) {
+        const vehicles = seedVehicles();
+        const specs = normalizeCustomSpecs(source.customVehicleSpecs);
+        for (const [id, {category, label}] of Object.entries(legacyCustom)) {
+            vehicles.push({id, label, category, ...specs[category]});
+        }
+        return vehicles;
+    }
+
+    function normalizeVehicles(source) {
+        if (!Array.isArray(source.vehicles)) return migrateVehicles(source);
+        const seen = new Set();
+        const vehicles = [];
+        for (const item of source.vehicles.slice(0, maxVehicles)) {
+            const vehicle = normalizeVehicle(item);
+            if (!vehicle || seen.has(vehicle.id)) continue;
+            seen.add(vehicle.id);
+            vehicles.push(vehicle);
+        }
+        return vehicles.length ? vehicles : seedVehicles();
     }
 
     function normalizeSelection(value) {
@@ -115,15 +163,15 @@
 
     function normalize(value) {
         const source = value && typeof value === "object" ? value : {};
-        const vehicleType = Object.hasOwn(predefinedProfiles, source.vehicleType)
-            || Object.hasOwn(customCategories, source.vehicleType) ? source.vehicleType : defaults.vehicleType;
+        const vehicles = normalizeVehicles(source);
+        const vehicleType = (vehicles.find(vehicle => vehicle.id === source.vehicleType)
+            ?? vehicles.find(vehicle => vehicle.id === defaults.vehicleType) ?? vehicles[0]).id;
         const vehicleCount = Math.min(10, positiveInteger(source.vehicleCount, defaults.vehicleCount, false));
         const availablePacks = positiveInteger(source.availablePacks, defaults.availablePacks, true);
         const packKgNumber = Number(source.packKg);
         const packKg = Number.isFinite(packKgNumber) && packKgNumber >= 0.1 && packKgNumber <= 100
             ? packKgNumber : defaults.packKg;
-        const customVehicleSpecs = normalizeCustomSpecs(source.customVehicleSpecs);
-        const {capacityPacks: capacityPerVehicle} = getVehicleProfile({vehicleType, customVehicleSpecs, packKg});
+        const {capacityPacks: capacityPerVehicle} = getVehicleProfile({vehicleType, vehicles, packKg});
         const strategy = ["Closest-first", "Highest-need-first"].includes(source.strategy)
             ? source.strategy
             : defaults.strategy;
@@ -147,7 +195,7 @@
             vehicleType,
             vehicleCount,
             capacityPerVehicle,
-            customVehicleSpecs,
+            vehicles,
             fleetCapacity: capacityPerVehicle * vehicleCount,
             capacity: capacityPerVehicle * vehicleCount,
             availablePacks,
@@ -157,7 +205,7 @@
             terrainModel: source.schemaVersion >= 2
                 ? source.terrainModel === true
                 : defaults.terrainModel,
-            schemaVersion: 3,
+            schemaVersion: 4,
             selectedRoute,
             gisSelection: normalizeSelection(source.gisSelection),
         };
@@ -166,7 +214,7 @@
     function copyState() {
         return {
             ...current,
-            customVehicleSpecs: normalizeCustomSpecs(current.customVehicleSpecs),
+            vehicles: current.vehicles.map(vehicle => ({...vehicle})),
             selectedRoute: current.selectedRoute ? { ...current.selectedRoute } : null,
             gisSelection: normalizeSelection(current.gisSelection),
         };
@@ -188,7 +236,7 @@
         const profile = getVehicleProfile(current);
         const values = {
             scenarioName: current.scenarioName,
-            vehicleType: current.vehicleType,
+            vehicleType: profile.label,
             vehicleCount: current.vehicleCount,
             fleetCapacity: current.fleetCapacity,
             capacityPerVehicle: current.capacityPerVehicle,
@@ -246,28 +294,62 @@
     }
 
     function getVehicleProfile(state = current) {
-        const profile = predefinedProfiles[state.vehicleType];
-        if (profile) return {
-            label: profile.label,
-            capacityPacks: profile.capacityPacks,
-            speedKph: profile.speedKph,
-            fuelLPer100Km: profile.fuelLPer100Km,
-            icon: profile.icon,
-            category: profile.category,
-            custom: false,
+        const vehicle = state.vehicles.find(item => item.id === state.vehicleType) ?? state.vehicles[0];
+        const profile = {
+            id: vehicle.id,
+            label: vehicle.label,
+            speedKph: vehicle.speedKph,
+            fuelLPer100Km: vehicle.fuelLPer100Km,
+            icon: categoryIcons[vehicle.category],
+            category: vehicle.category,
         };
-        const category = customCategories[state.vehicleType];
-        const spec = state.customVehicleSpecs[category];
+        if (vehicle.payloadKg === null) {
+            return {...profile, capacityPacks: vehicle.capacityPacks, custom: false};
+        }
         return {
-            label: customLabels[category],
-            capacityPacks: wholePacks(spec.payloadKg, state.packKg),
-            payloadKg: spec.payloadKg,
-            speedKph: spec.speedKph,
-            fuelLPer100Km: spec.fuelLPer100Km,
-            icon: customIcons[category],
-            category,
+            ...profile,
+            capacityPacks: wholePacks(vehicle.payloadKg, state.packKg),
+            payloadKg: vehicle.payloadKg,
             custom: true,
         };
+    }
+
+    function newVehicleId() {
+        let id;
+        do {
+            id = `veh_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+        } while (current.vehicles.some(vehicle => vehicle.id === id));
+        return id;
+    }
+
+    // Adds a vehicle, or replaces the one with the same id. Returns the saved vehicle.
+    function saveVehicle(input, {select = false} = {}) {
+        const vehicle = normalizeVehicle({...input, id: input?.id ?? newVehicleId()});
+        if (!vehicle || vehicle.payloadKg === null || vehicle.payloadKg < current.packKg) {
+            throw new TypeError("A vehicle needs a name, category, payload, speed and fuel use.");
+        }
+        const exists = current.vehicles.some(item => item.id === vehicle.id);
+        if (!exists && current.vehicles.length >= maxVehicles) {
+            throw new RangeError(`The vehicle list is limited to ${maxVehicles} vehicles.`);
+        }
+        const vehicles = exists
+            ? current.vehicles.map(item => item.id === vehicle.id ? vehicle : item)
+            : [...current.vehicles, vehicle];
+        updateScenario(select ? {vehicles, vehicleType: vehicle.id} : {vehicles});
+        return vehicle;
+    }
+
+    // Removes a vehicle. If it was selected, the next vehicle of the same category (else the first) is selected.
+    function deleteVehicle(id) {
+        const removed = current.vehicles.find(vehicle => vehicle.id === id);
+        if (!removed || current.vehicles.length <= 1) return false;
+        const vehicles = current.vehicles.filter(vehicle => vehicle.id !== id);
+        const patch = {vehicles};
+        if (current.vehicleType === id) {
+            patch.vehicleType = (vehicles.find(vehicle => vehicle.category === removed.category) ?? vehicles[0]).id;
+        }
+        updateScenario(patch);
+        return true;
     }
 
     window.ReliefSimSimulationState = Object.freeze({
@@ -329,6 +411,11 @@
         },
         updateScenario,
         getVehicleProfile,
+        saveVehicle,
+        deleteVehicle,
+        packsForPayload: wholePacks,
+        vehicleLimits: Object.freeze({maxVehicles, maxLabelLength}),
+        getCategoryDefaults: category => ({...categoryDefaults[category]}),
         resetAll() {
             let cleared = true;
             for (const [storage, key] of [["localStorage", storageKey], ["sessionStorage", runKey], ["sessionStorage", runsKey]]) {

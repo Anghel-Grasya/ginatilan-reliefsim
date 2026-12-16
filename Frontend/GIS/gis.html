@@ -15,22 +15,22 @@
 <body class="stage-page">
 <div class="app">
 <aside class="sidebar" id="sidebar">
-  <a class="logo" href="/Frontend/Dashboard/dashboard.html" aria-label="Ginatilan ReliefSim 3D Dashboard">
+  <a class="logo" href="/Frontend/Dashboard/dashboard.html" data-tip="Ginatilan ReliefSim 3D" aria-label="Ginatilan ReliefSim 3D Dashboard">
     <i data-lucide="map" aria-hidden="true"></i><div><h2>Ginatilan</h2><span>ReliefSim 3D</span></div>
   </a>
   <p class="menu-title">MAIN</p>
   <nav aria-label="Main navigation">
-    <a href="/Frontend/Dashboard/dashboard.html"><i data-lucide="house" aria-hidden="true"></i>Dashboard</a>
-    <a href="/Frontend/simulationSetup/simulation.html"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Simulation Setup</a>
-    <a href="/Frontend/GIS/gis.html" aria-current="page"><i data-lucide="map" aria-hidden="true"></i>GIS Road Network</a>
-    <a href="/Frontend/Live%20Simulation/live-simulation.html"><i data-lucide="circle-play" aria-hidden="true"></i>Live 3D Simulation</a>
-    <a href="/Frontend/results.html"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>Results</a>
-    <a href="/Frontend/comparison.html"><i data-lucide="layers" aria-hidden="true"></i>Scenario Comparison</a>
+    <a href="/Frontend/Dashboard/dashboard.html" data-tip="Dashboard" aria-label="Dashboard"><i data-lucide="layout-dashboard" aria-hidden="true"></i><span class="nav-text">Dashboard</span></a>
+    <a href="/Frontend/simulationSetup/simulation.html" data-tip="Simulation Setup" aria-label="Simulation Setup"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span class="nav-text">Simulation Setup</span></a>
+    <a href="/Frontend/GIS/gis.html" aria-current="page" data-tip="GIS Road Network" aria-label="GIS Road Network"><i data-lucide="route" aria-hidden="true"></i><span class="nav-text">GIS Road Network</span></a>
+    <a href="/Frontend/Live%20Simulation/live-simulation.html" data-tip="Live 3D Simulation" aria-label="Live 3D Simulation"><i data-lucide="cuboid" aria-hidden="true"></i><span class="nav-text">Live 3D Simulation</span></a>
+    <a href="/Frontend/results.html" data-tip="Results" aria-label="Results"><i data-lucide="chart-column" aria-hidden="true"></i><span class="nav-text">Results</span></a>
+    <a href="/Frontend/comparison.html" data-tip="Scenario Comparison" aria-label="Scenario Comparison"><i data-lucide="git-compare-arrows" aria-hidden="true"></i><span class="nav-text">Scenario Comparison</span></a>
   </nav>
   <p class="menu-title system">SYSTEM</p>
   <nav aria-label="System navigation">
-    <a href="/Frontend/about.html"><i data-lucide="info" aria-hidden="true"></i>About the Project</a>
-    <a href="/Frontend/settings.html"><i data-lucide="settings" aria-hidden="true"></i>Settings</a>
+    <a href="/Frontend/about.html" data-tip="About the Project" aria-label="About the Project"><i data-lucide="info" aria-hidden="true"></i><span class="nav-text">About the Project</span></a>
+    <a href="/Frontend/settings.html" data-tip="Settings" aria-label="Settings"><i data-lucide="settings" aria-hidden="true"></i><span class="nav-text">Settings</span></a>
   </nav>
 </aside>
 
@@ -47,7 +47,7 @@
         <h1>Ginatilan Road Network</h1>
         <p>Right-click a site or road for details.</p>
       </div>
-      <button type="button" id="findPlace" aria-label="Search locations" title="Search locations" data-map-control disabled>Find</button>
+      <button type="button" id="findPlace" data-map-control disabled class="icon-btn" data-tip="Search locations" aria-label="Search locations" data-icon="search"><i data-lucide="search" aria-hidden="true"></i><span class="icon-label">Search locations</span></button>
     </div>
     <div class="glass stage-group map-views" role="group" aria-label="Map view">
       <button id="gisRoadView" type="button" data-gis-view="roads" aria-pressed="true" data-map-control disabled>2D Road Map</button>
@@ -55,10 +55,10 @@
     </div>
     <div class="stage-spacer"></div>
     <div class="glass stage-group map-camera" role="group" aria-label="Map camera">
-      <button id="gisZoomIn" type="button" aria-label="Zoom in" data-map-control disabled>+</button>
-      <button id="gisZoomOut" type="button" aria-label="Zoom out" data-map-control disabled>−</button>
-      <button id="gisFit" type="button" data-map-control disabled>Reset / fit</button>
-      <button type="button" id="stageFullscreen">Full screen</button>
+      <button id="gisZoomIn" type="button" data-map-control disabled class="icon-btn" data-tip="Zoom in" aria-label="Zoom in" data-icon="zoom-in"><i data-lucide="zoom-in" aria-hidden="true"></i><span class="icon-label">Zoom in</span></button>
+      <button id="gisZoomOut" type="button" data-map-control disabled class="icon-btn" data-tip="Zoom out" aria-label="Zoom out" data-icon="zoom-out"><i data-lucide="zoom-out" aria-hidden="true"></i><span class="icon-label">Zoom out</span></button>
+      <button id="gisFit" type="button" data-map-control disabled class="icon-btn" data-tip="Reset / fit" aria-label="Reset / fit" data-icon="rotate-ccw"><i data-lucide="rotate-ccw" aria-hidden="true"></i><span class="icon-label">Reset / fit</span></button>
+      <button type="button" id="stageFullscreen" class="icon-btn" data-tip="Full screen" aria-label="Full screen" data-icon="maximize" data-icon-map='{"Exit full screen": "minimize"}'><i data-lucide="maximize" aria-hidden="true"></i><span class="icon-label">Full screen</span></button>
       <details class="project-menu">
         <summary aria-label="Project Team"><span class="avatar" aria-hidden="true">PT</span><span>Project Team</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
         <div class="project-info">
@@ -71,19 +71,19 @@
   </div>
 
   <div class="glass stage-group map-actions" id="gisPlanningActions" role="group" aria-label="2D planning tools">
-    <button type="button" class="map-mode active" data-map-mode="start" data-map-control disabled>Choose depot</button>
-    <button type="button" class="map-mode" data-map-mode="end" data-map-control disabled>Add receiver</button>
-    <button type="button" class="map-mode" data-map-mode="block" data-map-control disabled>Block / reopen road</button>
-    <button type="button" id="loadGisExample" data-map-control disabled>Use example</button>
-    <button type="button" id="clearClosures" data-map-control disabled>Clear closures</button>
-    <button type="button" id="loadReferenceSites" data-map-control disabled>Load LGU references</button>
+    <button type="button" class="map-mode active" data-map-mode="start" data-map-control disabled aria-label="Choose depot" data-tip="Choose depot"><i data-lucide="warehouse" aria-hidden="true"></i></button>
+    <button type="button" class="map-mode" data-map-mode="end" data-map-control disabled aria-label="Add receiver" data-tip="Add receiver"><i data-lucide="map-pin-plus" aria-hidden="true"></i></button>
+    <button type="button" class="map-mode" data-map-mode="block" data-map-control disabled aria-label="Block / reopen road" data-tip="Block / reopen road"><i data-lucide="construction" aria-hidden="true"></i></button>
+    <button type="button" id="loadGisExample" data-map-control disabled aria-label="Use example" data-tip="Use example"><i data-lucide="wand-sparkles" aria-hidden="true"></i></button>
+    <button type="button" id="clearClosures" data-map-control disabled aria-label="Clear closures" data-tip="Clear closures"><i data-lucide="eraser" aria-hidden="true"></i></button>
+    <button type="button" id="loadReferenceSites" data-map-control disabled aria-label="Load LGU references" data-tip="Load LGU references"><i data-lucide="landmark" aria-hidden="true"></i></button>
   </div>
 
   <aside class="stage-side" aria-label="Map information and route planning">
     <section class="glass stage-panel" id="gisRoutePanel" aria-labelledby="gisRouteSummary">
       <div class="panel-head">
-        <h2 id="gisRouteSummary" tabindex="-1">Route summary</h2>
-        <button type="button" class="panel-fold" aria-expanded="true" aria-controls="gisRouteBody" data-collapse-narrow>Hide</button>
+        <h2 id="gisRouteSummary" tabindex="-1" class="sr-label">Route summary</h2>
+        <button type="button" class="panel-fold" aria-expanded="true" aria-controls="gisRouteBody" data-collapse-narrow data-keep-icon aria-label="Route summary" data-tip="Route summary"><i data-lucide="route" aria-hidden="true"></i></button>
       </div>
       <div class="stage-panel-body" id="gisRouteBody">
         <dl class="plan-totals">
@@ -104,11 +104,11 @@
           <div><dt>Connected groups</dt><dd id="gisComponentCount">—</dd></div>
         </dl>
         <p id="gisTravelAssumption"></p>
-        <button type="button" id="runGISPlan" class="is-primary" disabled>Run Python and open Live 3D →</button>
         <p id="gisRunStatus" role="status"></p>
         <div class="panel-actions">
-          <button type="button" id="recalculateRoutes" data-map-control disabled>Recalculate routes</button>
-          <a href="../simulationSetup/simulation.html">Back to Simulation Setup</a>
+          <button type="button" id="runGISPlan" class="is-primary" disabled aria-label="Run Python and open Live 3D" data-tip="Run Python and open Live 3D"><i data-lucide="arrow-right" aria-hidden="true"></i></button>
+          <button type="button" id="recalculateRoutes" data-map-control disabled class="icon-btn" data-tip="Recalculate routes" aria-label="Recalculate routes" data-icon="refresh-cw"><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
+          <a href="../simulationSetup/simulation.html" class="icon-link" aria-label="Back to Simulation Setup" data-tip="Back to Simulation Setup"><i data-lucide="arrow-left" aria-hidden="true"></i></a>
         </div>
         <label class="context-picker">Planning tools
           <select id="gisContext" data-map-control disabled>
@@ -125,7 +125,7 @@
     <section class="glass stage-panel item-panel" id="gisItemPanel" aria-labelledby="gisItemHeading" hidden>
       <div class="panel-head">
         <h2 id="gisItemHeading" tabindex="-1"></h2>
-        <button id="closeItem" type="button">Close</button>
+        <button id="closeItem" type="button" class="icon-btn" data-tip="Close" aria-label="Close" data-icon="x"><i data-lucide="x" aria-hidden="true"></i><span class="icon-label">Close</span></button>
       </div>
       <dl class="item-details" id="gisItemDetails"></dl>
       <button type="button" id="gisItemAction" hidden></button>
@@ -168,7 +168,7 @@
         <label><input type="checkbox" id="gisNames" checked> Place names</label>
         <label><input type="checkbox" id="gisBoundaries"> Barangay boundaries</label>
         <select id="gisPlace" aria-label="Find a barangay or landmark"><option value="">Find a place…</option></select>
-        <button id="gisFocus" type="button" disabled>Focus</button>
+        <button id="gisFocus" type="button" disabled class="icon-btn" data-tip="Focus" aria-label="Focus" data-icon="crosshair"><i data-lucide="crosshair" aria-hidden="true"></i><span class="icon-label">Focus</span></button>
       </div>
       <p class="map-caption" id="placeDetail">Indicative boundaries · NAMRIA &amp; PSA via OCHA. Landmarks © OpenStreetMap contributors.</p>
       <a href="../../assets/gis/ATTRIBUTION.md" target="_blank" rel="noopener">Sources and limitations ↗</a>

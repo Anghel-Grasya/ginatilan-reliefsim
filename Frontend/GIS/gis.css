@@ -57,7 +57,7 @@ body.stage-page .content { overflow: clip; }
 .stage-side input { max-width: 100%; }
 .stage-side .planning-section[hidden] { display: none; }
 #gisRouteSummary { scroll-margin-top: 12px; }
-#runGISPlan { width: 100%; }
+#runGISPlan { width: 42px; }
 #warehouseLocation { overflow-wrap: anywhere; }
 .plan-totals {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 0 0 8px;
@@ -208,6 +208,39 @@ body.stage-page .content { overflow: clip; }
     .stage-top .stage-group button { font-size: 11px; padding: 4px 5px; }
     .map-actions { top: 112px; }
     .map-camera #stageFullscreen { font-size: 0; }
-    #stageFullscreen::before { content: "⛶"; font-size: 16px; }
     .place-controls { grid-template-columns: 1fr; }
 }
+
+
+/* Icon-only controls: the name floats as a tooltip (data-tip) */
+.map-actions button { display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0; }
+.map-actions svg, .panel-actions svg, .panel-fold svg { width: 20px; height: 20px; }
+.panel-actions { gap: 8px; }
+.panel-actions :is(button, .icon-link) {
+    display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0;
+    border: 1px solid var(--color-border-strong); border-radius: var(--radius-control, 8px);
+    background: var(--glass-field, transparent); color: var(--color-text); text-decoration: none;
+}
+.panel-actions .icon-link:hover { background: var(--glass-field-hover); }
+.panel-actions button.is-primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
+.panel-actions button.is-primary:disabled { opacity: .5; }
+.panel-fold { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; }
+
+
+/* Route summary: icon-only buttons (name floats via data-tip) */
+#gisRoutePanel .panel-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+#gisRoutePanel .panel-actions :is(button, .icon-link), #gisRoutePanel #runGISPlan {
+    flex: 0 0 42px; width: 42px; min-width: 42px; height: 42px; min-height: 42px; padding: 0;
+    display: inline-grid; place-items: center; white-space: nowrap; font-size: 0;
+    border: 1px solid var(--color-border-strong); border-radius: var(--radius-control, 8px);
+    color: var(--color-text); text-decoration: none;
+}
+#gisRoutePanel #runGISPlan { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
+#gisRoutePanel #runGISPlan:disabled { opacity: .5; }
+#gisRoutePanel .panel-actions svg { width: 20px; height: 20px; }
+
+
+/* Round 3: route summary toggle icon, collapses to just the icon like the Live 3D panels */
+#gisRoutePanel .panel-head { justify-content: flex-start; }
+#gisRoutePanel .panel-fold { width: 42px; height: 42px; }
+.stage-side #gisRoutePanel.is-collapsed { width: fit-content; align-self: flex-end; margin-left: auto; padding: 6px; }

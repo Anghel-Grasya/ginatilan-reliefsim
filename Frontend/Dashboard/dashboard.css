@@ -627,3 +627,20 @@ html[data-theme="light"] .scenario-list button:first-child { border-color: var(-
 #latestRunNote { margin: 12px 0 0; color: var(--color-muted); font-size: 13px; }
 .simulations-panel td { overflow-wrap: anywhere; }
 .simulations-panel td a { color: var(--color-accent-bright); }
+
+/* quick action icons */
+.quick-actions button.icon-btn {
+    height: 95px;
+}
+
+.quick-actions button.icon-btn svg {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+}
+
+
+/* Icon-only link: the name floats as a tooltip (data-tip) */
+.icon-link-btn { display: inline-grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--color-border-strong); border-radius: 8px; color: var(--color-accent-bright); }
+.icon-link-btn:hover { background: var(--color-accent-soft); }
+.icon-link-btn svg { width: 19px; height: 19px; }

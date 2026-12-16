@@ -175,3 +175,8 @@ html[data-theme="light"] .about-page .about-footer { color:#6f858d; }
 html[data-theme="light"] .about-page .flow-list h3 { color: var(--color-text); }
 html[data-theme="light"] .about-page .tech-list span,
 html[data-theme="light"] .about-page .about-footer { color: var(--color-muted); }
+
+
+/* Icon-only actions: the name floats as a tooltip (data-tip) */
+.action { width: 48px; min-height: 48px; padding: 0; }
+.action svg { width: 20px; height: 20px; }

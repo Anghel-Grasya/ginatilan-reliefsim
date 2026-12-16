@@ -15,22 +15,22 @@
 <body>
 <div class="app">
     <aside class="sidebar" id="sidebar">
-      <a class="logo" href="/Frontend/Dashboard/dashboard.html" aria-label="Ginatilan ReliefSim 3D Dashboard">
+      <a class="logo" href="/Frontend/Dashboard/dashboard.html" data-tip="Ginatilan ReliefSim 3D" aria-label="Ginatilan ReliefSim 3D Dashboard">
         <i data-lucide="map" aria-hidden="true"></i><div><h2>Ginatilan</h2><span>ReliefSim 3D</span></div>
       </a>
       <p class="menu-title">MAIN</p>
       <nav aria-label="Main navigation">
-        <a href="/Frontend/Dashboard/dashboard.html"><i data-lucide="house" aria-hidden="true"></i>Dashboard</a>
-        <a href="/Frontend/simulationSetup/simulation.html" aria-current="page"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>Simulation Setup</a>
-        <a href="/Frontend/GIS/gis.html"><i data-lucide="map" aria-hidden="true"></i>GIS Road Network</a>
-        <a href="/Frontend/Live%20Simulation/live-simulation.html"><i data-lucide="circle-play" aria-hidden="true"></i>Live 3D Simulation</a>
-        <a href="/Frontend/results.html"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>Results</a>
-        <a href="/Frontend/comparison.html"><i data-lucide="layers" aria-hidden="true"></i>Scenario Comparison</a>
+        <a href="/Frontend/Dashboard/dashboard.html" data-tip="Dashboard" aria-label="Dashboard"><i data-lucide="layout-dashboard" aria-hidden="true"></i><span class="nav-text">Dashboard</span></a>
+        <a href="/Frontend/simulationSetup/simulation.html" aria-current="page" data-tip="Simulation Setup" aria-label="Simulation Setup"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span class="nav-text">Simulation Setup</span></a>
+        <a href="/Frontend/GIS/gis.html" data-tip="GIS Road Network" aria-label="GIS Road Network"><i data-lucide="route" aria-hidden="true"></i><span class="nav-text">GIS Road Network</span></a>
+        <a href="/Frontend/Live%20Simulation/live-simulation.html" data-tip="Live 3D Simulation" aria-label="Live 3D Simulation"><i data-lucide="cuboid" aria-hidden="true"></i><span class="nav-text">Live 3D Simulation</span></a>
+        <a href="/Frontend/results.html" data-tip="Results" aria-label="Results"><i data-lucide="chart-column" aria-hidden="true"></i><span class="nav-text">Results</span></a>
+        <a href="/Frontend/comparison.html" data-tip="Scenario Comparison" aria-label="Scenario Comparison"><i data-lucide="git-compare-arrows" aria-hidden="true"></i><span class="nav-text">Scenario Comparison</span></a>
       </nav>
       <p class="menu-title system">SYSTEM</p>
       <nav aria-label="System navigation">
-        <a href="/Frontend/about.html"><i data-lucide="info" aria-hidden="true"></i>About the Project</a>
-        <a href="/Frontend/settings.html"><i data-lucide="settings" aria-hidden="true"></i>Settings</a>
+        <a href="/Frontend/about.html" data-tip="About the Project" aria-label="About the Project"><i data-lucide="info" aria-hidden="true"></i><span class="nav-text">About the Project</span></a>
+        <a href="/Frontend/settings.html" data-tip="Settings" aria-label="Settings"><i data-lucide="settings" aria-hidden="true"></i><span class="nav-text">Settings</span></a>
       </nav>
     </aside>
 
@@ -57,21 +57,25 @@
 
         <div class="setup-navigation">
             <nav class="steps" aria-label="Setup steps">
-                <button type="button" class="step" data-step="0" aria-controls="scenarioDetails" aria-current="step">
+                <button type="button" class="step" data-step="0" data-tip="Scenario Details" aria-controls="scenarioDetails" aria-current="step">
+                    <i data-lucide="file-text" class="step-icon" aria-hidden="true"></i>
                     <span class="step-number" aria-hidden="true">1</span>
-                    <span class="step-copy"><span class="step-label">Scenario Details</span><small class="step-status" aria-hidden="true">Current</small></span>
+                    <span class="step-copy sr-label"><span class="step-label">Scenario Details</span><small class="step-status" aria-hidden="true">Current</small></span>
                 </button>
-                <button type="button" class="step" data-step="1" aria-controls="reliefResources">
+                <button type="button" class="step" data-step="1" data-tip="Resources &amp; Vehicles" aria-controls="reliefResources">
+                    <i data-lucide="package" class="step-icon" aria-hidden="true"></i>
                     <span class="step-number" aria-hidden="true">2</span>
-                    <span class="step-copy"><span class="step-label">Resources &amp; Vehicles</span><small class="step-status" aria-hidden="true">Upcoming</small></span>
+                    <span class="step-copy sr-label"><span class="step-label">Resources &amp; Vehicles</span><small class="step-status" aria-hidden="true">Upcoming</small></span>
                 </button>
-                <button type="button" class="step" data-step="2" aria-controls="deliveryStrategy">
+                <button type="button" class="step" data-step="2" data-tip="Delivery Strategy" aria-controls="deliveryStrategy">
+                    <i data-lucide="route" class="step-icon" aria-hidden="true"></i>
                     <span class="step-number" aria-hidden="true">3</span>
-                    <span class="step-copy"><span class="step-label">Delivery Strategy</span><small class="step-status" aria-hidden="true">Upcoming</small></span>
+                    <span class="step-copy sr-label"><span class="step-label">Delivery Strategy</span><small class="step-status" aria-hidden="true">Upcoming</small></span>
                 </button>
-                <button type="button" class="step" data-step="3" aria-controls="reviewSetup">
+                <button type="button" class="step" data-step="3" data-tip="Review &amp; Start" aria-controls="reviewSetup">
+                    <i data-lucide="circle-play" class="step-icon" aria-hidden="true"></i>
                     <span class="step-number" aria-hidden="true">4</span>
-                    <span class="step-copy"><span class="step-label">Review &amp; Start</span><small class="step-status" aria-hidden="true">Upcoming</small></span>
+                    <span class="step-copy sr-label"><span class="step-label">Review &amp; Start</span><small class="step-status" aria-hidden="true">Upcoming</small></span>
                 </button>
             </nav>
         </div>
@@ -123,41 +127,24 @@
                     <fieldset class="field vehicle-picker" aria-describedby="vehicleHelp">
                         <legend>Vehicle type</legend>
                         <p class="hint" id="vehicleHelp">Choose one vehicle for the fleet. Predefined specifications are illustrative assumptions.</p>
-                        <div class="vehicle-categories" role="group" aria-label="Vehicle category">
-                            <button type="button" class="vehicle-category active" data-category="truck" aria-pressed="true">Truck</button>
-                            <button type="button" class="vehicle-category" data-category="car" aria-pressed="false">Car</button>
-                            <button type="button" class="vehicle-category" data-category="motorcycle" aria-pressed="false">Motorcycle</button>
-                        </div>
-                        <div class="choice-grid fleet-options vehicle-models">
-                            <label class="choice vehicle" data-category="truck"><input type="radio" name="vehicleType" value="Truck"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Truck</strong><small>100 packs · 25 km/h · 28 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="truck"><input type="radio" name="vehicleType" value="Elf_van"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Isuzu Elf Closed Van</strong><small>140 packs · 40 km/h · 15 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="truck"><input type="radio" name="vehicleType" value="Elf_dropside"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Isuzu Elf Dropside</strong><small>120 packs · 40 km/h · 16 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="truck"><input type="radio" name="vehicleType" value="Six_wheeler"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Isuzu 6-Wheeler</strong><small>250 packs · 35 km/h · 23 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="truck"><input type="radio" name="vehicleType" value="L300"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Mitsubishi L300 FB</strong><small>60 packs · 45 km/h · 10.5 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="truck"><input type="radio" name="vehicleType" value="Custom_truck"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Custom Truck</strong><small>Editable payload, speed and fuel</small></span></label>
-                            <label class="choice vehicle" data-category="car"><input type="radio" name="vehicleType" value="Car"><span><i data-lucide="car" aria-hidden="true"></i><strong>Car</strong><small>30 packs · 35 km/h · 9 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="car"><input type="radio" name="vehicleType" value="Hilux"><span><i data-lucide="car" aria-hidden="true"></i><strong>Toyota Hilux</strong><small>45 packs · 50 km/h · 9.5 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="car"><input type="radio" name="vehicleType" value="Innova"><span><i data-lucide="car" aria-hidden="true"></i><strong>Toyota Innova</strong><small>35 packs · 50 km/h · 8.5 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="car"><input type="radio" name="vehicleType" value="Vios"><span><i data-lucide="car" aria-hidden="true"></i><strong>Toyota Vios</strong><small>20 packs · 50 km/h · 7.5 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="car"><input type="radio" name="vehicleType" value="Custom_car"><span><i data-lucide="car" aria-hidden="true"></i><strong>Custom Car</strong><small>Editable payload, speed and fuel</small></span></label>
-                            <label class="choice vehicle" data-category="motorcycle"><input type="radio" name="vehicleType" value="Motorcycle"><span><i data-lucide="bike" aria-hidden="true"></i><strong>Motorcycle</strong><small>10 packs · 30 km/h · 3 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="motorcycle"><input type="radio" name="vehicleType" value="Custom_motorcycle"><span><i data-lucide="bike" aria-hidden="true"></i><strong>Custom Motorcycle</strong><small>Editable payload, speed and fuel</small></span></label>
-                        </div>
-                        <div class="custom-vehicle-specs" id="customVehicleSpecs" hidden>
-                            <div class="custom-spec-grid">
-                                <label for="customPayloadKg"><span>Usable payload (kg)</span><input id="customPayloadKg" type="number" min="0.1" max="100000" step="0.1" required aria-describedby="customPayloadKgError"></label>
-                                <label for="customSpeedKph"><span>Base speed (km/h)</span><input id="customSpeedKph" type="number" min="1" max="150" step="0.1" required aria-describedby="customSpeedKphError"></label>
-                                <label for="customFuelLPer100Km"><span>Fuel use (L/100 km)</span><input id="customFuelLPer100Km" type="number" min="0.1" max="100" step="0.1" required aria-describedby="customFuelLPer100KmError"></label>
+                        <div class="vehicle-toolbar">
+                            <div class="vehicle-categories" role="group" aria-label="Vehicle category">
+                                <button type="button" class="vehicle-category active" data-category="truck" aria-pressed="true">Truck</button>
+                                <button type="button" class="vehicle-category" data-category="car" aria-pressed="false">Car</button>
+                                <button type="button" class="vehicle-category" data-category="motorcycle" aria-pressed="false">Motorcycle</button>
                             </div>
-                            <p class="hint field-help">Payload is converted to whole packs using the pack mass above.</p>
-                            <p class="field-error" id="customPayloadKgError" aria-live="polite"></p>
-                            <p class="field-error" id="customSpeedKphError" aria-live="polite"></p>
-                            <p class="field-error" id="customFuelLPer100KmError" aria-live="polite"></p>
+                            <button type="button" id="addVehicle" class="icon-btn vehicle-add" aria-haspopup="dialog" aria-controls="vehicleDialog" aria-label="Add vehicle" data-tip="Add vehicle"><i data-lucide="plus" aria-hidden="true"></i></button>
                         </div>
+                        <div class="choice-grid fleet-options vehicle-models" id="vehicleModels"></div>
+                        <p class="hint vehicle-empty" id="vehicleEmpty" hidden>No vehicles in this category. Use the + button to add one.</p>
                         <div class="vehicle-spec-panel" aria-live="polite">
                             <div class="vehicle-spec-heading">
                                 <i id="selectedVehicleIcon" data-lucide="truck" aria-hidden="true"></i>
                                 <strong id="selectedVehicleName"></strong>
+                                <div class="vehicle-spec-actions">
+                                    <button type="button" id="editSelectedVehicle" class="icon-btn vehicle-action" aria-haspopup="dialog" aria-controls="vehicleDialog" aria-label="Edit selected vehicle" data-tip="Edit vehicle"><i data-lucide="pencil" aria-hidden="true"></i></button>
+                                    <button type="button" id="deleteSelectedVehicle" class="icon-btn vehicle-action vehicle-action-danger" aria-haspopup="dialog" aria-controls="deleteVehicleDialog" aria-label="Delete selected vehicle" data-tip="Delete vehicle"><i data-lucide="trash-2" aria-hidden="true"></i></button>
+                                </div>
                             </div>
                             <div class="vehicle-spec-values">
                                 <div id="selectedPayloadField" hidden><small>Usable payload</small><strong id="selectedPayload"></strong></div>
@@ -175,9 +162,9 @@
                         <div class="fleet-counter">
                             <span id="fleetLabel">Vehicles (1–10)</span>
                             <div class="counter" role="group" aria-labelledby="fleetLabel" aria-describedby="fleetHelp">
-                                <button type="button" id="decreaseFleet" aria-label="Remove one vehicle">−</button>
+                                <button type="button" id="decreaseFleet" class="icon-btn" data-tip="Remove one vehicle" aria-label="Remove one vehicle" data-icon="minus"><i data-lucide="minus" aria-hidden="true"></i><span class="icon-label">Remove one vehicle</span></button>
                                 <output id="fleetQuantity" aria-labelledby="fleetLabel"></output>
-                                <button type="button" id="increaseFleet" aria-label="Add one vehicle">+</button>
+                                <button type="button" id="increaseFleet" class="icon-btn" data-tip="Add one vehicle" aria-label="Add one vehicle" data-icon="plus"><i data-lucide="plus" aria-hidden="true"></i><span class="icon-label">Add one vehicle</span></button>
                             </div>
                             <span class="fleet-capacity">Fleet capacity <strong id="fleetCapacity" aria-live="polite"></strong></span>
                         </div>
@@ -226,24 +213,24 @@
                     <p class="hint" id="reviewGISHelp">Select one warehouse and at least one distinct receiving point in GIS before running the preview.</p>
                     <div class="actions">
                         <div class="review-action">
-                            <button type="button" class="secondary" id="saveSetup" aria-describedby="saveSetupHelp"><i data-lucide="save" aria-hidden="true"></i>Save Setup</button>
-                            <p class="hint" id="saveSetupHelp">Keep these settings in this browser.</p>
+                            <button type="button" class="secondary icon-btn" id="saveSetup" aria-describedby="saveSetupHelp" data-tip="Save setup" aria-label="Save setup" data-icon="save"><i data-lucide="save" aria-hidden="true"></i><span class="icon-label">Save setup</span></button>
+                            <p class="hint sr-label" id="saveSetupHelp">Keep these settings in this browser.</p>
                         </div>
                         <div class="review-action">
-                            <a class="secondary" href="../GIS/gis.html" aria-describedby="gisActionHelp"><i data-lucide="map" aria-hidden="true"></i>Continue to GIS Road Network</a>
-                            <p class="hint" id="gisActionHelp">Choose locations and road closures.</p>
+                            <a class="secondary" href="../GIS/gis.html" aria-describedby="gisActionHelp" aria-label="Continue to GIS Road Network" data-tip="Continue to GIS Road Network"><i data-lucide="map" aria-hidden="true"></i></a>
+                            <p class="hint sr-label" id="gisActionHelp">Choose locations and road closures.</p>
                         </div>
                         <div class="review-action">
-                            <button type="submit" id="runSimulation" aria-describedby="runPreviewHelp"><i data-lucide="play" aria-hidden="true"></i><span>Run Preview</span></button>
-                            <p class="hint" id="runPreviewHelp">Run Python to model deliveries with the selected closures in Live 3D.</p>
+                            <button type="submit" id="runSimulation" aria-describedby="runPreviewHelp" data-tip="Run Preview"><i data-lucide="play" aria-hidden="true"></i><span class="sr-label">Run Preview</span></button>
+                            <p class="hint sr-label" id="runPreviewHelp">Run Python to model deliveries with the selected closures in Live 3D.</p>
                         </div>
                     </div>
                     <p class="action-status" id="setupStatus" role="status" aria-live="polite"></p>
                 </section>
 
                 <div class="step-controls" aria-label="Step navigation" role="group">
-                    <button type="button" class="secondary" id="previousStep" hidden><i data-lucide="arrow-left" aria-hidden="true"></i>Back</button>
-                    <button type="button" id="nextStep">Next<i data-lucide="arrow-right" aria-hidden="true"></i></button>
+                    <button type="button" class="secondary" id="previousStep" hidden aria-label="Back" data-tip="Back"><i data-lucide="arrow-left" aria-hidden="true"></i></button>
+                    <button type="button" id="nextStep" aria-label="Next" data-tip="Next"><i data-lucide="arrow-right" aria-hidden="true"></i></button>
                 </div>
             </div>
 
@@ -276,7 +263,7 @@
                 <section class="panel preview" aria-labelledby="previewHeading">
                     <div class="panel-heading">
                         <h2 id="previewHeading"><i data-lucide="map" aria-hidden="true"></i>During/After Disaster · Delivery routes</h2>
-                        <a href="../GIS/gis.html" class="secondary map-open-link"><i data-lucide="arrow-up-right" aria-hidden="true"></i>Open full GIS map</a>
+                        <a href="../GIS/gis.html" class="secondary map-open-link" aria-label="Open full GIS map" data-tip="Open full GIS map"><i data-lucide="maximize-2" aria-hidden="true"></i></a>
                     </div>
                     <dl class="summary-list">
                         <div><dt>Scenario</dt><dd id="summaryName" data-summary="name"></dd></div>
@@ -288,8 +275,8 @@
                     <div class="map-shell" id="mapShell" hidden>
                         <canvas id="routeMap" role="img" aria-label="Ginatilan municipal boundary, road network and selected facilities" aria-describedby="mapStatus"></canvas>
                         <div class="map-zoom" role="group" aria-label="Preview zoom">
-                            <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
-                            <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+                            <button type="button" id="zoomIn" class="icon-btn" data-tip="Zoom in" aria-label="Zoom in" data-icon="zoom-in"><i data-lucide="zoom-in" aria-hidden="true"></i><span class="icon-label">Zoom in</span></button>
+                            <button type="button" id="zoomOut" class="icon-btn" data-tip="Zoom out" aria-label="Zoom out" data-icon="zoom-out"><i data-lucide="zoom-out" aria-hidden="true"></i><span class="icon-label">Zoom out</span></button>
                         </div>
                         <div class="map-name" aria-hidden="true">Ginatilan</div>
                         <span class="map-credit" id="mapCredit" hidden title="Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium">© ESA WorldCover 2021 · CC BY 4.0</span>
@@ -309,6 +296,67 @@
                 </section>
             </div>
         </form>
+
+        <dialog class="vehicle-dialog" id="vehicleDialog" aria-labelledby="vehicleDialogTitle">
+            <form class="vehicle-dialog-card" id="vehicleForm" method="dialog" novalidate>
+                <div class="vehicle-dialog-head">
+                    <h2 id="vehicleDialogTitle">Add vehicle</h2>
+                    <button type="button" class="icon-btn vehicle-dialog-close" id="vehicleDialogClose" aria-label="Close" data-tip="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+                </div>
+                <div class="vehicle-dialog-field">
+                    <label for="vehicleName">Name</label>
+                    <input id="vehicleName" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Isuzu Forward" aria-describedby="vehicleNameError">
+                    <p class="field-error" id="vehicleNameError" aria-live="polite"></p>
+                </div>
+                <fieldset class="vehicle-dialog-field vehicle-kind">
+                    <legend>Type</legend>
+                    <div class="vehicle-kind-options">
+                        <label class="choice"><input type="radio" name="vehicleKind" value="truck"><span><i data-lucide="truck" aria-hidden="true"></i>Truck</span></label>
+                        <label class="choice"><input type="radio" name="vehicleKind" value="car"><span><i data-lucide="car" aria-hidden="true"></i>Car</span></label>
+                        <label class="choice"><input type="radio" name="vehicleKind" value="motorcycle"><span><i data-lucide="bike" aria-hidden="true"></i>Motorcycle</span></label>
+                    </div>
+                </fieldset>
+                <div class="vehicle-dialog-grid">
+                    <div class="vehicle-dialog-field">
+                        <label for="vehiclePayload">Usable payload (kg)</label>
+                        <input id="vehiclePayload" type="number" min="0.1" max="100000" step="0.1" inputmode="decimal" aria-describedby="vehiclePayloadError">
+                    </div>
+                    <div class="vehicle-dialog-field">
+                        <label for="vehicleSpeed">Base speed (km/h)</label>
+                        <input id="vehicleSpeed" type="number" min="1" max="150" step="0.1" inputmode="decimal" aria-describedby="vehicleSpeedError">
+                    </div>
+                    <div class="vehicle-dialog-field">
+                        <label for="vehicleFuel">Fuel use (L/100 km)</label>
+                        <input id="vehicleFuel" type="number" min="0.1" max="100" step="0.1" inputmode="decimal" aria-describedby="vehicleFuelError">
+                    </div>
+                </div>
+                <p class="field-error" id="vehiclePayloadError" aria-live="polite"></p>
+                <p class="field-error" id="vehicleSpeedError" aria-live="polite"></p>
+                <p class="field-error" id="vehicleFuelError" aria-live="polite"></p>
+                <p class="hint vehicle-dialog-note" id="vehicleModelNote" hidden>Saving changes uses the custom profile for this vehicle type, including its default tank size. Capacity will depend on payload and pack mass.</p>
+                <p class="hint vehicle-dialog-note" id="vehiclePackNote" aria-live="polite"></p>
+                <div class="vehicle-dialog-actions">
+                    <button type="button" class="secondary" id="vehicleCancel">Cancel</button>
+                    <button type="submit" id="vehicleSave"><i data-lucide="check" aria-hidden="true"></i><span>Save vehicle</span></button>
+                </div>
+            </form>
+        </dialog>
+
+        <dialog class="vehicle-dialog vehicle-delete-dialog" id="deleteVehicleDialog" aria-labelledby="deleteVehicleTitle" aria-describedby="deleteVehicleDescription">
+            <div class="vehicle-delete-card">
+                <div class="vehicle-delete-icon" aria-hidden="true"><i data-lucide="triangle-alert"></i></div>
+                <div class="vehicle-delete-copy">
+                    <p class="vehicle-delete-eyebrow">DELETE VEHICLE</p>
+                    <h2 id="deleteVehicleTitle">Delete this vehicle?</h2>
+                    <p id="deleteVehicleDescription">It will be removed from the vehicle list.</p>
+                    <p class="vehicle-delete-note" id="deleteVehicleNote" hidden></p>
+                </div>
+                <div class="vehicle-dialog-actions">
+                    <button type="button" class="secondary" id="cancelDeleteVehicle">Cancel</button>
+                    <button type="button" class="vehicle-danger-button" id="confirmDeleteVehicle"><i data-lucide="trash-2" aria-hidden="true"></i><span>Delete</span></button>
+                </div>
+            </div>
+        </dialog>
 
     </main>
 </div>
