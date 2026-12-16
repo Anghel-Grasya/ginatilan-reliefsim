@@ -108,10 +108,9 @@
 
     function migrateVehicles(source) {
         const vehicles = seedVehicles();
-        const legacy = legacyCustom[source.vehicleType];
-        if (legacy) {
-            const spec = normalizeCustomSpecs(source.customVehicleSpecs)[legacy.category];
-            vehicles.push({id: source.vehicleType, label: legacy.label, category: legacy.category, ...spec});
+        const specs = normalizeCustomSpecs(source.customVehicleSpecs);
+        for (const [id, {category, label}] of Object.entries(legacyCustom)) {
+            vehicles.push({id, label, category, ...specs[category]});
         }
         return vehicles;
     }
@@ -326,7 +325,7 @@
     // Adds a vehicle, or replaces the one with the same id. Returns the saved vehicle.
     function saveVehicle(input, {select = false} = {}) {
         const vehicle = normalizeVehicle({...input, id: input?.id ?? newVehicleId()});
-        if (!vehicle || vehicle.payloadKg === null) {
+        if (!vehicle || vehicle.payloadKg === null || vehicle.payloadKg < current.packKg) {
             throw new TypeError("A vehicle needs a name, category, payload, speed and fuel use.");
         }
         const exists = current.vehicles.some(item => item.id === vehicle.id);

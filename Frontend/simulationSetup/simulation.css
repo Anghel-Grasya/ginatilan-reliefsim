@@ -450,7 +450,10 @@ html[data-theme="light"] .vehicle-spec-panel { background:#f7fafb; }
 html[data-theme="light"] .vehicle-spec-values > div,
 html[data-theme="light"] .vehicle-derived > div { background:#eaf1f2; }
 @media(max-width:650px) {
-    .vehicle-models,}
+    .vehicle-models { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .vehicle-category { padding-inline:2px; font-size:11px; }
+}
+#selectedVehicleName, .vehicle-delete-copy { overflow-wrap:anywhere; }
 
 
 /* Icon-only controls: the name floats as a tooltip (data-tip) */

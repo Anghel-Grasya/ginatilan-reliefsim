@@ -88,44 +88,6 @@
         }
     /* icon-buttons */
     (() => {
-        const tip = document.createElement("div");
-        tip.className = "ui-tip";
-        tip.setAttribute("role", "tooltip");
-        tip.hidden = true;
-        let current = null;
-        let timer = 0;
-        const hide = () => {
-            clearTimeout(timer);
-            current = null;
-            tip.hidden = true;
-        };
-        const show = (el, touch) => {
-            if (!el || el.closest(".sidebar") || !el.dataset.tip) return;
-            clearTimeout(timer);
-            current = el;
-            tip.textContent = el.dataset.tip;
-            tip.style.visibility = "hidden";
-            tip.hidden = false;
-            const r = el.getBoundingClientRect();
-            const w = tip.offsetWidth;
-            const h = tip.offsetHeight;
-            const above = r.top - h - 8 >= 8;
-            const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
-            tip.style.left = left + "px";
-            tip.style.top = (above ? r.top - h - 8 : r.bottom + 8) + "px";
-            tip.style.visibility = "";
-            if (touch) timer = setTimeout(hide, 1800);
-        };
-        const target = event => event.target.closest?.("[data-tip]");
-        document.addEventListener("pointerover", event => show(target(event), event.pointerType === "touch"));
-        document.addEventListener("pointerout", event => { if (target(event) === current) hide(); });
-        document.addEventListener("focusin", event => show(target(event), false));
-        document.addEventListener("focusout", hide);
-        document.addEventListener("keydown", event => { if (event.key === "Escape") hide(); });
-        document.addEventListener("scroll", hide, true);
-        document.addEventListener("click", () => { if (current && !current.matches(":focus-visible")) hide(); }, true);
-        document.body.append(tip);
-
         // Page scripts sometimes set a button's text (Pause/Resume, Full screen/Exit...). Keep it icon-only.
         const repaint = button => {
             if (button.querySelector(":scope > .icon-label") && button.querySelector("svg, i[data-lucide]")) return;
@@ -144,7 +106,7 @@
             button.append(icon, text);
             button.dataset.tip = label;
             button.setAttribute("aria-label", label);
-            window.lucide?.createIcons();
+            window.lucide?.createIcons({root: button});
         };
         const observer = new MutationObserver(records => {
             for (const record of records) {
@@ -183,9 +145,11 @@ html[data-theme="light"] .ui-tip{background:#fff;color:#294750;border-color:#b9d
 
     function show(el) {
         const text = label(el);
-        if (!text) return;
+        if (!text || el.closest(".sidebar")) return;
         clearTimeout(timer);
-        if (!tip.isConnected) document.body.append(tip);
+        const container = el.closest("dialog") || document.body;
+        if (tip.parentElement !== container) container.append(tip);
+        tip.hidden = false;
         tip.textContent = text;
         const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
         let top = r.top - t.height - 8;
@@ -195,7 +159,7 @@ html[data-theme="light"] .ui-tip{background:#fff;color:#294750;border-color:#b9d
         tip.style.top = `${top}px`;
         tip.classList.add("is-on");
     }
-    const hide = () => { clearTimeout(timer); tip.classList.remove("is-on"); };
+    const hide = () => { clearTimeout(timer); tip.classList.remove("is-on"); tip.hidden = true; };
 
     document.addEventListener("pointerover", event => {
         const el = event.target.closest?.(SEL);

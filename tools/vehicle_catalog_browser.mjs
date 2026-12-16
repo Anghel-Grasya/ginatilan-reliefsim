@@ -68,7 +68,9 @@ export async function reviewVehicleCatalog({call, evaluate, waitFor, baseUrl, ou
   await specs('Toyota Vios', 20);
   await select('car', 'Custom_car');
   await set('#packKg', 0.3);
-  await set('#customPayloadKg', 2.1);
+  await click('#editSelectedVehicle');
+  await set('#vehiclePayload', 2.1);
+  await click('#vehicleSave');
   await specs('Custom Car', 7);
   await select('motorcycle', 'Motorcycle');
   await specs('Motorcycle', 10);
@@ -90,18 +92,28 @@ export async function reviewVehicleCatalog({call, evaluate, waitFor, baseUrl, ou
   assert.equal(await read('fleet'), '2 × Isuzu Elf Closed Van');
 
   await openSetup();
-  await select('truck', 'Custom_truck');
-  await set('#customPayloadKg', 0);
-  await click('#nextStep');
-  assert.equal(await evaluate('document.activeElement.id'), 'customPayloadKg');
-  assert.match(await read('customPayloadKgError'), /at least as large as one pack/);
-  assert.equal(await evaluate("document.getElementById('customPayloadKg').value"), '0');
-  await set('#customPayloadKg', 1030);
+  await select('truck', 'Truck');
+  await click('#editSelectedVehicle');
+  await click('#vehicleSave');
+  assert.equal(await evaluate('ReliefSimSimulationState.getVehicleProfile().custom'), false);
   await set('#packKg', 12.5);
-  await set('#customSpeedKph', 32);
-  await set('#customFuelLPer100Km', 18);
+  await click('#editSelectedVehicle');
+  await set('#vehicleName', '  ');
+  await set('#vehiclePayload', 1);
+  await set('#vehicleSpeed', 151);
+  await set('#vehicleFuel', 0);
+  await click('#vehicleSave');
+  assert.equal(await evaluate('document.querySelectorAll("#vehicleDialog [aria-invalid=true]").length'), 4);
+  assert.match(await read('vehiclePayloadError'), /at least one pack/);
+  assert.equal(await evaluate('ReliefSimSimulationState.getVehicleProfile().custom'), false);
+  await set('#vehicleName', 'Field Truck');
+  await set('#vehiclePayload', 1030);
+  await set('#vehicleSpeed', 32);
+  await set('#vehicleFuel', 18);
+  await click('#vehicleSave');
+  assert.equal(await evaluate('document.getElementById("vehicleDialog").open'), false);
   await set('#availablePacks', 400);
-  await specs('Custom Truck', 82);
+  await specs('Field Truck', 82);
   assert.equal(await read('derivedFleet'), '164');
   assert.equal(await read('derivedWaves'), '3');
   await viewport(1440, 900, false);
@@ -109,7 +121,7 @@ export async function reviewVehicleCatalog({call, evaluate, waitFor, baseUrl, ou
   await shot('vehicle-catalog-desktop.png');
   await viewport(390, 844, true);
   await evaluate("document.querySelector('.vehicle-picker').scrollIntoView({block: 'center'})");
-  assert.ok(await evaluate(`[...document.querySelectorAll('.vehicle-category, .vehicle-models label:not([hidden]), #customVehicleSpecs input')]
+  assert.ok(await evaluate(`[...document.querySelectorAll('.vehicle-category, .vehicle-card:not([hidden]) label, #editSelectedVehicle')]
     .every(element => {
       const {left, right, width} = element.getBoundingClientRect();
       return left >= 0 && right <= window.innerWidth && width > 0;
@@ -117,13 +129,17 @@ export async function reviewVehicleCatalog({call, evaluate, waitFor, baseUrl, ou
   await shot('vehicle-catalog-mobile.png');
   await viewport(1440, 900, false);
   await openSetup();
-  assert.deepEqual((await stored()).customVehicleSpecs.truck, {payloadKg: 1030, speedKph: 32, fuelLPer100Km: 18});
-  await specs('Custom Truck', 82);
+  const saved = await stored();
+  assert.equal(saved.vehicleType, 'Truck');
+  const truck = saved.vehicles.find(item => item.id === saved.vehicleType);
+  assert.deepEqual([truck.payloadKg, truck.speedKph, truck.fuelLPer100Km], [1030, 32, 18]);
+  assert.equal(saved.vehicles.find(item => item.id === 'Custom_car').payloadKg, 2.1);
+  await specs('Field Truck', 82);
   await set('#availablePacks', 100);
   await click('[data-step="2"]');
   await set('#travelModel', 'terrain');
   await openGIS();
-  assert.match(await read('gisScenarioFleet'), /2 × Custom Truck · 82 packs each/);
+  assert.match(await read('gisScenarioFleet'), /2 × Field Truck · 82 packs each/);
 
   const terrain = await runGIS();
   const profile = terrain.vehicle_profiles.custom_truck;
@@ -134,8 +150,8 @@ export async function reviewVehicleCatalog({call, evaluate, waitFor, baseUrl, ou
   assert.deepEqual(terrain.trip_stats.map(stats => stats.cargo_kg), [1025, 225]);
   assert.ok(terrain.travel.average_speed_kph > 0 && terrain.travel.average_speed_kph < 32);
   assert.ok(terrain.travel.fuel_l > 0);
-  assert.equal(await read('fleet'), '2 × Custom Truck');
-  assert.match(await read('vehicleRows'), /V1 · Custom Truck/);
+  assert.equal(await read('fleet'), '2 × Field Truck');
+  assert.match(await read('vehicleRows'), /V1 · Field Truck/);
   const scene = await evaluate('ReliefSimLiveView()');
   assert.ok(scene.terrain && scene.imagery);
   assert.deepEqual(scene.vehicles.map(vehicle => vehicle.wheels), [4, 4]);
@@ -149,21 +165,31 @@ export async function reviewVehicleCatalog({call, evaluate, waitFor, baseUrl, ou
     speed.dispatchEvent(new Event('change'));
   })()`);
   await click('#playStart');
-  await waitFor("document.getElementById('playbackStatus')?.dataset.mode === 'finished'", 90000);
+  await waitFor("ReliefSimLiveView().vehicles[0].status === 'Outbound'");
+  const position = await evaluate('ReliefSimLiveView().vehicles[0].position');
+  const clock = await read('simClock');
+  await waitFor(`document.getElementById('simClock').textContent !== ${JSON.stringify(clock)}
+    && ReliefSimLiveView().vehicles[0].position.some((v, i) => v !== ${JSON.stringify(position)}[i])`);
+  await click('#playPause');
+  await waitFor("document.querySelector('#playPause[aria-label=Resume] svg')");
+  await click('#playPause');
+  await waitFor("document.getElementById('playbackStatus')?.dataset.mode === 'finished'", 120000);
   assert.equal(await read('liveDelivered'), '100');
   assert.equal(await read('liveFuelUsed'), terrain.travel.fuel_l.toFixed(2) + ' L');
   assert.equal(await read('liveAverageSpeed'), terrain.travel.average_speed_kph.toFixed(1) + ' km/h');
 
   await click('.sidebar a[href="/Frontend/results.html"]');
   await ready(resultsPath, "document.getElementById('resultContent')?.hidden === false");
-  assert.match(await read('vehicleTable'), /V1 · Custom Truck/);
+  assert.match(await read('vehicleTable'), /V1 · Field Truck/);
   assert.match(await read('travelStats'), new RegExp(terrain.travel.fuel_l.toFixed(2) + ' L'));
   assert.match(await read('centerTable'), /100/);
 
   await openSetup();
   await select('motorcycle', 'Custom_motorcycle');
   await set('#packKg', 10);
-  await set('#customFuelLPer100Km', 100);
+  await click('#editSelectedVehicle');
+  await set('#vehicleFuel', 100);
+  await click('#vehicleSave');
   await openGIS();
   const infeasible = await runGIS();
   assert.equal(infeasible.vehicle, 'custom_motorcycle');

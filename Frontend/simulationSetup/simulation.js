@@ -287,7 +287,6 @@ function renderVehicleList(state) {
         card.querySelector("input").checked = card.dataset.id === state.vehicleType;
     }
     byId("vehicleEmpty").hidden = visible > 0;
-    window.lucide?.createIcons?.();
 }
 
 function renderVehicleDetails(state) {
@@ -384,6 +383,7 @@ const dialogFields = {
 };
 const kindInputs = [...vehicleForm.querySelectorAll('input[name="vehicleKind"]')];
 let editingId = null;
+let originalVehicle = null;
 let deletingId = null;
 let dialogOpener = null;
 
@@ -457,12 +457,18 @@ function openVehicleDialog(id, opener) {
         category = viewCategory;
         values = {name: "", ...stateStore.getCategoryDefaults(category)};
     }
+    originalVehicle = editingId ? {...values, category} : null;
+    const builtIn = editingId && !stateStore.getVehicleProfile({...state, vehicleType: editingId}).custom;
+    byId("vehicleModelNote").hidden = !builtIn;
     byId("vehicleDialogTitle").textContent = editingId ? "Edit vehicle" : "Add vehicle";
     for (const [key, input] of Object.entries(dialogFields)) {
         input.value = values[key];
         setDialogError(key, "");
     }
-    for (const input of kindInputs) input.checked = input.value === category;
+    for (const input of kindInputs) {
+        input.checked = input.value === category;
+        input.disabled = Boolean(editingId);
+    }
     dialogPackNote();
     vehicleDialog.showModal();
     dialogFields.name.focus();
@@ -564,6 +570,11 @@ vehicleDialog.addEventListener("close", () => { if (vehicleDialog.returnValue !=
 vehicleForm.addEventListener("submit", event => {
     event.preventDefault();
     if (!validateVehicleDialog()) return;
+    if (originalVehicle && Object.entries(dialogFields).every(([key, field]) =>
+        originalVehicle[key] === (key === "name" ? field.value.trim() : field.valueAsNumber))) {
+        vehicleDialog.close();
+        return;
+    }
     const adding = editingId === null;
     let vehicle;
     try {
@@ -580,9 +591,13 @@ vehicleForm.addEventListener("submit", event => {
         byId("vehiclePackNote").textContent = error.message;
         return;
     }
-    viewCategory = vehicle.category;
+    viewCategory = stateStore.getVehicleProfile().category;
     vehicleDialog.close("saved");
     refreshVehicles();
+    if (!stateStore.isPersisted()) {
+        setStatus("Vehicle changes could not be saved in browser storage.", true);
+        return;
+    }
     showVehicleStatus(adding ? `Added “${vehicle.label}” and selected it.` : `Saved changes to “${vehicle.label}”.`);
     byId("vehicleModels").querySelector(`.vehicle-card[data-id="${vehicle.id}"] input`)?.focus();
 });
