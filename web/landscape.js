@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {drapePolygon, terrainSampler} from './terrain.mjs';
+import {drapePolygon, imageryWindow, terrainSampler} from './terrain.mjs';
 
 async function loadGIS(file) {
   const response = await fetch(new URL('../assets/gis/' + file, import.meta.url));
@@ -9,10 +9,8 @@ async function loadGIS(file) {
 
 async function loadImagery(terrain) {
   const metadata = await loadGIS('imagery.json');
-  if (metadata.crs !== 'EPSG:4326'
-      || !['west', 'east', 'south', 'north'].every(key => metadata.bounds?.[key] === terrain.bounds[key])) {
-    throw new Error('Satellite bounds do not match the terrain');
-  }
+  if (metadata.crs !== 'EPSG:4326') throw new Error('Unexpected satellite projection');
+  const {u, v, width, height} = imageryWindow(metadata.bounds, terrain.bounds);
   const source = new URL('../assets/gis/' + metadata.file, import.meta.url);
   const texture = await new THREE.TextureLoader().loadAsync(source.href).catch(() => {
     throw new Error('Could not load the bundled satellite image');
@@ -21,17 +19,40 @@ async function loadImagery(terrain) {
     texture.dispose();
     throw new Error('Unexpected satellite image dimensions');
   }
+  texture.offset.set(u, v);
+  texture.repeat.set(width, height);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
 
-export async function loadLandscape(world, message, {includeBuildings = true} = {}) {
+// Only Live 3D opts into SRTM. Python and the planning views keep terrain.json.
+async function loadElevation(world, message, live) {
+  function checked(terrain, source) {
+    const sample = terrainSampler(terrain);
+    if (world.nodes.some(point => sample(point) === null)) throw new Error('Terrain does not cover the road network');
+    return {terrain, sample, source};
+  }
+  if (live) {
+    try {
+      const response = await fetch(new URL('../assets/gis/srtm.json', import.meta.url));
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const bytes = await response.arrayBuffer();
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      const hash = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+      if (hash !== '4a1ea2abf51850f78670b56d946f116a0ce7fdfa8f72e0f2a6fb62db5300e56f') {
+        throw new Error('checksum mismatch');
+      }
+      return checked(JSON.parse(new TextDecoder().decode(bytes)), 'NASA SRTM');
+    } catch (error) {
+      message('SRTM unavailable (' + error.message + '). Trying Mapzen.');
+    }
+  }
+  return checked(await loadGIS('terrain.json'), 'Mapzen DEM');
+}
+
+export async function loadLandscape(world, message, {includeBuildings = true, live = false} = {}) {
   const [terrainResult, buildingsResult] = await Promise.allSettled([
-    loadGIS('terrain.json').then(terrain => {
-      const sample = terrainSampler(terrain);
-      if (world.nodes.some(point => sample(point) === null)) throw new Error('Terrain does not cover the road network');
-      return {terrain, sample};
-    }),
+    loadElevation(world, message, live),
     includeBuildings ? loadGIS('buildings.geojson').then(data => {
       if (data.type !== 'FeatureCollection' || !Array.isArray(data.features)
           || data.features.some(feature => feature.geometry?.type !== 'Polygon'
@@ -50,14 +71,14 @@ export async function loadLandscape(world, message, {includeBuildings = true} = 
   if (buildingsResult.status === 'rejected') {
     message(`Building footprints unavailable (${buildingsResult.reason.message}).`);
   }
-  const {terrain, sample} = terrainResult.value;
+  const {terrain} = terrainResult.value;
   let texture = null;
   try {
     texture = await loadImagery(terrain);
   } catch (error) {
     message(`Satellite imagery unavailable (${error.message}). Shaded terrain active.`);
   }
-  return {terrain, sample, texture, buildings: buildingsResult.value ?? {features: []}};
+  return {...terrainResult.value, texture, buildings: buildingsResult.value ?? {features: []}};
 }
 
 // A hipped metal roof stays inside the mapped ring. Keep the ridge at the
@@ -231,11 +252,15 @@ function palmCrown() {
   return geometry;
 }
 
-export function buildVegetation(grid, image, points, edges, footprints, sample, town, rural = false) {
+export function buildVegetation(grid, texture, points, edges, footprints, sample, town, rural = false) {
   const raster = document.createElement('canvas');
   raster.width = raster.height = 384;
   const context = raster.getContext('2d', {willReadFrequently: true});
-  context.drawImage(image, 0, 0, raster.width, raster.height);
+  // The vegetation guide uses the same image crop as the terrain material.
+  // Canvas starts in the northwest, whereas texture UVs start in the southwest.
+  const {image, offset, repeat} = texture;
+  context.drawImage(image, offset.x * image.width, (1 - offset.y - repeat.y) * image.height,
+    repeat.x * image.width, repeat.y * image.height, 0, 0, raster.width, raster.height);
   const {data} = context.getImageData(0, 0, raster.width, raster.height);
   const width = grid.dx * (grid.width - 1), depth = grid.dz * (grid.height - 1);
 

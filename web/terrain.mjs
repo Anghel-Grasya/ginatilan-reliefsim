@@ -1,3 +1,14 @@
+// Align the DEM's outer posts with their geographic positions in a larger image.
+export function imageryWindow(image, dem) {
+  const dx = image.east - image.west, dy = image.north - image.south;
+  if (!(image.west <= dem.west && dem.west < dem.east && dem.east <= image.east
+      && image.south <= dem.south && dem.south < dem.north && dem.north <= image.north)) {
+    throw new Error('Satellite imagery does not cover the terrain');
+  }
+  return {u: (dem.west - image.west) / dx, v: (dem.south - image.south) / dy,
+    width: (dem.east - dem.west) / dx, height: (dem.north - dem.south) / dy};
+}
+
 // A regular longitude/latitude grid, north-to-south rows, real metres at 1x.
 export function terrainSampler(data) {
   const {west, east, south, north} = data.bounds;

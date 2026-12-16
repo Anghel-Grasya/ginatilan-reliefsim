@@ -1,10 +1,47 @@
 # Ginatilan 3D GIS data
 
-Terrain and buildings were accessed 25 November 2026. Satellite imagery was
+Mapzen terrain and buildings were accessed 25 November 2026. Satellite imagery was
 accessed 9 December 2026. The browser serves these public secondary datasets
 from the local project and makes no imagery-provider requests at runtime.
 
 ## Terrain
+
+### Live 3D — NASA SRTM
+
+NASA JPL (2013). [NASA Shuttle Radar Topography Mission Global 1 arc second,
+Version 3](https://doi.org/10.5067/MEaSUREs/SRTM/SRTMGL1.003). Distributed by
+NASA LP DAAC. The collection covers 11–21 February 2000. Version 3 includes
+void filling. The user supplied the extracted Earthdata tile for processing
+on 17 December 2026. See the [NASA data use policy](https://earthdata.nasa.gov/earth-observation-data/data-use-policy).
+
+- [Earthdata Search](https://search.earthdata.nasa.gov/search?portal=edsc&p=C2763266360-LPCLOUD)
+  and [CMR collection C2763266360-LPCLOUD](https://cmr.earthdata.nasa.gov/search/concepts/C2763266360-LPCLOUD.umm_json)
+- [Granule G2821149376-LPCLOUD](https://cmr.earthdata.nasa.gov/search/concepts/G2821149376-LPCLOUD.umm_json)
+  and [N09E123.SRTMGL1.hgt.zip](https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N09E123.SRTMGL1.hgt/N09E123.SRTMGL1.hgt.zip)
+  (Earthdata Login required for the source download)
+- [SRTM user guide](https://lpdaac.usgs.gov/documents/179/SRTM_User_Guide_V3.pdf)
+  and [USGS coordinate and vertical references](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-digital-elevation-shuttle-radar-topography-mission-srtm)
+
+The input is a 3601 × 3601 signed big-endian 16-bit HGT. The northwest
+post is at 123° E, 10° N. Rows run south and columns run east at one
+arc-second intervals. Horizontal coordinates are WGS84 geographic
+(EPSG:4326). Heights are metres relative to the EGM96 geoid at 1×.
+The original tile SHA-256 is recorded in `srtm.json` for reproducibility.
+It was measured locally. The catalog did not supply a matching file hash.
+
+`tools/prepare_srtm.py` retains all 305 × 286 original posts inside the
+satellite bounds without resampling. The crop contains no −32768 voids.
+The processor rejects any void in the crop and keeps negative heights.
+The local `srtm.json` snapshot needs no login at runtime. The app verifies
+its SHA-256 before displaying it. A missing or invalid grid falls back to
+Mapzen, followed by the existing flat scene if both visual assets fail.
+
+SRTM can reflect vegetation, buildings and processing artifacts. It cannot
+establish survey elevations, road grades or the present height of a bridge.
+Routing still uses the road graph. Terrain-aware speed and fuel use `terrain.json`.
+See [the comparison and reproduction notes](../../docs/SRTM_REVIEW.md).
+
+### Mapzen travel model and visual fallback
 
 Mapzen terrain, hosted by the AWS Open Data program. SRTM and GMTED2010 terrain
 data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data:
@@ -45,7 +82,7 @@ processed by ESA WorldCover consortium. The 2021 Sentinel-2 L2A RGBNIR annual
 median true-colour view has approximately 10 m source resolution. The nearest
 roads and buildings are independent GIS layers over historical imagery. The
 single 960 × 912 PNG is a WGS84 crop via Terrascope MapProxy WMS. It is displayed
-at the same geographic bounds as the terrain. The WMS request, bounds, dimensions
+at its original geographic coordinates. The SRTM texture and vegetation guide use the subregion between the outermost retained elevation posts. The WMS request, bounds, dimensions
 and SHA-256 are in `imagery.json`. The app applies lighting to the texture.
 
 - [ESA WorldCover imagery, citation and licensing](https://esa-worldcover.org/en/data-access)

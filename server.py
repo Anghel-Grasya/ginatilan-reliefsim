@@ -24,7 +24,7 @@ PUBLIC_FILES = {
     '/web/api.js', '/web/scene.js', '/web/geo.mjs', '/web/playback.mjs', '/web/terrain.mjs', '/web/landscape.js',
     '/vendor/three.module.js', '/vendor/OrbitControls.js', '/vendor/THREE-LICENSE.txt',
     '/vendor/lucide.min.js', '/vendor/LUCIDE-LICENSE.txt',
-    '/assets/gis/terrain.json', '/assets/gis/buildings.geojson', '/assets/gis/ATTRIBUTION.md',
+    '/assets/gis/srtm.json', '/assets/gis/terrain.json', '/assets/gis/buildings.geojson', '/assets/gis/ATTRIBUTION.md',
     '/Frontend/about.html', '/Frontend/about-project.css',
     '/Frontend/settings.html', '/Frontend/settings.css', '/Frontend/settings.js',
     '/DEMO_DEC9.md', '/README_START_HERE.txt', '/docs/ARCHITECTURE_AUDIT.md',

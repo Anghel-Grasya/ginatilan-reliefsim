@@ -98,7 +98,11 @@ try {
   }
   await call('Network.setBlockedURLs', {urls: ['https://*']});
   await call('Emulation.setDeviceMetricsOverride', {width: 1600, height: 1200, deviceScaleFactor: 1, mobile: false});
-  if (process.argv.includes('--facilities')) {
+  if (process.argv.includes('--dem')) {
+    const {reviewDEM} = await import('./dem_browser.mjs');
+    await reviewDEM({call, evaluate, waitFor, pause, baseUrl, out, socket});
+    if (errors.length) throw new Error(JSON.stringify(errors));
+  } else if (process.argv.includes('--facilities')) {
     const {reviewFacilities} = await import('./facilities_browser.mjs');
     await reviewFacilities({call, evaluate, waitFor, pause, baseUrl, out});
     if (errors.length) throw new Error(JSON.stringify(errors));

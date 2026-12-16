@@ -511,15 +511,16 @@ async function initializePlayback() {
         }
         const warnings = [];
         const [terrain, places] = await Promise.all([
-            loadLandscape(world, message => warnings.push(message)), loadPlaces(),
+            loadLandscape(world, message => warnings.push(message), {live: true}), loadPlaces(),
         ]);
         indexFacilities(places, world);
         liveRun.hidden = false;
         const scene = new LiveScene(world, terrain);
         configureRun(scene, scenario, result, places);
-        const source = !terrain ? "Flat map · terrain unavailable" : terrain.texture
-            ? "Mapzen DEM 1× · Sentinel-2 2021" : "Mapzen DEM 1× · shaded relief";
-        byId("sourceNote").textContent = [source, ...warnings].join(" ");
+        const source = !terrain ? "Flat map · terrain unavailable"
+            : terrain.source + " 1× · " + (terrain.texture ? "Sentinel-2 2021" : "shaded relief");
+        const model = result.travel ? "Terrain-aware travel uses the separate Mapzen grid." : "Flat travel model.";
+        byId("sourceNote").textContent = [source, model, ...warnings].join(" ");
         byId("mapCredit").textContent = source + " · © OpenStreetMap";
         byId("emptyRun").hidden = true;
         status.textContent = result.trips ? "Python timeline ready." : "No delivery trips were dispatched.";

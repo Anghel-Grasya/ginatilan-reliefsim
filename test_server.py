@@ -43,6 +43,13 @@ class APITests(unittest.TestCase):
             status, cache, _ = self.request(path, response_header='Cache-Control')
             self.assertEqual((status, cache), (200, 'no-cache'))
 
+    def test_serve_clipped_srtm_only(self):
+        status, header, data = self.request('/assets/gis/srtm.json')
+        self.assertEqual(status, 200)
+        self.assertIn('application/json', header)
+        self.assertEqual(json.loads(data)['granule'], 'G2821149376-LPCLOUD')
+        self.assertEqual(self.request('/N09E123.SRTMGL1.hgt/N09E123.hgt')[0], 404)
+
     def test_world_contract(self):
         status, _, data = self.request('/api/world')
         world = json.loads(data)

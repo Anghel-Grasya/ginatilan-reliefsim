@@ -472,7 +472,11 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.equal(result.delivered, 170);
   assert.match(await read('runScenario'), /Coastal planning depot/);
   assert.match(await read('sceneLabels'), /Upland planning stop/);
-  assert.ok((await evaluate("performance.getEntriesByType('resource').filter(entry => /terrain.json|sentinel/i.test(entry.name) && entry.responseStatus === 200).length")) >= 2);
+  const visualAssets = await evaluate(`performance.getEntriesByType('resource')
+    .filter(entry => entry.responseStatus === 200).map(entry => new URL(entry.name).pathname)`);
+  assert.ok(visualAssets.includes('/assets/gis/srtm.json'));
+  assert.ok(visualAssets.includes('/assets/gis/sentinel-2-2021.png'));
+  assert.match(await read('mapCredit'), /NASA SRTM/);
   assert.equal(result.unmet, 45);
   assert.equal(result.destinations[2].reachable, false);
   await click('#playStart');

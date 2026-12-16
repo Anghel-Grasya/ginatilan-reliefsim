@@ -326,7 +326,7 @@ export class GISScene {
     this.buildRoads();
     if (!terrainInspection && context?.buildings.features.length) this.buildBuildings(context.buildings);
     if (!terrainInspection && context?.texture) {
-      const vegetation = buildVegetation(this.grid, context.texture.image, this.points, world.edges,
+      const vegetation = buildVegetation(this.grid, context.texture, this.points, world.edges,
         this.buildingFootprints ?? [], this.sampleLocal, this.town, rural);
       if (rural) this.treeSites = vegetation.sites;
       this.scenery.add(...vegetation.meshes);
@@ -496,7 +496,7 @@ export class GISScene {
     this.terrainMaterial = this.terrainMesh.material;
     this.analysisMaterial = new THREE.MeshLambertMaterial({color: '#253d47'});
     this.terrainMesh.receiveShadow = true;
-    this.terrainMesh.name = 'Mapzen terrain at 1× in metres';
+    this.terrainMesh.name = this.context.source + ' at 1× in metres';
     this.frameBounds.expandByPoint(new THREE.Vector3(xMin, low, zMin));
     this.frameBounds.expandByPoint(new THREE.Vector3(xMax, high, zMax));
     this.scene.add(this.terrainMesh);

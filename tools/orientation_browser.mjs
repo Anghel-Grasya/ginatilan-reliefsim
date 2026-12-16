@@ -133,7 +133,7 @@ export async function reviewOrientation({call, evaluate, waitFor, pause, baseUrl
 }
 
 // Inspect the actual Live scene through Chrome without a production debug hook.
-async function inspectLandscape(call) {
+export async function inspectLandscape(call) {
   const {result} = await call('Runtime.evaluate', {
     expression: "import('/web/scene.js').then(m => m.GISScene.prototype)", awaitPromise: true,
   });
@@ -177,7 +177,22 @@ async function inspectLandscape(call) {
           }
         }
       }
-      return {trees: treeSites.length, buildings: buildingBounds.length, conflicts, maxError,
+      // Probe the full footprint perimeter more densely than the builder's 4 m spacing.
+      let minEmbed = Infinity, samples = 0;
+      for (const [index, ring] of scene.buildingFootprints.entries()) {
+        for (let i = 1; i < ring.length; i++) {
+          const [x,,z] = ring[i-1], dx = ring[i][0] - x, dz = ring[i][2] - z;
+          const n = Math.max(1, Math.ceil(Math.hypot(dx, dz)));
+          for (let k = 0; k < n; k++) {
+            const ground = scene.sampleLocal(x + k * dx / n, z + k * dz / n);
+            minEmbed = Math.min(minEmbed, ground - buildingBounds[index].min.y);
+            samples++;
+          }
+        }
+      }
+      const {width, height, dx, dz} = scene.grid;
+      return {width, height, dx, dz, minEmbed, samples, triangles: scene.terrainMesh.geometry.index.count / 3,
+        trees: treeSites.length, buildings: buildingBounds.length, conflicts, maxError,
         junctions: junctions.length, uncovered: uncovered.size};
     }.toString(),
   });
@@ -188,4 +203,7 @@ async function inspectLandscape(call) {
   assert.ok(metrics.trees > 100 && metrics.junctions > 0 && metrics.maxError < .001);
   assert.equal(metrics.uncovered, 0);
   assert.equal(metrics.conflicts, 0);
+  assert.ok(metrics.samples > 0 && metrics.minEmbed >= 0);
+  assert.equal(metrics.triangles, 2 * (metrics.width - 1) * (metrics.height - 1));
+  return metrics;
 }

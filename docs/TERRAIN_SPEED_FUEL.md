@@ -4,7 +4,7 @@ The terrain-aware model is an optional planning estimate. Choose it under **Trav
 
 ## Speed and time
 
-Python samples metre elevations at road nodes from the bundled Mapzen grid. It uses the same triangle interpolation as the 3D terrain. At the centre of each road link, it measures elevation change over a 300 m window along the route, shortened at the route ends. Grade is rise divided by horizontal distance, capped at −20% to +20%. The return traverses the same links in reverse and reverses the grade sign.
+Python samples metre elevations at road nodes from the bundled Mapzen grid. Live 3D displays a separate NASA SRTM grid. Both surfaces use the same triangle interpolation rule, but their sampled heights can differ. Switching visual terrain leaves the Python model unchanged. At the centre of each road link, it measures elevation change over a 300 m window along the route, shortened at the route ends. Grade is rise divided by horizontal distance, capped at −20% to +20%. The return traverses the same links in reverse and reverses the grade sign.
 
 For each link, modeled speed in km/h equals **flat vehicle speed × road-class speed factor × grade speed factor**. The grade speed factor is linearly interpolated between the values below. Link driving minutes equal **60 × link distance in km ÷ modeled speed in km/h**. Python sums the link times for dispatch and sends the cumulative times to Live 3D for vehicle motion.
 
