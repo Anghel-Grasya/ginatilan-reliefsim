@@ -76,7 +76,28 @@
         hero.appendChild(ping);
         ping.addEventListener("animationend", () => ping.remove());
     });
-    document.addEventListener("visibilitychange", () => hero.classList.toggle("fx-paused", document.hidden));
+    // SVG motion runs independently of CSS animations.
+    function watchMotion(panel, map) {
+        let visible = true;
+        function sync() {
+            const paused = !visible || document.hidden || reduced();
+            panel.classList.toggle("fx-paused", paused);
+            if (paused) map.pauseAnimations();
+            else map.unpauseAnimations();
+        }
+        new IntersectionObserver(([entry]) => {
+            visible = entry.isIntersecting;
+            sync();
+        }).observe(panel);
+        document.addEventListener("visibilitychange", sync);
+        new MutationObserver(sync).observe(root, {attributes: true, attributeFilter: ["data-motion"]});
+        sync();
+    }
+    watchMotion(hero, svg);
+    document.addEventListener("DOMContentLoaded", () => {
+        const preview = document.querySelector(".gp-svg");
+        if (preview) watchMotion(preview.closest(".gis-preview"), preview);
+    });
 
     // Roads projected onto the image
     let lines = [];

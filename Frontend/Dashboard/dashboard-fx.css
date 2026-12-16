@@ -44,7 +44,7 @@ html[data-fx="medium"] .hfx-rt:nth-of-type(n+3){display:none}
 .fx-switch button:hover:not([aria-pressed="true"]){background:rgba(24,219,193,.16)!important}
 .hero-buttons button{transition:transform .18s,box-shadow .18s}
 .hero-buttons button:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(24,219,193,.28)}
-.hero.fx-paused *{animation-play-state:paused!important}
+.fx-paused *{animation-play-state:paused!important}
 
 /* ---------- GIS preview ---------- */
 .gis-preview{height:340px}
@@ -95,7 +95,6 @@ html[data-fx="medium"] .hfx-rt:nth-of-type(n+3){display:none}
 .gp-info{flex:1;min-height:0;overflow:auto;padding:12px;border-radius:10px;background:rgba(16,43,58,.92);border:1px solid #315366;color:#d8e4ea;font-size:12px;line-height:1.5}
 .gp-info b{display:block;color:#fff;font-size:13px;margin-bottom:2px}
 .gp-info .tag{display:inline-block;margin-bottom:6px;padding:2px 8px;border-radius:99px;background:rgba(24,219,193,.15);color:#18dbc1;font-size:11px;font-weight:600}
-.gp-info .tag.demo{background:rgba(255,180,84,.16);color:#ffb454}
 .gp-info .mut{color:#9fb1bc}
 .gp-zoom{position:absolute;left:15px;top:58px;display:flex;flex-direction:column;gap:6px}
 .gp-zoom button{width:32px;height:32px;border-radius:8px;border:1px solid #315366;background:rgba(16,43,58,.92);color:#fff;font-size:17px;line-height:1;cursor:pointer}
@@ -108,7 +107,10 @@ html[data-fx="medium"] .hfx-rt:nth-of-type(n+3){display:none}
 .gp-loading{position:absolute;left:0;top:0;bottom:0;right:248px;display:grid;place-items:center;color:#9fb1bc;font-size:13px;pointer-events:none}
 @media(max-width:760px){
  .gis-preview{height:420px}
- .gp-svg{right:0;width:100%}
+ .hero-content{padding-top:58px}
+ .gp-svg{right:0;width:100%;height:calc(100% - 180px)}
+ .gis-preview #openGIS{bottom:182px}
+ .gp-side .map-legend{overflow:auto;width:100%}
  .gp-side{top:auto;left:12px;right:12px;width:auto;flex-direction:row;height:auto;max-height:150px}
  .gp-info{display:none}
  .gp-loading{right:0}
@@ -117,6 +119,8 @@ html[data-motion="reduced"] .hero-fx *,html[data-motion="reduced"] .gp-svg *{ani
 html[data-motion="reduced"] .hero-fx__p1,html[data-motion="reduced"] .hero-fx__p2{transition:none;transform:none}
 html[data-motion="reduced"] .hfx-route{stroke-dashoffset:0;opacity:1}
 @media(prefers-reduced-motion:reduce){.hero-fx *,.gp-svg *{animation:none!important}.hfx-route{stroke-dashoffset:0;opacity:1}}
+html[data-motion="reduced"] :is(.hero,.gis-preview) *{transition:none!important}
+html[data-motion="reduced"] :is(.fx-switch,.hfx-dot,.gp-truck-ring,.hfx-pt,.hero-fx__radar){display:none}
 #L-roads,#L-buildings{pointer-events:none}
 .gp-svg .gp-fill,.gp-svg .gp-glow,.gp-svg .gp-march{pointer-events:none}
 .gp-svg .gp-sites{pointer-events:auto}

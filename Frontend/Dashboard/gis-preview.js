@@ -29,7 +29,7 @@
     const north = grid.querySelector(".north");
 
     // Layout: map on the left, legend + info on the right.
-    const svg = svgEl("svg", {class: "gp-svg", role: "img", "aria-label": "Interactive map of Ginatilan with toggleable road, boundary and building layers"});
+    const svg = svgEl("svg", {class: "gp-svg", role: "group", "aria-label": "Interactive map of Ginatilan with toggleable road, boundary and building layers"});
     grid.prepend(svg);
     const side = htmlEl("div", "gp-side");
     const info = htmlEl("div", "gp-info");
@@ -86,9 +86,9 @@
     });
 
     // Info panel
-    function setInfo({tag, demo = false, title, lines = []}) {
+    function setInfo({tag, title, lines = []}) {
         info.replaceChildren();
-        if (tag) info.appendChild(htmlEl("span", "tag" + (demo ? " demo" : ""), tag));
+        if (tag) info.appendChild(htmlEl("span", "tag", tag));
         if (title) info.appendChild(htmlEl("b", "", title));
         lines.forEach(([text, muted]) => info.appendChild(htmlEl("div", muted ? "mut" : "", text)));
     }
@@ -116,6 +116,12 @@
     let raf = 0;
     function goTo(target) {
         target = clampView({...target});
+        if (document.documentElement.dataset.motion === "reduced") {
+            cancelAnimationFrame(raf);
+            view = target;
+            applyView();
+            return;
+        }
         const from = {...view}, t0 = performance.now();
         cancelAnimationFrame(raf);
         const step = now => {
@@ -252,170 +258,102 @@
             ["Roads, boundary, buildings and barangays come from the project's bundled GIS files.", true]]});
         requestAnimationFrame(() => requestAnimationFrame(syncLayers));
 
-        getJson("/api/world").then(world => addScenario(world, roadLayer, summary)).catch(error => console.warn("Scenario overlay unavailable.", error));
+        // Only show actual scenarios. Reuse Python playback routes when a run exists.
+        const run = store?.getPreviewRun()?.result;
+        if (!run && !store?.getState()?.gisSelection) return;
+        getJson("/api/world").then(world => addScenario(world, roadLayer, summary, run))
+            .catch(error => console.warn("Scenario overlay unavailable.", error));
     }
 
-    // ----- Scenario overlay: depot, receiving points, blocked links, detouring truck -----
-    function addScenario(world, roadLayer, summary) {
-        const nodes = world.nodes, edges = world.edges;
-        const adj = Array.from({length: nodes.length}, () => []);
-        edges.forEach(([u, v, m], id) => { adj[u].push([v, m, id]); adj[v].push([u, m, id]); });
+    async function addScenario(world, roadLayer, summary, run) {
+        const {nodes, edges} = world;
+        const selection = store.getGISSelection(world);
+        const latest = run?.graph_sha256 === selection.graphId && run?.playback?.routes;
+        const {start, destinations: sites, blocked: ids} = latest ? run : selection;
+        if (!nodes[start] || !sites.length || sites.some(site => !nodes[site.node] || site.node === start)) return;
+        const blocked = new Set(ids);
+        const {routeFromPython} = await import("/web/api.js");
+        const routes = latest ? sites.map(site => latest[site.id]) :
+            await Promise.all(sites.map(async site => (await routeFromPython({
+                start, end: site.node, blocked: ids, graph_sha256: selection.graphId
+            })).route));
 
-        function dijkstra(src, blocked) {
-            const dist = new Float64Array(nodes.length).fill(Infinity);
-            const prevNode = new Int32Array(nodes.length).fill(-1), prevEdge = new Int32Array(nodes.length).fill(-1);
-            const heap = [[0, src]];
-            dist[src] = 0;
-            const push = item => { heap.push(item); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-            const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { let l = 2 * i + 1, r = l + 1, s = i; if (l < heap.length && heap[l][0] < heap[s][0]) s = l; if (r < heap.length && heap[r][0] < heap[s][0]) s = r; if (s === i) break; [heap[s], heap[i]] = [heap[i], heap[s]]; i = s; } } return top; };
-            while (heap.length) {
-                const [cost, u] = pop();
-                if (cost > dist[u]) continue;
-                for (const [v, m, id] of adj[u]) {
-                    if (blocked.has(id)) continue;
-                    if (cost + m < dist[v]) { dist[v] = cost + m; prevNode[v] = u; prevEdge[v] = id; push([dist[v], v]); }
-                }
-            }
-            return {dist, prevNode, prevEdge};
-        }
-        function pathTo(res, dst) {
-            if (!Number.isFinite(res.dist[dst])) return null;
-            const list = [dst], used = [];
-            for (let n = dst; res.prevNode[n] !== -1; n = res.prevNode[n]) { list.push(res.prevNode[n]); used.push(res.prevEdge[n]); }
-            return {nodes: list.reverse(), edges: used.reverse(), meters: res.dist[dst]};
-        }
-        const validNode = n => Number.isInteger(n) && n >= 0 && n < nodes.length;
+        const point = n => project(nodes[n]);
+        const poly = list => "M" + list.map(n => point(n).map(fmt).join(" ")).join("L");
 
-        // Choose what to show: latest run, then saved setup, then an illustrative demo.
-        const state = store?.getState?.();
-        const selection = state?.gisSelection;
-        const run = (store?.getPreviewRuns?.() || [])[0]?.result;
-        let mode = "demo", start = null, sites = [], blocked = new Set();
-        const runSites = (run?.destinations || []).filter(s => validNode(s.node));
-        const savedSites = (selection?.destinations || []).filter(s => validNode(s.node));
-        if (validNode(run?.start) && runSites.length) {
-            mode = "run"; start = run.start; sites = runSites;
-            blocked = new Set((run.blocked || []).filter(id => id >= 0 && id < edges.length));
-        } else if (validNode(selection?.start) && savedSites.length) {
-            mode = "setup"; start = selection.start; sites = savedSites;
-            blocked = new Set((selection.blocked || []).filter(id => id >= 0 && id < edges.length));
+        routes.forEach(route => { if (route) svgEl("path", {class: "gp-route", d: poly(route.nodes)}, roadLayer); });
+
+        const crossed = svgEl("g", {class: "gp-x"}, roadLayer);
+        for (const id of blocked) {
+            const [u, v] = edges[id];
+            const a = point(u), b = point(v), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+            svgEl("path", {class: "gp-block", d: `M${fmt(a[0])} ${fmt(a[1])}L${fmt(b[0])} ${fmt(b[1])}`}, crossed);
+            svgEl("circle", {cx: fmt(mx), cy: fmt(my), r: "14"}, crossed);
+            svgEl("path", {d: `M${fmt(mx - 5.5)} ${fmt(my - 5.5)}l11 11M${fmt(mx + 5.5)} ${fmt(my - 5.5)}l-11 11`}, crossed);
+            const hit = svgEl("circle", {class: "hit", cx: fmt(mx), cy: fmt(my), r: "20"}, crossed);
+            hit.addEventListener("mousemove", event => showTip(event, "Blocked road link"));
+            hit.addEventListener("mouseleave", hideTip);
         }
 
-        const finish = (landmarks = []) => {
-            if (mode === "demo") {
-                const find = text => landmarks.find(l => l.name.toLowerCase().includes(text));
-                const nearest = (point, reachable) => {
-                    let best = -1, bestD = Infinity;
-                    const cos = Math.cos(point[1] * Math.PI / 180);
-                    nodes.forEach((n, i) => {
-                        if (reachable && !Number.isFinite(reachable.dist[i])) return;
-                        if (!reachable && !adj[i].length) return;
-                        const d = ((n[0] - point[0]) * cos) ** 2 + (n[1] - point[1]) ** 2;
-                        if (d < bestD) { bestD = d; best = i; }
-                    });
-                    return best;
-                };
-                const hall = find("bulwagang");
-                if (!hall) return;
-                start = nearest(hall.point);
-                const reach = dijkstra(start, new Set());
-                sites = ["anao", "cañorong", "guiwanon"].map(key => find(key)).filter(Boolean).map(l => ({
-                    node: nearest(l.point, reach), name: l.name, demand: 100}));
-                if (!sites.length) return;
-                const far = sites.map(s => pathTo(reach, s.node)).filter(Boolean).sort((a, b) => b.meters - a.meters)[0];
-                if (far && far.edges.length > 6) {
-                    const mid = far.edges[Math.floor(far.edges.length * .45)];
-                    const test = dijkstra(start, new Set([mid]));
-                    if (sites.every(s => Number.isFinite(test.dist[s.node]))) blocked = new Set([mid]);
-                }
-            }
-            draw();
-        };
+        // Truck follows the longest reachable route out and back.
+        const longest = routes.filter(Boolean).sort((a, b) => b.distance_m - a.distance_m)[0];
+        if (longest) {
+            const pts = longest.nodes.map(point);
+            const out = pts.map(p => p.map(fmt).join(" "));
+            const loop = "M" + out.join("L") + "L" + out.slice(0, -1).reverse().join("L");
+            let units = 0;
+            pts.forEach((p, i) => { if (i) units += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); });
+            const truck = svgEl("g", {}, roadLayer);
+            svgEl("circle", {class: "gp-truck-ring", r: "22"}, truck);
+            svgEl("circle", {r: "10", fill: "#fff", stroke: "#18dbc1", "stroke-width": "4"}, truck);
+            svgEl("animateMotion", {dur: Math.max(12, units * 2 / 40) + "s", repeatCount: "indefinite", path: loop, rotate: "auto"}, truck);
+        }
 
-        function draw() {
-            const res = dijkstra(start, blocked);
-            const routes = sites.map(s => pathTo(res, s.node));
-            const point = n => project(nodes[n]);
-            const poly = list => "M" + list.map(n => point(n).map(fmt).join(" ")).join("L");
+        // Depot + receiving points stay visible whichever layers are on.
+        const siteLayer = svgEl("g", {class: "gp-sites"}, svg);
+        const [dx, dy] = point(start);
+        const depot = svgEl("g", {class: "gp-depot"}, siteLayer);
+        svgEl("rect", {x: fmt(dx - 11), y: fmt(dy - 11), width: "22", height: "22", rx: "4"}, depot);
+        const depotLabel = svgEl("text", {x: fmt(dx + 18), y: fmt(dy + 7)}, depot);
+        depotLabel.textContent = "Depot";
 
-            routes.forEach(route => { if (route) svgEl("path", {class: "gp-route", d: poly(route.nodes)}, roadLayer); });
+        const label = latest ? "Latest run" : "Saved setup";
+        const totalDemand = sites.reduce((sum, s) => sum + (Number.isFinite(s.demand) ? s.demand : 0), 0);
+        const defaultInfo = () => setInfo({tag: label,
+            title: `${sites.length} receiving point${sites.length === 1 ? "" : "s"}`,
+            lines: [[`${totalDemand} packs total demand` + (blocked.size ? ` · ${blocked.size} blocked link${blocked.size === 1 ? "" : "s"}` : ""), false],
+                ["Click a receiving point for details.", true],
+                [summary[0], true]]});
+        defaultInfo();
 
-            const crossed = svgEl("g", {class: "gp-x"}, roadLayer);
-            for (const id of blocked) {
-                const [u, v] = edges[id];
-                const a = point(u), b = point(v), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-                svgEl("path", {class: "gp-block", d: `M${fmt(a[0])} ${fmt(a[1])}L${fmt(b[0])} ${fmt(b[1])}`}, crossed);
-                svgEl("circle", {cx: fmt(mx), cy: fmt(my), r: "14"}, crossed);
-                svgEl("path", {d: `M${fmt(mx - 5.5)} ${fmt(my - 5.5)}l11 11M${fmt(mx + 5.5)} ${fmt(my - 5.5)}l-11 11`}, crossed);
-                const hit = svgEl("circle", {class: "hit", cx: fmt(mx), cy: fmt(my), r: "20"}, crossed);
-                hit.addEventListener("mousemove", event => showTip(event, "Blocked road link"));
-                hit.addEventListener("mouseleave", hideTip);
-            }
-
-            // Truck follows the longest reachable route out and back.
-            const longest = routes.filter(Boolean).sort((a, b) => b.meters - a.meters)[0];
-            if (longest) {
-                const pts = longest.nodes.map(point);
-                const out = pts.map(p => p.map(fmt).join(" "));
-                const loop = "M" + out.join("L") + "L" + out.slice(0, -1).reverse().join("L");
-                let units = 0;
-                pts.forEach((p, i) => { if (i) units += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); });
-                const truck = svgEl("g", {}, roadLayer);
-                svgEl("circle", {class: "gp-truck-ring", r: "22"}, truck);
-                svgEl("circle", {r: "10", fill: "#fff", stroke: "#18dbc1", "stroke-width": "4"}, truck);
-                svgEl("animateMotion", {dur: Math.max(12, units * 2 / 40) + "s", repeatCount: "indefinite", path: loop, rotate: "auto"}, truck);
-            }
-
-            // Depot + receiving points stay visible whichever layers are on.
-            const siteLayer = svgEl("g", {class: "gp-sites"}, svg);
-            const [dx, dy] = point(start);
-            const depot = svgEl("g", {class: "gp-depot"}, siteLayer);
-            svgEl("rect", {x: fmt(dx - 11), y: fmt(dy - 11), width: "22", height: "22", rx: "4"}, depot);
-            const depotLabel = svgEl("text", {x: fmt(dx + 18), y: fmt(dy + 7)}, depot);
-            depotLabel.textContent = "Depot";
-
-            const label = mode === "run" ? "Latest run" : mode === "setup" ? "Saved setup" : "Demo · illustrative sites";
-            const totalDemand = sites.reduce((sum, s) => sum + (Number.isFinite(s.demand) ? s.demand : 0), 0);
-            const defaultInfo = () => setInfo({tag: label, demo: mode === "demo",
-                title: `${sites.length} receiving point${sites.length === 1 ? "" : "s"}`,
-                lines: [[`${totalDemand} packs total demand` + (blocked.size ? ` · ${blocked.size} blocked link${blocked.size === 1 ? "" : "s"}` : ""), false],
-                    [mode === "demo" ? "No saved setup yet. Showing a demo depot, three barangay sites and a detour." : "Click a receiving point for details.", true],
-                    [summary[0], true]]});
-            defaultInfo();
-
-            sites.forEach((site, i) => {
-                const [x, y] = point(site.node);
-                const name = site.name || `Receiving point ${i + 1}`;
-                const g = svgEl("g", {class: "gp-site", tabindex: "0", role: "button", "aria-label": name}, siteLayer);
-                svgEl("circle", {class: "ring", cx: fmt(x), cy: fmt(y), r: "26"}, g);
-                svgEl("circle", {class: "dot", cx: fmt(x), cy: fmt(y), r: "14"}, g);
-                const num = svgEl("text", {x: fmt(x), y: fmt(y + 6)}, g);
-                num.textContent = String(i + 1);
-                const demandText = Number.isFinite(site.demand) ? `${site.demand} packs` : "demand not set";
-                g.addEventListener("mousemove", event => showTip(event, `${name} · ${demandText}`));
-                g.addEventListener("mouseleave", hideTip);
-                const pick = () => {
-                    siteLayer.querySelectorAll(".gp-site.sel").forEach(n => n.classList.remove("sel"));
-                    g.classList.add("sel");
-                    const route = routes[i];
-                    const lines = [[`Demand: ${demandText}`, false]];
-                    if (Number.isFinite(site.delivered)) lines.push([`Delivered: ${site.delivered} of ${site.demand} packs`, false]);
-                    lines.push([route ? `Route: ${(route.meters / 1000).toFixed(2)} km by road` : "No reachable route with the current closures", false]);
-                    if (mode === "demo") lines.push(["Illustrative site", true]);
-                    setInfo({tag: label, demo: mode === "demo", title: name, lines});
-                    goTo({x: x - base.w * .25, y: y - base.h * .25, w: base.w * .5, h: base.h * .5});
-                };
-                g.addEventListener("click", pick);
-                g.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); pick(); } });
-            });
-            svg.addEventListener("click", event => {
-                if (event.target.closest(".gp-site") || justDragged) return;
+        sites.forEach((site, i) => {
+            const [x, y] = point(site.node);
+            const name = site.name || `Receiving point ${i + 1}`;
+            const g = svgEl("g", {class: "gp-site", tabindex: "0", role: "button", "aria-label": name}, siteLayer);
+            svgEl("circle", {class: "ring", cx: fmt(x), cy: fmt(y), r: "26"}, g);
+            svgEl("circle", {class: "dot", cx: fmt(x), cy: fmt(y), r: "14"}, g);
+            const num = svgEl("text", {x: fmt(x), y: fmt(y + 6)}, g);
+            num.textContent = String(i + 1);
+            const demandText = Number.isFinite(site.demand) ? `${site.demand} packs` : "demand not set";
+            g.addEventListener("mousemove", event => showTip(event, `${name} · ${demandText}`));
+            g.addEventListener("mouseleave", hideTip);
+            const pick = () => {
                 siteLayer.querySelectorAll(".gp-site.sel").forEach(n => n.classList.remove("sel"));
-                defaultInfo();
-            });
-        }
-
-        if (mode === "demo") getJson("/assets/gis/landmarks.json").then(finish).catch(() => {});
-        else finish();
+                g.classList.add("sel");
+                const route = routes[i];
+                const lines = [[`Demand: ${demandText}`, false]];
+                if (Number.isFinite(site.delivered)) lines.push([`Delivered: ${site.delivered} of ${site.demand} packs`, false]);
+                lines.push([route ? `Route: ${(route.distance_m / 1000).toFixed(2)} km by road` : "No reachable route with the current closures", false]);
+                setInfo({tag: label, title: name, lines});
+                goTo({x: x - base.w * .25, y: y - base.h * .25, w: base.w * .5, h: base.h * .5});
+            };
+            g.addEventListener("click", pick);
+            g.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); pick(); } });
+        });
+        svg.addEventListener("click", event => {
+            if (event.target.closest(".gp-site") || justDragged) return;
+            siteLayer.querySelectorAll(".gp-site.sel").forEach(n => n.classList.remove("sel"));
+            defaultInfo();
+        });
     }
 })();
