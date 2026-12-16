@@ -186,7 +186,7 @@ document.getElementById("vehicleSummary");
 if(vehicleSummary && state){
 
 vehicleSummary.textContent =
-`${state.vehicleCount} ${state.vehicleType}${state.vehicleCount===1?"":"s"} in current setup`;
+`${state.vehicleCount} ${window.ReliefSimSimulationState.getVehicleProfile(state).label}${state.vehicleCount===1?"":"s"} in current setup`;
 
 }
 

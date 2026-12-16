@@ -127,41 +127,24 @@
                     <fieldset class="field vehicle-picker" aria-describedby="vehicleHelp">
                         <legend>Vehicle type</legend>
                         <p class="hint" id="vehicleHelp">Choose one vehicle for the fleet. Predefined specifications are illustrative assumptions.</p>
-                        <div class="vehicle-categories" role="group" aria-label="Vehicle category">
-                            <button type="button" class="vehicle-category active" data-category="truck" aria-pressed="true">Truck</button>
-                            <button type="button" class="vehicle-category" data-category="car" aria-pressed="false">Car</button>
-                            <button type="button" class="vehicle-category" data-category="motorcycle" aria-pressed="false">Motorcycle</button>
-                        </div>
-                        <div class="choice-grid fleet-options vehicle-models">
-                            <label class="choice vehicle" data-category="truck"><input type="radio" name="vehicleType" value="Truck"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Truck</strong><small>100 packs · 25 km/h · 28 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="truck"><input type="radio" name="vehicleType" value="Elf_van"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Isuzu Elf Closed Van</strong><small>140 packs · 40 km/h · 15 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="truck"><input type="radio" name="vehicleType" value="Elf_dropside"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Isuzu Elf Dropside</strong><small>120 packs · 40 km/h · 16 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="truck"><input type="radio" name="vehicleType" value="Six_wheeler"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Isuzu 6-Wheeler</strong><small>250 packs · 35 km/h · 23 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="truck"><input type="radio" name="vehicleType" value="L300"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Mitsubishi L300 FB</strong><small>60 packs · 45 km/h · 10.5 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="truck"><input type="radio" name="vehicleType" value="Custom_truck"><span><i data-lucide="truck" aria-hidden="true"></i><strong>Custom Truck</strong><small>Editable payload, speed and fuel</small></span></label>
-                            <label class="choice vehicle" data-category="car"><input type="radio" name="vehicleType" value="Car"><span><i data-lucide="car" aria-hidden="true"></i><strong>Car</strong><small>30 packs · 35 km/h · 9 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="car"><input type="radio" name="vehicleType" value="Hilux"><span><i data-lucide="car" aria-hidden="true"></i><strong>Toyota Hilux</strong><small>45 packs · 50 km/h · 9.5 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="car"><input type="radio" name="vehicleType" value="Innova"><span><i data-lucide="car" aria-hidden="true"></i><strong>Toyota Innova</strong><small>35 packs · 50 km/h · 8.5 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="car"><input type="radio" name="vehicleType" value="Vios"><span><i data-lucide="car" aria-hidden="true"></i><strong>Toyota Vios</strong><small>20 packs · 50 km/h · 7.5 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="car"><input type="radio" name="vehicleType" value="Custom_car"><span><i data-lucide="car" aria-hidden="true"></i><strong>Custom Car</strong><small>Editable payload, speed and fuel</small></span></label>
-                            <label class="choice vehicle" data-category="motorcycle"><input type="radio" name="vehicleType" value="Motorcycle"><span><i data-lucide="bike" aria-hidden="true"></i><strong>Motorcycle</strong><small>10 packs · 30 km/h · 3 L/100 km</small></span></label>
-                            <label class="choice vehicle" data-category="motorcycle"><input type="radio" name="vehicleType" value="Custom_motorcycle"><span><i data-lucide="bike" aria-hidden="true"></i><strong>Custom Motorcycle</strong><small>Editable payload, speed and fuel</small></span></label>
-                        </div>
-                        <div class="custom-vehicle-specs" id="customVehicleSpecs" hidden>
-                            <div class="custom-spec-grid">
-                                <label for="customPayloadKg"><span>Usable payload (kg)</span><input id="customPayloadKg" type="number" min="0.1" max="100000" step="0.1" required aria-describedby="customPayloadKgError"></label>
-                                <label for="customSpeedKph"><span>Base speed (km/h)</span><input id="customSpeedKph" type="number" min="1" max="150" step="0.1" required aria-describedby="customSpeedKphError"></label>
-                                <label for="customFuelLPer100Km"><span>Fuel use (L/100 km)</span><input id="customFuelLPer100Km" type="number" min="0.1" max="100" step="0.1" required aria-describedby="customFuelLPer100KmError"></label>
+                        <div class="vehicle-toolbar">
+                            <div class="vehicle-categories" role="group" aria-label="Vehicle category">
+                                <button type="button" class="vehicle-category active" data-category="truck" aria-pressed="true">Truck</button>
+                                <button type="button" class="vehicle-category" data-category="car" aria-pressed="false">Car</button>
+                                <button type="button" class="vehicle-category" data-category="motorcycle" aria-pressed="false">Motorcycle</button>
                             </div>
-                            <p class="hint field-help">Payload is converted to whole packs using the pack mass above.</p>
-                            <p class="field-error" id="customPayloadKgError" aria-live="polite"></p>
-                            <p class="field-error" id="customSpeedKphError" aria-live="polite"></p>
-                            <p class="field-error" id="customFuelLPer100KmError" aria-live="polite"></p>
+                            <button type="button" id="addVehicle" class="icon-btn vehicle-add" aria-haspopup="dialog" aria-controls="vehicleDialog" aria-label="Add vehicle" data-tip="Add vehicle"><i data-lucide="plus" aria-hidden="true"></i></button>
                         </div>
+                        <div class="choice-grid fleet-options vehicle-models" id="vehicleModels"></div>
+                        <p class="hint vehicle-empty" id="vehicleEmpty" hidden>No vehicles in this category. Use the + button to add one.</p>
                         <div class="vehicle-spec-panel" aria-live="polite">
                             <div class="vehicle-spec-heading">
                                 <i id="selectedVehicleIcon" data-lucide="truck" aria-hidden="true"></i>
                                 <strong id="selectedVehicleName"></strong>
+                                <div class="vehicle-spec-actions">
+                                    <button type="button" id="editSelectedVehicle" class="icon-btn vehicle-action" aria-haspopup="dialog" aria-controls="vehicleDialog" aria-label="Edit selected vehicle" data-tip="Edit vehicle"><i data-lucide="pencil" aria-hidden="true"></i></button>
+                                    <button type="button" id="deleteSelectedVehicle" class="icon-btn vehicle-action vehicle-action-danger" aria-haspopup="dialog" aria-controls="deleteVehicleDialog" aria-label="Delete selected vehicle" data-tip="Delete vehicle"><i data-lucide="trash-2" aria-hidden="true"></i></button>
+                                </div>
                             </div>
                             <div class="vehicle-spec-values">
                                 <div id="selectedPayloadField" hidden><small>Usable payload</small><strong id="selectedPayload"></strong></div>
@@ -313,6 +296,66 @@
                 </section>
             </div>
         </form>
+
+        <dialog class="vehicle-dialog" id="vehicleDialog" aria-labelledby="vehicleDialogTitle">
+            <form class="vehicle-dialog-card" id="vehicleForm" method="dialog" novalidate>
+                <div class="vehicle-dialog-head">
+                    <h2 id="vehicleDialogTitle">Add vehicle</h2>
+                    <button type="button" class="icon-btn vehicle-dialog-close" id="vehicleDialogClose" aria-label="Close" data-tip="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+                </div>
+                <div class="vehicle-dialog-field">
+                    <label for="vehicleName">Name</label>
+                    <input id="vehicleName" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Isuzu Forward" aria-describedby="vehicleNameError">
+                    <p class="field-error" id="vehicleNameError" aria-live="polite"></p>
+                </div>
+                <fieldset class="vehicle-dialog-field vehicle-kind">
+                    <legend>Type</legend>
+                    <div class="vehicle-kind-options">
+                        <label class="choice"><input type="radio" name="vehicleKind" value="truck"><span><i data-lucide="truck" aria-hidden="true"></i>Truck</span></label>
+                        <label class="choice"><input type="radio" name="vehicleKind" value="car"><span><i data-lucide="car" aria-hidden="true"></i>Car</span></label>
+                        <label class="choice"><input type="radio" name="vehicleKind" value="motorcycle"><span><i data-lucide="bike" aria-hidden="true"></i>Motorcycle</span></label>
+                    </div>
+                </fieldset>
+                <div class="vehicle-dialog-grid">
+                    <div class="vehicle-dialog-field">
+                        <label for="vehiclePayload">Usable payload (kg)</label>
+                        <input id="vehiclePayload" type="number" min="0.1" max="100000" step="0.1" inputmode="decimal" aria-describedby="vehiclePayloadError">
+                    </div>
+                    <div class="vehicle-dialog-field">
+                        <label for="vehicleSpeed">Base speed (km/h)</label>
+                        <input id="vehicleSpeed" type="number" min="1" max="150" step="0.1" inputmode="decimal" aria-describedby="vehicleSpeedError">
+                    </div>
+                    <div class="vehicle-dialog-field">
+                        <label for="vehicleFuel">Fuel use (L/100 km)</label>
+                        <input id="vehicleFuel" type="number" min="0.1" max="100" step="0.1" inputmode="decimal" aria-describedby="vehicleFuelError">
+                    </div>
+                </div>
+                <p class="field-error" id="vehiclePayloadError" aria-live="polite"></p>
+                <p class="field-error" id="vehicleSpeedError" aria-live="polite"></p>
+                <p class="field-error" id="vehicleFuelError" aria-live="polite"></p>
+                <p class="hint vehicle-dialog-note" id="vehiclePackNote" aria-live="polite"></p>
+                <div class="vehicle-dialog-actions">
+                    <button type="button" class="secondary" id="vehicleCancel">Cancel</button>
+                    <button type="submit" id="vehicleSave"><i data-lucide="check" aria-hidden="true"></i><span>Save vehicle</span></button>
+                </div>
+            </form>
+        </dialog>
+
+        <dialog class="vehicle-dialog vehicle-delete-dialog" id="deleteVehicleDialog" aria-labelledby="deleteVehicleTitle" aria-describedby="deleteVehicleDescription">
+            <div class="vehicle-delete-card">
+                <div class="vehicle-delete-icon" aria-hidden="true"><i data-lucide="triangle-alert"></i></div>
+                <div class="vehicle-delete-copy">
+                    <p class="vehicle-delete-eyebrow">DELETE VEHICLE</p>
+                    <h2 id="deleteVehicleTitle">Delete this vehicle?</h2>
+                    <p id="deleteVehicleDescription">It will be removed from the vehicle list.</p>
+                    <p class="vehicle-delete-note" id="deleteVehicleNote" hidden></p>
+                </div>
+                <div class="vehicle-dialog-actions">
+                    <button type="button" class="secondary" id="cancelDeleteVehicle">Cancel</button>
+                    <button type="button" class="vehicle-danger-button" id="confirmDeleteVehicle"><i data-lucide="trash-2" aria-hidden="true"></i><span>Delete</span></button>
+                </div>
+            </div>
+        </dialog>
 
     </main>
 </div>

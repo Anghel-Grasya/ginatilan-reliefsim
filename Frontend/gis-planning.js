@@ -41,7 +41,8 @@ function requestFor(selection, state) {
             ({id: `synthetic-node-${site.node}`, node: site.node, demand: site.demand, name: receiverName(i, site)})),
         stock: state.availablePacks,
         pack_kg: state.packKg ?? 10,
-        vehicle: state.vehicleType.toLowerCase(),
+        // Edited and user-added vehicles go to the planner as a custom profile of their category.
+        vehicle: profile.custom ? `custom_${profile.category}` : state.vehicleType.toLowerCase(),
         ...(customProfile ? {vehicle_profile: customProfile} : {}),
         fleet: Math.min(state.vehicleCount, 10),
         strategy: strategies[state.strategy],
