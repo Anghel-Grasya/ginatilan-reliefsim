@@ -1,3 +1,5 @@
+import {loadFinishes, finishMesh, CONCRETE, METAL} from './materials.js';
+import {paintedMesh, box, makeVehicle, transferBuilding} from './models.js';
 import * as THREE from 'three';
 import {OrbitControls} from '../vendor/OrbitControls.js';
 import {projection, polygons, ROAD_STYLES} from './geo.mjs';
@@ -19,29 +21,6 @@ function roadMaterial(color, depthOrder) {
 }
 const VEHICLE_COLORS = ['#ffb64d', '#40d5ff', '#f378a4', '#a2ed71', '#b5a1ff',
   '#fff278', '#77d7c0', '#fa9475', '#c7e2ff', '#df9df0'];
-
-function paintedMesh(parts) {
-  const positions = [], colors = [];
-  for (const [shape, shade] of parts) {
-    const triangles = shape.index ? shape.toNonIndexed() : shape;
-    const vertices = triangles.getAttribute('position');
-    const color = new THREE.Color(shade);
-    for (let i = 0; i < vertices.count; i++) {
-      positions.push(vertices.getX(i), vertices.getY(i), vertices.getZ(i));
-      colors.push(color.r, color.g, color.b);
-    }
-    if (triangles !== shape) triangles.dispose();
-    shape.dispose();
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.computeVertexNormals();
-  return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({vertexColors: true}));
-}
-
-const box = (color, width, height, length, x, y, z) =>
-  [new THREE.BoxGeometry(width, height, length).translate(x, y, z), color];
 
 // A hypothetical transfer bay faces the selected road node. Never replace an
 // OSM footprint or imply an access road. Omit the prop if we cannot fit it.
@@ -68,26 +47,9 @@ function stagingBay(view, node, depot) {
     const high = Math.max(...heights), low = Math.min(...heights);
     if (heights.includes(null) || low < 0 || high - low > 2.8) continue;
     const depth = high - low + .5;
-    const parts = [box('#98988b',depot ? 17 : 10,depth,depot ? 16 : 10,0,-depth/2,0)];
-    if (depot) {
-      parts.push(box('#e1dcc5',16,5.6,10,0,2.8,-2));
-      for (const side of [-1,1]) {
-        parts.push([new THREE.BoxGeometry(17,.32,5.7).rotateX(side*.26)
-          .translate(0,6.3,-2 + side*2.7),'#456a76']);
-        parts.push(box('#234451',5,4,.15,side*3.7,2,3.05));
-        for (let j=1;j<10;j++) parts.push(box('#74858a',4.7,.28,.2,side*3.7,j*.39,3.1));
-      }
-      parts.push(box('#355666',16,.22,2.7,0,4.3,4.2));
-    } else {
-      parts.push(box('#d5ba79',10,.28,6,0,3.4,-1));
-      for (const a of [-4.6,4.6]) for (const b of [-3.7,1.7]) parts.push(box('#5d655e',.19,3.4,.19,a,1.7,b));
-    }
-    const front = depot ? 6 : 3;
-    for (const x of [-4,0,4]) parts.push(box('#ffe4a1',.14,.03,3,x,.02,front));
-    for (const x of [-2.8,-1.5]) {
-      parts.push(box('#a77950',1.2,1.1,1,x,.55,front), box('#e6cb98',.15,1.12,1.02,x,.56,front));
-    }
-    const mesh = paintedMesh(parts);
+    const stair = center.clone().lerp(origin, (depot ? 10 : 6) / (radius + 10));
+    const drop = Math.max(.1, high + .1 - view.sampleLocal(stair.x, stair.z));
+    const mesh = transferBuilding(depot, depth, view.finishes, drop);
     mesh.rotation.y = angle;
     mesh.position.set(x, high + .1, z);
     mesh.name = depot ? 'Illustrative warehouse' : 'Illustrative receiving canopy';
@@ -96,104 +58,6 @@ function stagingBay(view, node, depot) {
     return mesh.position;
   }
   return null;
-}
-
-function makeVehicle(type, color) {
-  const model = new THREE.Group();
-  const trim = '#253342', glass = '#285067', silver = '#cbd5db', tire = '#151d28';
-  const bike = type === 'motorcycle' || type === 'custom_motorcycle';
-  const truck = ['truck', 'elf_van', 'l300', 'elf_dropside', 'six_wheeler', 'hilux', 'custom_truck'].includes(type);
-  // Vehicle symbols have one common scale (4 scene metres per model metre).
-  const axle = truck ? 8 : bike ? 2.94 : 5.55;
-  const track = truck ? 4.22 : bike ? 0 : 3.13;
-  const radius = truck ? 2.05 : bike ? 1.27 : 1.41;
-  const body = [];
-  const part = (...args) => body.push(box(...args));
-  function sloped(shade, w, h, l, x, y, z, pitch) {
-    body.push([new THREE.BoxGeometry(w, h, l).rotateX(pitch).translate(x,y,z), shade]);
-  }
-  if (truck) {
-    part(trim, 8.3, 1.4, 25.8, 0, 3.6, 0);
-    part('#e7edef', 10, 8.75, 16.8, 0, 8.55, -4.65);
-    part(color, 10.12, 1.2, 16.91, 0, 6.3, -4.65);
-    part(color, 9.5, 7.1, 8.3, 0, 7.5, 8.3);
-    part(glass, 8.6, 2.65, .16, 0, 9.1, 12.5);
-    part(glass, 9.62, 2.45, 4.8, 0, 9.05, 9.5);
-    part(trim, 6.1, 1.65, .22, 0, 5.7, 12.52);
-    for (const y of [5.15,5.7,6.25]) part(silver, 5.7,.12,.26,0,y,12.55);
-    part(silver, 9.9, 1, .66, 0, 3.9, 12.67);
-    part(trim, 9.95, .93, .64, 0, 3.8, -13);
-    part(trim,.12,8.72,.1,0,8.56,-13.12);
-    for (const s of [-1,1]) {
-      part(silver,.15,7.9,.2,s*2.3,8.6,-13.14);
-      part(trim,.55,1.7,.75,s*5.18,9,11);
-      part(trim,1.2,.18,.22,s*4.93,8.6,11);
-      for (let z = -12; z < 4; z += 2) part(silver,.12,5.6,.14,s*5,9.8,z);
-      part('#fffcda',1.3,.9,.25,s*3.92,5.25,12.47);
-      part('#ff4436',1.75,.8,.22,s*3.8,4.65,-13.15);
-      part(silver, .34, .45, 16.7, s*4.89, 12.93, -4.65);
-    }
-  } else if (!bike) {
-    part(trim, 6.8, 1, 17, 0, 1.72, 0);
-    part(color, 7.24, 2.1, 17.8, 0, 2.98, 0);
-    part(glass, 6.6, 2.15, 7.25, 0, 4.85, -.35);
-    sloped(glass,6.55,.32,3.65,0,4.91,4.36,.64);
-    sloped(glass,6.55,.32,3.12,0,4.93,-4.92,-.78);
-    part(color, 6.95,.45,7.92,0,6.04,-.28);
-    part(trim, 6.74,2.13,.42,0,4.95,-.6);
-    for (const s of [-1,1]) {
-      part('#fff8cb',1.7,.72,.14,s*2.5,3.22,8.95);
-      part('#fc3a39',1.96,.84,.15,s*2.39,3.33,-8.96);
-      part(color, .8,.52,.65,s*3.72,4.37,3.03);
-      sloped(color,.22,.35,3.73,s*3.29,4.9,4.36,.64);
-      sloped(color,.22,.35,3.15,s*3.29,4.92,-4.92,-.78);
-    }
-    part(trim,3.06,.71,.16,0,2.64,8.97);
-    part(silver,2,.5,.18,0,2.59,-8.98);
-  } else {
-    // Two wheels, fork, seat, rear cargo case and a helmeted rider.
-    part(trim,1.4,1.5,3.82,0,2.04,0);
-    part(color,1.9,1.28,2.24,0,3,.76);
-    part(tire,1.93,.48,3.26,0,3.12,-1.17);
-    part(color,2.84,1.96,2.06,0,4.05,-2.84);
-    part(trim,2.96,.28,2.17,0,5,-2.84);
-    part('#ff434e',1.6,.32,.24,0,3.4,-3.95);
-    part(silver,3.4,.24,.3,0,4.4,1.94);
-    part('#fff7c5',1.34,.92,.45,0,3.63,2.75);
-    sloped(color,2.02,2.52,1.53,0,4.56,-.34,.21);
-    part(silver,2.09,.35,1.52,0,4.42,-.36);
-    body.push([new THREE.SphereGeometry(1.06,12,9).translate(0,6.82,.13),'#f4f6ed']);
-    part(glass,1.84,.78,.67,0,6.83,.85);
-    for (const s of [-1,1]) {
-      sloped(silver,.23,3.47,.25,s*.59,2.81,2.58,-.24);
-      part(trim,.28,.3,3.02,s*.59,1.42,-1.72);
-      sloped(trim,.58,2.64,.58,s*1.06,2.52,.36,.35);
-      sloped(trim,.56,2.59,.56,s*1.25,4.86,.82,-1.1);
-    }
-  }
-  model.add(paintedMesh(body));
-  const wheels = [];
-  for (const z of [-axle, axle]) for (const x of bike ? [0] : [-track, track]) {
-    const width = truck ? 1.68 : bike ? .67 : 1.3;
-    const cylinder = (r, w) => new THREE.CylinderGeometry(r,r,w,16).rotateZ(Math.PI/2);
-    const parts = [[cylinder(radius,width),tire],[cylinder(radius*.59,width+.06),'#738696']];
-    for (const side of bike ? [-1,1] : [Math.sign(x)]) {
-      for (let n=0;n<3;n++) parts.push([new THREE.BoxGeometry(.09,radius,.12)
-        .rotateX(n*Math.PI/3).translate(side*(width/2+.045),0,0),silver]);
-    }
-    const wheel = paintedMesh(parts);
-    wheel.position.set(x,radius,z);
-    wheels.push(wheel);
-    model.add(wheel);
-  }
-  model.userData = {wheels, radius, axle, track: track || .32, badgeHeight: truck ? 14 : 9};
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 20),
-    new THREE.MeshBasicMaterial({color: '#081322', opacity: .43, transparent: true, depthWrite: false}));
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.scale.set((track || .95)*1.38, axle*1.85, 1);
-  shadow.position.y = .14;
-  model.add(shadow);
-  return model;
 }
 
 // Join each chamfered pavement edge to the DEM with a sloping gravel apron.
@@ -271,6 +135,7 @@ function ribbonGeometry(segments, width, grid, shoulder = null) {
 function removeContents(group) {
   for (const child of [...group.children]) {
     child.traverse(object => {
+      if (object.isInstancedMesh) object.dispose();
       object.geometry?.dispose();
       if (Array.isArray(object.material)) object.material.forEach(m => m.dispose());
       else object.material?.dispose();
@@ -322,6 +187,7 @@ export class GISScene {
     this.vehicles = new Map();
     this.scene.add(this.roadLayer, this.boundaryLayer, this.scenery, this.routeLayer, this.blockLayer,
       this.facilities, this.vehicleLayer);
+    if (rural) this.finishes = loadFinishes(this);
     this.buildGround();
     this.buildRoads();
     if (!terrainInspection && context?.buildings.features.length) this.buildBuildings(context.buildings);
@@ -503,7 +369,7 @@ export class GISScene {
   }
 
   buildBuildings(data) {
-    const vertices = [], colors = [], cells = new Map();
+    const vertices = [], colors = [], surfaces = [], cells = new Map();
     const walls = ['#b2afa2', '#cbc3ac', '#dad2be'].map(value => new THREE.Color(value));
     const roofs = ['#9d7464', '#a09f8d', '#b89a86', '#797e77'].map(value => new THREE.Color(value));
     const tagged = new THREE.Color('#82bbcb');
@@ -536,7 +402,7 @@ export class GISScene {
         bounds.max.y = base + depth;
         this.buildingBounds.push(bounds);
         if (local.length === 1 && local[0].length === 5 && !basis.startsWith('OSM height')
-            && addHouse(local[0], base, base + depth, height, index, feature.properties, vertices, colors)) continue;
+            && addHouse(local[0], base, base + depth, height, index, feature.properties, vertices, colors, surfaces)) continue;
       }
       const geometry = new THREE.ExtrudeGeometry(shape, {depth, bevelEnabled: false, steps: 1});
       geometry.rotateX(-Math.PI / 2);
@@ -547,6 +413,7 @@ export class GISScene {
       for (const {start, count, materialIndex} of geometry.groups) {
         const color = materialIndex === 1 ? wall : roof;
         for (let i = start; i < start + count; i++) {
+          surfaces.push(materialIndex === 1 ? CONCRETE : METAL);
           vertices.push(positions.getX(i), positions.getY(i), positions.getZ(i));
           colors.push(color.r, color.g, color.b);
         }
@@ -557,7 +424,8 @@ export class GISScene {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({vertexColors: true}));
+    const mesh = this.rural ? finishMesh(geometry, this.finishes, surfaces)
+      : new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({vertexColors: true}));
     mesh.name = 'OSM buildings with illustrative roofs';
     mesh.castShadow = true;
     mesh.receiveShadow = this.rural;
@@ -568,7 +436,7 @@ export class GISScene {
     this.town.y = this.sampleLocal(this.town.x, this.town.z);
     this.addLabel('Ginatilan town centre', this.town.clone().add(new THREE.Vector3(0, 48, 0)), 'town-label');
 
-    // Bake a compact town-centre shadow map once. Vehicle playback does not rerender it.
+    // Live inspections can refocus this cached shadow map for nearby structures.
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
@@ -732,8 +600,9 @@ export class GISScene {
       const elevation = this.sampleLocal(x, z);
       if (this.rural) {
         // The dock stripes are symbols at the road stop, never a driveway to the building.
-        const marks = [-1,1].map(side => [[x - 2,0,z + side * 2], [x + 2,0,z + side * 2]]);
-        this.facilities.add(new THREE.Mesh(ribbonGeometry(marks, .4, this.grid), roadMaterial(color, 7)));
+        const marks = [-1,1].flatMap(side => [-1,1].map(end =>
+          [[x + end*1.6,0,z + side * 2], [x + end*2.15,0,z + side * 2]]));
+        this.facilities.add(new THREE.Mesh(ribbonGeometry(marks, .16, this.grid), roadMaterial(color, 7)));
         if (!site.facility && site.kind !== 'Alternative depot') {
           site.bay = stagingBay(this, node, site.kind === 'Depot');
         }
@@ -748,7 +617,8 @@ export class GISScene {
       }
       const anchor = site.facility
         ? vector(this.project.toLocal(site.facility.point, this.elevation(site.facility.point) + (this.rural ? 8 : 72)))
-        : new THREE.Vector3(x, elevation + (this.camera.isPerspectiveCamera ? 6 : 72), z);
+        : site.bay ? site.bay.clone().add(new THREE.Vector3(0, site.kind === 'Depot' ? 7.6 : 4.7, 0))
+          : new THREE.Vector3(x, elevation + (this.camera.isPerspectiveCamera ? 6 : 72), z);
       const label = this.addLabel(name, anchor, 'facility-label', true, onSelect, onContext);
       if (this.camera.isPerspectiveCamera && onSelect) {
         const caption = document.createElement('span');
@@ -756,11 +626,16 @@ export class GISScene {
         label.element.replaceChildren(caption);
         label.element.title = name;
       }
+      if (this.rural) {
+        const source = site.facility ? 'Mapped building' : site.bay ? 'Illustrative site' : 'Road node';
+        label.element.dataset.source = source;
+        label.element.title = name + ' · ' + source + ' · Road node ' + node;
+      }
       label.node = node;
       label.element.style.setProperty('--facility-color', color);
       if (shortName) {
         label.element.dataset.shortName = shortName;
-        label.element.setAttribute('aria-label', name);
+        label.element.setAttribute('aria-label', this.rural ? label.element.title : name);
       }
     }
     this.requestRender();
@@ -775,10 +650,10 @@ export class GISScene {
     this.vehicles.clear();
     for (const vehicle of fleet) {
       const color = VEHICLE_COLORS[(vehicle.id - 1) % VEHICLE_COLORS.length];
-      const model = makeVehicle(vehicle.type, color);
+      const model = makeVehicle(vehicle.type, color, this.finishes);
       if (this.rural) {
-        model.scale.setScalar(LIVE_SCALE);
-        for (const key of ['axle','track','radius','badgeHeight']) model.userData[key] *= LIVE_SCALE;
+        model.scale.setScalar(.25);
+        for (const key of ['axle','track','radius','badgeHeight']) model.userData[key] *= model.scale.x;
       }
       const label = this.addLabel(`V${vehicle.id}`, new THREE.Vector3(), 'vehicle-label');
       label.element.style.borderColor = color;
@@ -788,7 +663,9 @@ export class GISScene {
       phase.className = 'vehicle-phase';
       label.element.append(phase);
       // Fan out the badges for vehicles sharing the same graph node.
-      label.element.style.setProperty('--vehicle-offset', `${(vehicle.id - (fleet.length + 1) / 2) * 25}px`);
+      if (!this.rural) {
+        label.element.style.setProperty('--vehicle-offset', `${(vehicle.id - (fleet.length + 1) / 2) * 25}px`);
+      }
       this.vehicles.set(vehicle.id, {model, label, phase});
       this.vehicleLayer.add(model);
     }
@@ -801,9 +678,7 @@ export class GISScene {
       const {model, label, phase} = vehicle;
       if (status === 'Outbound' || status === 'Returning') {
         const distance = Math.hypot(x - model.position.x, z - model.position.z);
-        for (const wheel of model.userData.wheels) {
-          wheel.rotation.x = (wheel.rotation.x + distance / model.userData.radius) % (Math.PI * 2);
-        }
+        model.userData.roll(distance);
       }
       vehicle.status = status;
       const amount = status === 'Loading' ? loading : cargo;
