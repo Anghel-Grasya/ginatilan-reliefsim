@@ -103,6 +103,11 @@ export async function reviewOrientation({call, evaluate, waitFor, pause, baseUrl
     await change('followVehicle', 2);
     assert.equal(await read('areaName'), 'Brgy. Palanas');
     assert.equal(await evaluate('ReliefSimLiveView().followed'), 2);
+    const spare = await evaluate("ReliefSimLiveView().vehicles.find(v => v.id === 2)");
+    assert.equal(spare.status, 'Available');
+    assert.equal(parseFloat(await read('navDriven')), 0);
+    assert.equal(parseFloat(await read('navSpeed')), 0);
+    assert.equal(await evaluate("ReliefSimSimulationState.getPreviewRun().result.playback.events.some(e => e.vehicle===2 && e.type==='DEPART')"), false);
     await change('followVehicle', 1);
     await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'reduce'}]});
     for (const button of ['focusReceiver','focusDepot','locateVehicle']) {

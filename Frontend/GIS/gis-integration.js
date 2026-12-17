@@ -146,14 +146,14 @@ function renderItemDetails() {
         $("gisItemPanel").hidden = true;
         return;
     }
+    const place = places.facility(site);
     const rows = [
-        ["Site type", kind === "receiver" ? "Illustrative receiver" :
+        ["Site type", kind === "receiver" ? receiverBasis(site) :
             key === selection.start ? "Active dispatch depot" : "Alternative dispatch depot"],
         ["Road node", String(key)],
         ["Coordinates", coordinate(world.nodes[key])],
         ["Indicative area", places.locate(world.nodes[key]).title],
     ];
-    const place = places.facility(site);
     if (place) rows.push(["Mapped building", place.name + " · OSM way " + place.id],
         ["Building point", coordinate(place.point)], ["Planning basis", accessNote(place)]);
     else rows.push(["Planning basis", "Hypothetical site on the OSM road graph"]);
@@ -271,6 +271,10 @@ function closePopover() {
     $("mapPopover").replaceChildren();
 }
 
+function receiverBasis(site) {
+    return places.facility(site) ? "Mapped planning receiver" : "Hypothetical planning receiver";
+}
+
 function popoverContent() {
     const {kind, key} = popover;
     const box = makeElement("div", undefined, "popover-body");
@@ -326,7 +330,7 @@ function popoverContent() {
         const fallback = receiverName(index);
         heading = makeElement("strong", site.name || fallback);
         head.append(heading, close);
-        box.append(head, makeElement("small", `Receiving center · ${coordinate(world.nodes[key])} · Illustrative site`),
+        box.append(head, makeElement("small", `${receiverBasis(site)} · Road node ${key} · ${coordinate(world.nodes[key])}`),
             nameField(site, fallback));
         const label = makeElement("label", "Assumed packs");
         const input = makeElement("input");
@@ -518,7 +522,7 @@ function renderSites() {
         const {node, demand} = site;
         const name = receiverName(index, site);
         const {item, fields} = locationRow(`receiver-${node}`, site, receiverName(index), `${number(demand)} packs`, expanded);
-        fields.prepend(makeElement("small", `Road node ${node} · ${coordinate(world.nodes[node])} · Illustrative site`));
+        fields.prepend(makeElement("small", `${receiverBasis(site)} · Road node ${node} · ${coordinate(world.nodes[node])}`));
         const label = makeElement("label", "Assumed packs");
         const input = makeElement("input");
         Object.assign(input, {type: "number", min: "0", max: "100000", step: "1", required: true,

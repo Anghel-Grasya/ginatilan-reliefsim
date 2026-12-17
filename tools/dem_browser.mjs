@@ -20,7 +20,9 @@ export async function reviewDEM({call, evaluate, waitFor, pause, baseUrl, out, s
     }
     const srtm = url.pathname === '/assets/gis/srtm.json';
     if (srtm) metrics.terrainRequests++;
-    if ((srtm && (fault === 'missing' || (!fault && baseline)))
+    if ((fault === 'optional' && (url.pathname.startsWith('/assets/materials/')
+        || /\/(buildings\.geojson|sentinel-2-2021\.png|landmarks\.json)$/.test(url.pathname)))
+        || (srtm && (fault === 'missing' || (!fault && baseline)))
         || (fault === 'both' && (srtm || url.pathname === '/assets/gis/terrain.json'))) {
       return call('Fetch.fulfillRequest', {requestId, responseCode: 404, body: ''});
     }
@@ -130,15 +132,16 @@ export async function reviewDEM({call, evaluate, waitFor, pause, baseUrl, out, s
   const results = await call('Page.captureScreenshot',{format:'png'});
   writeFileSync(new URL('results.png',out), Buffer.from(results.data,'base64'));
 
-  for (fault of ['missing','corrupt','both']) {
+  for (fault of ['missing','corrupt','both','optional']) {
     const requests = metrics.terrainRequests;
     await call('Page.navigate',{url:liveURL});
     await waitFor(liveReady,60000);
     assert.equal((await view()).terrain, fault !== 'both');
-    assert.equal((await view()).imagery, fault !== 'both');
+    assert.equal((await view()).imagery, !['both','optional'].includes(fault));
     assert.ok(metrics.terrainRequests > requests);
     metrics.fallback[fault] = await evaluate("document.querySelector('#sourceNote').textContent");
-    assert.match(metrics.fallback[fault], fault === 'both' ? /Flat map active/ : /Mapzen DEM/);
+    assert.match(metrics.fallback[fault], fault === 'optional' ? /Building footprints unavailable.*Shaded terrain active/
+      : fault === 'both' ? /Flat map active/ : /Mapzen DEM/);
     if (fault === 'corrupt') assert.match(metrics.fallback[fault], /checksum mismatch/);
     await click('#playStart');
     await waitFor("ReliefSimLiveView().vehicles[0].status === 'Outbound'");

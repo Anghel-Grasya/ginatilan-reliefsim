@@ -41,14 +41,22 @@
     content: ""; position: absolute; left: clamp(4px, 50% + var(--pin-offset, 0px), 100% - 4px); top: 100%; width: 2px;
     height: calc(9px + var(--lift,0px)); background: currentColor; opacity: .82;
 }
-.facility-label { max-width: 150px; overflow-wrap: anywhere; white-space: normal; width: max-content; }
+.facility-label { max-width: 182px; overflow-wrap: anywhere; white-space: normal; width: max-content; }
 .facility-label::before {
     content: attr(data-short-name); padding: 1px 4px; border-radius: 4px;
     color: #0a1f2a; background: var(--facility-color); font-weight: 800; font-size: 10px;
 }
 .vehicle-label { font-weight: 800; }
+.vehicle-label.show-phase { outline: 1px solid #f0fffa; outline-offset: 2px; }
+#vehicleRows [aria-current="true"] { box-shadow: inset 2px 0 var(--sea); padding-left: 8px; }
+.access-label { color: #e7f5ff; font-size: 10px; font-weight: 600; border-color: #aac3ce; }
 .vehicle-phase { font-variant-numeric: tabular-nums; display: none; font-size: 10px; color: #eefafe; font-weight: 500; }
 .show-phase .vehicle-phase { display: block; }
+.shared-stop .vehicle-phase { display: none; }
+.vehicle-label::after {
+    left: calc(50% - 1px); transform-origin: top center;
+    transform: skewX(var(--leader-angle, 0rad));
+}
 .glass {
     background: var(--hud); color: var(--copy); border: 1px solid var(--line);
     border-radius: 12px; box-shadow: 0 5px 18px #00141f30;
@@ -219,6 +227,10 @@
 @media (max-height: 810px) and (min-width: 1101px) {
     .left-stack .overlay summary { min-height: 32px; padding-block: 6px; }
     .left-stack { gap: 5px; }
+    #statusPanel .info-body dl { gap: 4px; }
+    #vehicleRows li { margin-top: 5px; padding-top: 5px; }
+    #locationPanel .info-body { line-height: 1.3; padding-block: 6px; }
+    #nearestPlace, #missionOutcome { margin-block: 3px; }
     #miniMap { height: clamp(90px, 100dvh - 664px, 132px); }
 }
 
@@ -235,7 +247,18 @@
 #sceneLabels .facility-label {
     white-space: nowrap; overflow: visible;
 }
-#sceneLabels .facility-label span { overflow: hidden; text-overflow: ellipsis; }
+#sceneLabels .facility-label span { overflow: hidden; text-overflow: ellipsis; text-align: left; }
+#sceneLabels .facility-label span::after {
+    display: block; content: attr(data-detail); margin-top: 2px;
+    color: #dbe8ee; font-size: 10px; font-weight: 500;
+}
+#sceneLabels :is(.access-label, .facility-label)::after {
+    left: calc(50% + var(--pin-offset, 0px) - 3px); width: 6px;
+    height: calc(13px + var(--lift, 0px)); opacity: 1;
+    background: radial-gradient(circle at 50% calc(100% - 3px), currentColor 3px, transparent 3px),
+        linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+    filter: drop-shadow(0 1px 1px #052432); pointer-events: none;
+}
 #sceneLabels button { pointer-events: auto; min-height: 24px; cursor: pointer; }
 #sceneLabels .area-label { background: transparent; padding: 3px 6px; }
 #sceneLabels button:is(:hover, :focus-visible, .place-selected) { background: #104751; color: white; }

@@ -4,7 +4,18 @@ import * as THREE from 'three';
 export function loadFinishes(view) {
   const loader = new THREE.TextureLoader();
   function load(name) {
-    const texture = loader.load('/assets/materials/' + name + '_1k.jpg', () => view.requestRender());
+    const texture = loader.load('/assets/materials/' + name + '_1k.jpg', () => view.requestRender(), undefined, () => {
+      // Preserve the base colour if an optional offline texture is missing.
+      const pixel = document.createElement('canvas');
+      pixel.width = pixel.height = 1;
+      const context = pixel.getContext('2d');
+      context.fillStyle = name.includes('iron') ? '#bbbbbb' : name.endsWith('arm') ? '#ffe600'
+        : name.includes('asphalt') ? '#585858' : '#757575';
+      context.fillRect(0, 0, 1, 1);
+      texture.image = pixel;
+      texture.needsUpdate = true;
+      view.requestRender();
+    });
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.anisotropy = Math.min(4, view.renderer.capabilities.getMaxAnisotropy());
     return texture;
@@ -19,6 +30,8 @@ export function loadFinishes(view) {
 // metres, so changing the footprint size does not stretch the sheet metal.
 export const PAINT = 0, CONCRETE = 1, METAL = 2, GLASS = 3, WOOD = 4, BRICK = 5, CHROME = 6;
 export function finishMesh(geometry, finishes, surfaces) {
+  // Material IDs are discrete. Interpolating them can make comparisons with
+  // 3.0 and 6.0 fail on scattered fragments of the same window or wheel.
   geometry.setAttribute('finish', new THREE.Uint8BufferAttribute(surfaces, 1));
   const material = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.62});
   material.onBeforeCompile = shader => {
@@ -26,7 +39,7 @@ export function finishMesh(geometry, finishes, surfaces) {
     shader.uniforms.iron = {value: finishes.iron};
     shader.vertexShader = `
       attribute float finish;
-      varying float surface;
+      flat varying float surface;
       varying vec2 detail;
     ` + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       surface = finish;
@@ -35,7 +48,7 @@ export function finishMesh(geometry, finishes, surfaces) {
       detail = vec2(dot(position, across), dot(position, cross(normal, across)));
     `);
     shader.fragmentShader = `
-      varying float surface;
+      flat varying float surface;
       varying vec2 detail;
       uniform sampler2D concrete, iron;
     ` + shader.fragmentShader
@@ -51,13 +64,13 @@ export function finishMesh(geometry, finishes, surfaces) {
           }
         } else if (surface == 2.) {
           vec3 sheet = texture2D(iron, detail / vec2(3.,4.)).rgb;
-          diffuseColor.rgb *= clamp(sheet * 2.45 - .7, .24, 1.42);
+          diffuseColor.rgb *= clamp(sheet * 1.85 - .36, .54, 1.26);
         } else if (surface == 4.) {
           diffuseColor.rgb *= .35 + 1.35 * texture2D(concrete, detail * vec2(3.,.2)).r;
         }
       `)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        if (surface == 2.) roughnessFactor = .48;
+        if (surface == 2.) roughnessFactor = .66;
         if (surface == 1. || surface == 5.) roughnessFactor = .94;
         if (surface == 3. || surface == 6.) roughnessFactor = .21;
       `)

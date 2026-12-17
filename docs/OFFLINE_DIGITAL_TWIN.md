@@ -1,10 +1,12 @@
 # Live 3D field review
 
+See the [follow-up facility and vehicle review](evidence/live-3d-access/README.md) for the current Chrome comparisons and checks.
+
 ## What the map represents
 
 The road graph, mapped building polygons, facility identifiers, access nodes and geographic labels come from the existing project layers. See the [GIS sources](../assets/gis/ATTRIBUTION.md) and [SRTM evaluation](SRTM_REVIEW.md). Live uses the native NASA grid at 1× with Sentinel-2 imagery. Python still uses the existing Mapzen travel grid. DEM resolution is about 30 m, so a step, curb, building floor or vehicle contact patch is an approximation.
 
-* A solid facility pin identifies a mapped building. The pin follows the facility point. A dashed pin identifies a scenario selection. A hypothetical warehouse or receiving canopy appears only when the existing road, tree, slope and building clearance checks admit it. Otherwise the pin stays at the road node. Click the pin to see the source, role and node.
+* A solid facility pin identifies a mapped building. A dashed pin identifies a scenario selection. A hypothetical warehouse or receiving canopy appears only when the road, tree, slope and building clearance checks admit it. A manual depot pin identifies the illustrative warehouse when present. A hypothetical receiver pin always marks its road node. Click the pin to see the source, role and node.
 * The road stop remains the dispatch location. The small corner marks show that access point. No simulated driveway, exact entrance, operational status, storage capacity or right of access can be inferred from the rendered building.
 * The known OSM footprints and any explicit heights are preserved. The renderer fits roof profiles, glazing, finishes, verandas and court markings to suitable four-corner footprints. Complex outlines keep the existing extrusion and receive surface materials. Eaves and steps are illustrative. A mapped civic depot retains its civic architecture. No photographs or surveyed facades were used.
 * Vehicles use representative truck, car and motorcycle geometry, including for custom profiles. The same geographic metre scale is used for their bodies. Street widths remain illustrative by road class. When symbols overlap, the inner models and badges are spaced across the stop. Large groups use smaller models in rows. The mission HUD, Follow target, reported position, mini-map and timeline use the original playback coordinates.

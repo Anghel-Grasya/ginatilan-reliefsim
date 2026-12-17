@@ -375,6 +375,7 @@ export class GISScene {
     const tagged = new THREE.Color('#82bbcb');
     this.buildingFootprints = [];
     this.buildingBounds = [];
+    this.roofHeights = new Map();
     for (const [index, feature] of data.features.entries()) {
       const rings = feature.geometry.coordinates;
       const local = rings.map(ring => ring.map(c => this.project.toLocal(c)));
@@ -400,6 +401,7 @@ export class GISScene {
         const bounds = new THREE.Box3().setFromArray(local[0].flat());
         bounds.min.y = base;
         bounds.max.y = base + depth;
+        this.roofHeights.set(feature.id, bounds.max.y);
         this.buildingBounds.push(bounds);
         if (local.length === 1 && local[0].length === 5 && !basis.startsWith('OSM height')
             && addHouse(local[0], base, base + depth, height, index, feature.properties, vertices, colors, surfaces)) continue;
@@ -603,7 +605,7 @@ export class GISScene {
         const marks = [-1,1].flatMap(side => [-1,1].map(end =>
           [[x + end*1.6,0,z + side * 2], [x + end*2.15,0,z + side * 2]]));
         this.facilities.add(new THREE.Mesh(ribbonGeometry(marks, .16, this.grid), roadMaterial(color, 7)));
-        if (!site.facility && site.kind !== 'Alternative depot') {
+        if (!site.facility && !site.unresolved && site.kind !== 'Alternative depot') {
           site.bay = stagingBay(this, node, site.kind === 'Depot');
         }
       } else {
@@ -615,21 +617,32 @@ export class GISScene {
         // Keep the marker open so a parked truck can occupy the actual connected node.
         this.facilities.add(new THREE.Mesh(ribbonGeometry(segments, SITE_STROKE, this.grid), roadMaterial(color, 5)));
       }
-      const anchor = site.facility
-        ? vector(this.project.toLocal(site.facility.point, this.elevation(site.facility.point) + (this.rural ? 8 : 72)))
-        : site.bay ? site.bay.clone().add(new THREE.Vector3(0, site.kind === 'Depot' ? 7.6 : 4.7, 0))
-          : new THREE.Vector3(x, elevation + (this.camera.isPerspectiveCamera ? 6 : 72), z);
+      // Resolve the building by way ID. A manual receiver stays on its road
+      // node even when there is space for an illustrative off-road canopy.
+      let anchor = new THREE.Vector3(x, elevation + (this.camera.isPerspectiveCamera ? 6 : 72), z);
+      if (site.facility) {
+        const {id, point} = site.facility;
+        const top = this.rural ? this.roofHeights?.get(id) ?? this.elevation(point) : this.elevation(point) + 72;
+        anchor = vector(this.project.toLocal(point, top));
+      } else if (this.rural) {
+        anchor.y = this.roadSurface(x, z);
+        if (site.bay && site.kind === 'Depot') anchor = site.bay.clone().add(new THREE.Vector3(0, 7, 0));
+      }
       const label = this.addLabel(name, anchor, 'facility-label', true, onSelect, onContext);
-      if (this.camera.isPerspectiveCamera && onSelect) {
+      if (this.rural || (this.camera.isPerspectiveCamera && onSelect)) {
         const caption = document.createElement('span');
         caption.textContent = name;
         label.element.replaceChildren(caption);
         label.element.title = name;
       }
       if (this.rural) {
-        const source = site.facility ? 'Mapped building' : site.bay ? 'Illustrative site' : 'Road node';
+        const warehouse = site.bay && site.kind === 'Depot';
+        const source = site.facility ? 'Mapped building' : warehouse ? 'Illustrative site' : 'Road node';
+        const detail = site.facility ? site.facility.type + ' · ' + site.facility.metres.toFixed(1) + ' m to stop'
+          : warehouse ? 'Illustrative warehouse' : site.unresolved ? 'Unconfirmed · node ' + node : 'Hypothetical · node ' + node;
+        label.element.firstElementChild.dataset.detail = detail;
         label.element.dataset.source = source;
-        label.element.title = name + ' · ' + source + ' · Road node ' + node;
+        label.element.title = [name, site.basis, detail, 'Road node ' + node].join(' · ');
       }
       label.node = node;
       label.element.style.setProperty('--facility-color', color);
@@ -648,9 +661,10 @@ export class GISScene {
     const vehicleLabels = new Set([...this.vehicles.values()].map(({label}) => label));
     this.labels = this.labels.filter(label => !vehicleLabels.has(label));
     this.vehicles.clear();
+    const fleetWheels = new Map();
     for (const vehicle of fleet) {
       const color = VEHICLE_COLORS[(vehicle.id - 1) % VEHICLE_COLORS.length];
-      const model = makeVehicle(vehicle.type, color, this.finishes);
+      const model = makeVehicle(vehicle.type, color, this.finishes, fleetWheels);
       if (this.rural) {
         model.scale.setScalar(.25);
         for (const key of ['axle','track','radius','badgeHeight']) model.userData[key] *= model.scale.x;

@@ -299,7 +299,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await focus(second);
   await tap(await markerPoint("#sceneLabels button[data-short-name='R2']"), 'right');
   assert.match(await read('mapPopover'), /Upland planning stop/);
-  assert.match(await read('mapPopover'), /Receiving center.*Assumed packs/);
+  assert.match(await read('mapPopover'), /Hypothetical planning receiver.*Road node.*Assumed packs/);
   await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', windowsVirtualKeyCode: 27});
   await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', windowsVirtualKeyCode: 27});
   await focus(disconnected);
