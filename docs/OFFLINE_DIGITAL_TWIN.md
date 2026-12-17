@@ -1,6 +1,6 @@
 # Live 3D field review
 
-See the [follow-up facility and vehicle review](evidence/live-3d-access/README.md) for the current Chrome comparisons and checks.
+See the [current model review, Chrome comparisons and licenses](evidence/local-models/README.md) and the [earlier facility review](evidence/live-3d-access/README.md). This page records the original procedural version. Live now loads local GLBs with fixed wheels, retaining the original animated models for fallback.
 
 ## What the map represents
 

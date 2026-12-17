@@ -38,6 +38,8 @@ function inspect(subject) {
   scene.requestRender();
   return {target:target.toArray(), eye:camera.position.toArray(),
     bays: facilities.children.map(m => m.name).filter(Boolean),
+    warehouse: Boolean(facilities.getObjectByName('industrial-metal-warehouse')),
+    palms: scene.sitePalms?.count,
     anchor:labels.find(l=>l.facility && l.node===3592).position.toArray(),
     receivers: [1778,2582].map(node => {
       const pin = labels.find(l => l.facility && l.node === node);
@@ -46,7 +48,8 @@ function inspect(subject) {
     }),
     depot:facilities.children.find(m=>m.name.includes('warehouse'))?.position.toArray(),
     fleet:[...vehicles.values()].map(({model})=>({
-      visible:model.visible, wheels:model.userData.wheels.length, pose:model.position.toArray(),
+      visible:model.visible, wheels:model.userData.wheelCount, pose:model.position.toArray(),
+      source:model.userData.source,
       body:model.children[0].getWorldPosition(target.clone()).toArray(),
     }))};
 }
@@ -80,7 +83,7 @@ export async function reviewTwin({call,evaluate,waitFor,pause,baseUrl,out}) {
     report[type+'SHA256'] = createHash('sha256').update(JSON.stringify(run)).digest('hex');
     if (previous) assert.equal(report[type+'SHA256'],previous[type+'SHA256']);
     if (!baseline) {
-      await waitFor("performance.getEntriesByType('resource').filter(r=>r.name.includes('/assets/materials/')).length===4");
+      await waitFor("performance.getEntriesByType('resource').filter(r=>r.name.includes('/assets/materials/')).length===6");
     }
     await pause(750);
     const {result} = await call('Runtime.evaluate', {
@@ -100,6 +103,8 @@ export async function reviewTwin({call,evaluate,waitFor,pause,baseUrl,out}) {
       await pause(500);
       const {data} = await call('Page.captureScreenshot',{format:'png'});
       writeFileSync(new URL(name+'.png',out),Buffer.from(data,'base64'));
+      const jpeg = await call('Page.captureScreenshot',{format:'jpeg',quality:94});
+      writeFileSync(new URL(name+'.jpg',out),Buffer.from(jpeg.data,'base64'));
       writeFileSync(new URL('twin.json',out),JSON.stringify(report,null,2));
       if (name===type) {
         const {fleet,anchor,depot} = report[name];
@@ -109,6 +114,9 @@ export async function reviewTwin({call,evaluate,waitFor,pause,baseUrl,out}) {
         assert.equal(fleet[0].wheels,type==='Motorcycle'?2:4);
         if (!baseline) {
           assert.ok(fleet.every(item=>item.visible));
+          assert.ok(report[name].warehouse && report[name].palms > 0 && report[name].palms <= 8);
+          assert.ok(fleet.every(item=>item.source === {Truck:'white-box-truck', Car:'silver-sedan-car',
+            Motorcycle:'delivery-motorcycle-with-box'}[type]));
           assert.notDeepEqual(fleet[0].body,fleet[1].body);
           assert.equal(anchor[0],depot[0]);
           assert.equal(anchor[2],depot[2]);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {vehicleCategory} from './local-models.js';
 import {finishMesh, PAINT, CONCRETE, METAL, GLASS, WOOD, BRICK, CHROME} from './materials.js';
 
 export function paintedMesh(parts, finishes) {
@@ -28,17 +29,40 @@ export function paintedMesh(parts, finishes) {
 export const box = (color, width, height, length, x, y, z, surface) =>
   [new THREE.BoxGeometry(width, height, length).translate(x, y, z), color, surface];
 
-export function makeVehicle(type, color, finishes, fleetWheels = new Map()) {
+export function makeVehicle(type, color, finishes, fleetWheels = new Map(), models) {
   const model = new THREE.Group();
   const trim = '#232d36', glass = '#203947', silver = '#cbd5db', tire = '#15191b';
   // Keep the badge hue, with less saturated enamel under direct sunlight.
   color = new THREE.Color(color).lerp(new THREE.Color('#657477'),.23).multiplyScalar(.88);
-  const bike = type === 'motorcycle' || type === 'custom_motorcycle';
-  const truck = ['truck', 'elf_van', 'l300', 'elf_dropside', 'six_wheeler', 'hilux', 'custom_truck'].includes(type);
+  const category = vehicleCategory(type);
+  const bike = category === 'bike', truck = category === 'truck';
   // Four modelling units per metre. Keep the pose pivot midway between axles.
   const axle = truck ? 8 : bike ? 2.94 : 5.55;
   const track = truck ? 4.22 : bike ? 0 : 3.27;
   const radius = truck ? 2.05 : bike ? 1.27 : 1.41;
+  if (models?.[category]) {
+    const display = new THREE.Group();
+    model.add(display);
+    const mesh = models[category].clone();
+    mesh.castShadow = false; // The landscape shadow map is cached between camera moves.
+    mesh.scale.setScalar(4);
+    mesh.material = mesh.material.clone();
+    mesh.material.color.lerp(color, .13);
+    display.add(mesh);
+    if (truck) {
+      // The source cab has a blank front panel. Fit a grille, inset lamps
+      // and reflective side strips in metres, shared with the rest of the fleet.
+      const trim = fleetWheels.get('truckTrim') ?? truckTrim(finishes);
+      fleetWheels.set('truckTrim', trim);
+      mesh.add(trim.clone());
+    }
+    if (bike) display.add(rider(finishes, color));
+    // The supplied wheels are baked into the body and have no animation rig.
+    model.userData = {display, wheelCount:bike ? 2 : 4, axle, track:track || .32, radius,
+      badgeHeight:truck ? 14 : bike ? 8.5 : 6.6, source:mesh.name};
+    addContactShadow(display, track, axle);
+    return model;
+  }
   const body = [];
   const finish = shade => shade === glass ? GLASS : shade === silver ? CHROME : PAINT;
   const part = (shade,...args) => body.push(box(shade,...args,finish(shade)));
@@ -240,12 +264,58 @@ export function makeVehicle(type, color, finishes, fleetWheels = new Map()) {
     });
     assembly.instanceMatrix.needsUpdate = true;
   }
-  model.userData = {display, wheels, roll, radius, axle, track: track || .32, badgeHeight: truck ? 14 : 9};
+  model.userData = {display, wheels, wheelCount:wheels.length, roll, radius, axle, track: track || .32, badgeHeight: truck ? 14 : 9};
   roll(0);
+  addContactShadow(display, track, axle);
+  return model;
+}
+
+function truckTrim(finishes) {
+  const parts = [];
+  const add = (...args) => parts.push(box(...args));
+  const dark = '#202a30', chrome = '#b4bec2';
+  add(dark,1.18,.46,.11,0,1.08,2.92);
+  for (const y of [.9,1.01,1.12,1.23]) add(chrome,1.12,.029,.025,0,y,2.98,CHROME);
+  add('#dae0d9',.43,.13,.04,0,.63,2.96);
+  for (const s of [-1,1]) {
+    add(dark,.4,.26,.11,s*.81,.96,2.89);
+    add('#f9efd0',.25,.19,.025,s*.77,.96,2.95);
+    add('#e89239',.07,.19,.025,s*.95,.96,2.95);
+    add(chrome,.06,.12,4.39,s*1.214,1.08,-1.34,CHROME);
+    for (let i=0;i<8;i++) add('#b94831',.012,.069,.24,s*1.25,1.08,.55-i*.54);
+  }
+  return paintedMesh(parts,finishes);
+}
+
+// The imported bike has a seat but no operator. Fit the helmet and safety
+// vest to the saddle and join the hands and boots to the controls.
+function rider(finishes, color) {
+  const parts = [];
+  const dark = '#26313b';
+  function oval(shade,x,y,z,w,h,l,pitch=0) {
+    parts.push([new THREE.SphereGeometry(1,12,10).scale(w,h,l).rotateX(pitch).translate(x,y,z),shade]);
+  }
+  oval(dark,0,4.15,-.61,.78,.63,.68);
+  oval(color,0,5.22,-.34,.88,1.32,.61,.24);
+  oval('#c8d760',0,5.27,-.33,.91,.19,.63,.24);
+  oval('#eeede4',0,7.04,.17,.68,.81,.76);
+  oval('#243748',0,7.04,.55,.65,.41,.58);
+  for (const s of [-1,1]) {
+    oval(dark,s*.77,3.76,.06,.38,.46,1.08,.36);
+    oval(dark,s*.87,2.6,.67,.29,.97,.33,.16);
+    oval(dark,s*.88,1.74,.92,.33,.26,.58);
+    oval(dark,s*.85,5.25,.12,.32,.33,.91,.76);
+    oval(dark,s*1.06,4.83,.98,.25,.25,.84,-.27);
+    oval(dark,s*1.14,5.04,1.63,.27,.24,.32);
+  }
+  return paintedMesh(parts, finishes);
+}
+
+function addContactShadow(display, track, axle) {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 20),
     new THREE.MeshBasicMaterial({color: '#081322', opacity: .43, transparent: true, depthWrite: false}));
   shadow.rotation.x = -Math.PI / 2;
-  shadow.scale.set((track || 1.1)*1.7, axle*2.1, 1);
+  shadow.scale.set((track || 1.1)*1.88, axle*2.16, 1);
   shadow.position.y = .14;
   shadow.material.onBeforeCompile = shader => {
     shader.fragmentShader = 'varying vec2 footprint;\n' + shader.fragmentShader.replace(
@@ -254,12 +324,11 @@ export function makeVehicle(type, color, finishes, fleetWheels = new Map()) {
       '#include <begin_vertex>', '#include <begin_vertex>\n footprint=position.xy;');
   };
   display.add(shadow);
-  return model;
 }
 
 
 // Only instantiated for a hypothetical site that has passed the space and slope checks.
-export function transferBuilding(depot, depth, finishes, drop) {
+export function transferBuilding(depot, depth, finishes, drop, warehouse) {
   const parts = [];
   const add = (...args) => parts.push(box(...args));
   const steel = '#345461', roof = '#537785', yellow = '#e8b046', dark = '#273238';
@@ -268,7 +337,7 @@ export function transferBuilding(depot, depth, finishes, drop) {
   add(concrete,w+.32,depth,depot?16:10,0,-depth/2,0,CONCRETE);
   const y = depot ? 5.8 : 3.55, z = depot ? -2 : -1;
   const half = depot ? 5.65 : 3.5;
-  for (const s of [-1,1]) {
+  if (!warehouse) for (const s of [-1,1]) {
     parts.push([new THREE.BoxGeometry(w+1,.14,half+.16).rotateX(s*.21)
       .translate(0,y+half*.1,z+s*half*.48),roof,METAL]);
     add(steel,w+1,.24,.15,0,y-.07,z+s*half);
@@ -279,8 +348,10 @@ export function transferBuilding(depot, depth, finishes, drop) {
       add(k<3 ? steel : '#819298',.13,half*.022,half*(1.97-k*.23),s*w/2,y+k*half*.022,z);
     }
   }
-  add(steel,w+1,.17,.35,0,y+half*.21,z);
-  if (depot) {
+  if (!warehouse) add(steel,w+1,.17,.35,0,y+half*.21,z);
+  if (warehouse) {
+    for (const x of [-5,0,5]) add(yellow,.1,.025,3.8,x,.015,5.95);
+  } else if (depot) {
     add(cream,15.94,y,9.92,0,y/2,z,CONCRETE);
     add('#77756d',16,.93,9.98,0,.465,z,BRICK);
     add(steel,16,.28,10.04,0,4.32,z);
@@ -366,12 +437,17 @@ export function transferBuilding(depot, depth, finishes, drop) {
       .rotateX(Math.atan2(drop,run)).translate(1.17*side,.94-drop/2,front+run/2),steel]);
   }
   // Small electrical service cabinet and conduit on the side wall.
-  if (depot) {
+  if (depot && !warehouse) {
     add('#a8abaa',.32,.91,.75,8.13,1.55,-2.74);
     add(steel,.08,3.21,.07,8.11,3.6,-2.74);
     add(dark,.07,.23,.38,8.31,1.68,-2.74);
   }
   const mesh = paintedMesh(parts,finishes);
+  if (warehouse) {
+    const building = warehouse.clone();
+    building.position.z = z;
+    mesh.add(building);
+  }
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }

@@ -21,6 +21,7 @@ export async function reviewDEM({call, evaluate, waitFor, pause, baseUrl, out, s
     const srtm = url.pathname === '/assets/gis/srtm.json';
     if (srtm) metrics.terrainRequests++;
     if ((fault === 'optional' && (url.pathname.startsWith('/assets/materials/')
+        || url.pathname.startsWith('/assets/models/')
         || /\/(buildings\.geojson|sentinel-2-2021\.png|landmarks\.json)$/.test(url.pathname)))
         || (srtm && (fault === 'missing' || (!fault && baseline)))
         || (fault === 'both' && (srtm || url.pathname === '/assets/gis/terrain.json'))) {

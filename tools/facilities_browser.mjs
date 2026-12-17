@@ -56,6 +56,15 @@ export async function reviewFacilities({call, evaluate, waitFor, pause, baseUrl,
     }.toString(),
   });
   assert.equal(check.result.value, true);
+  await click('[data-map-mode="facility"][aria-pressed="true"]');
+  const school = await evaluate("document.querySelector('#gisPlace optgroup[label^=\"School\"] option').value");
+  await set('gisPlace', school);
+  assert.match(await read('placeDetail'), /School building.*Planning candidate/);
+  assert.equal(await evaluate('document.getElementById("facilityPlan").hidden'), false);
+  await click('#gisFocus');
+  await pause(650);
+  const gis = await call('Page.captureScreenshot', {format:'jpeg',quality:92});
+  writeFileSync(new URL('school-choice.jpg', out), Buffer.from(gis.data,'base64'));
   await set('gisPlace', 958711903);
   assert.match(await read('placeDetail'), /Inspection only/);
   assert.ok(await evaluate('document.getElementById("facilityPlan").hidden'));
@@ -160,4 +169,22 @@ export async function reviewFacilities({call, evaluate, waitFor, pause, baseUrl,
   assert.match(await read('fuelFeasibilityWarning'), /NOT FUEL-FEASIBLE/);
   assert.ok(await evaluate('document.getElementById("fuelFeasibilityWarning").offsetHeight > 0'));
   console.log('Detour and fuel warning passed');
+  // Build a new plan from the picker. An unnamed school needs to resolve
+  // to the same way and access point after the Python round trip.
+  await evaluate('ReliefSimSimulationState.updateScenario({gisSelection:null, availablePacks:100})');
+  await open('GIS/gis.html');
+  await waitFor(gisReady);
+  await set('gisPlace', 958713846);
+  await click('#addDepot');
+  await set('gisPlace', school);
+  await set('facilityDemand', 50, 'input');
+  await click('#facilityPlan button[type=submit]');
+  const receiver = await evaluate(plan + '.destinations[0]');
+  assert.equal(receiver.wayId, Number(school));
+  const trial = await launch();
+  assert.equal(trial.destinations[0].node,receiver.node);
+  await click('#focusReceiver');
+  assert.match(await read('featureSource'), new RegExp('Mapped receiver.*' + school));
+  await shot('mapped-school');
+  console.log('School receiver', receiver);
 }

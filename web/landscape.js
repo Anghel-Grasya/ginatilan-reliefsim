@@ -535,8 +535,10 @@ function addSurfaceGrain(meshes, finishes) {
     }
     mesh.material.onBeforeCompile = shader => {
       shader.uniforms.surfaceGrain = {value: grain};
+      shader.uniforms.grass = {value: finishes.ground};
       if (pavement) {
         shader.uniforms.asphalt = {value: finishes.asphalt};
+        shader.uniforms.worn = {value: finishes.worn};
         shader.uniforms.packed = {value: finishes.arm};
       }
       shader.vertexShader = `
@@ -551,7 +553,7 @@ function addSurfaceGrain(meshes, finishes) {
           ends = roadEnds;
         #endif
       `);
-      shader.fragmentShader = 'uniform sampler2D surfaceGrain, asphalt, packed; varying vec2 ground, edge, ends;\n' +
+      shader.fragmentShader = 'uniform sampler2D surfaceGrain, asphalt, worn, packed, grass; varying vec2 ground, edge, ends;\n' +
         shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
           float roadRoughness = .9;
           float fine = texture2D(surfaceGrain, ground / 48.).r - .5;
@@ -572,13 +574,13 @@ function addSurfaceGrain(meshes, finishes) {
                 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.137,.143,.135), join * closeView);
                 // World-space coordinates keep the aggregate continuous through bends.
                 // Blend two pitches to avoid a repeating line of identical cracks.
-                vec3 stone = texture2D(asphalt,ground / 3. + broad*.18).rgb;
+                vec3 stone = texture2D(worn,ground / 3. + broad*.18).rgb;
                 vec3 aggregate = texture2D(asphalt, mat2(.6,-.8,.8,.6)*ground/1.65).rgb;
-                stone = mix(max(stone,vec3(.29)),max(aggregate,vec3(.32)),.49);
+                stone = mix(max(stone,vec3(.23))*1.36,max(aggregate,vec3(.32)),.5);
                 vec3 arm = texture2D(packed,ground / 3.).rgb;
                 roadRoughness = clamp(arm.g,.52,1.);
                 float strength = closeView * (1. - smoothstep(85.,340.,length(vViewPosition)));
-                diffuseColor.rgb *= mix(vec3(1.),clamp(stone*stone*7.6*(.68+.42*arm.r),.24,1.9),strength);
+                diffuseColor.rgb *= mix(vec3(1.),clamp(stone*stone*3.6*(.68+.42*arm.r),.24,1.65),strength);
                 margin += join;
                 wear = mix(wear, .65, join);
               #endif
@@ -586,6 +588,13 @@ function addSurfaceGrain(meshes, finishes) {
               diffuseColor.rgb = mix(vec3(.23,.198,.14), diffuseColor.rgb, smoothstep(.0,.65,margin));
             }
           #else
+            // Keep the georeferenced imagery visible. Fade out local grass detail at distance.
+            vec3 turf = texture2D(grass,ground / 5. + broad*.35).rgb;
+            vec3 cover = texture2D(grass,mat2(.8,-.6,.6,.8)*ground / 8.).rgb;
+            float nearGround = 1. - smoothstep(45.,180.,1. / gl_FragCoord.w);
+            diffuseColor.rgb *= mix(vec3(1.),clamp((turf + cover)*1.16,.42,1.65),nearGround);
+            // Compress hot spots in the aerial mosaic at street level.
+            diffuseColor.rgb /= 1. + nearGround * diffuseColor.rgb * .96;
             diffuseColor.rgb *= 1. + .44 * fine + .28 * broad + .26 * grit;
           #endif`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>

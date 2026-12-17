@@ -1,5 +1,7 @@
 # Live 3D visual review
 
+This page records the first pass at `2a49314`. See the [current model comparison and licenses](../local-models/README.md) for the subsequent imported vehicles, warehouse, palms and surface textures.
+
 Captured on 17 December 2026 with headless Google Chrome 159.0.8154.59 and the local Python server. The before images come from `e9d8e8d`, after PRs #37 and #38. Screenshots are test evidence and are never loaded by the simulator.
 
 ## Site checks

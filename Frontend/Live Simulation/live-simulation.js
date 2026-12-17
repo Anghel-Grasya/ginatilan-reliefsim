@@ -4,6 +4,7 @@ import {loadWorld} from "../../web/api.js";
 import * as THREE from "three";
 import {lightLandscape, loadLandscape} from "../../web/landscape.js";
 import {GISScene} from "../../web/scene.js";
+import {loadLocalModels} from "../../web/local-models.js";
 import {setupPlayback} from "../../python-ui.js";
 import {VEHICLE_SPEED_KPH} from "../gis-planning.js";
 
@@ -568,7 +569,7 @@ function configureRun(scene, scenario, result, places) {
         terrain: Boolean(scene.grid), imagery: Boolean(scene.context?.texture),
         camera: scene.camera.position.toArray(), calls: scene.renderer.info.render.calls,
         vehicles: [...scene.vehicles].map(([id,{model,status}]) => ({
-            id, status, position: model.position.toArray(), wheels: model.userData.wheels.length,
+            id, status, position: model.position.toArray(), wheels: model.userData.wheelCount,
             road: scene.roadSurface(model.position.x, model.position.z),
             screen: model.position.clone().project(scene.camera).toArray(),
         })),
@@ -589,12 +590,14 @@ async function initializePlayback() {
             throw new Error("The road graph changed. Run the preview again from Simulation Setup.");
         }
         const warnings = [];
-        const [terrain, places] = await Promise.all([
+        const [terrain, places, models] = await Promise.all([
             loadLandscape(world, message => warnings.push(message), {live: true}), loadPlaces(),
+            loadLocalModels(result, scenario, warnings),
         ]);
-        indexFacilities(places, world);
+        indexFacilities(places, world, terrain?.buildings);
         liveRun.hidden = false;
         const scene = new LiveScene(world, terrain);
+        scene.models = models;
         configureRun(scene, scenario, result, places);
         const source = !terrain ? "Flat map · terrain unavailable"
             : terrain.source + " 1× · " + (terrain.texture ? "Sentinel-2 2021" : "shaded relief");

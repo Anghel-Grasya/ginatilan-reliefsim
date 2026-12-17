@@ -202,6 +202,7 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   await tap(blank);
   assert.match(await read('mapStatus'), /No mapped road/);
   assert.equal((await stored()).start, null);
+  await click("[data-map-mode='start']");
   await focus(start);
   const depotPoint = await point(start);
   await mouse('mousePressed', depotPoint, 'left', {clickCount: 1});
@@ -430,7 +431,9 @@ export async function reviewGIS({call, evaluate, waitFor, pause, baseUrl, out, r
   assert.equal((await state()).projection, 'OrthographicCamera');
   await checkDesktopLayout(1280, 720);
   assert.equal(await evaluate("document.querySelectorAll('#map canvas').length"), 1);
-  assert.equal(await evaluate("performance.getEntriesByType('resource').some(({name}) => /python-ui\.js|buildings\.geojson/.test(name))"), false);
+  // 2D uses local OSM footprints to select facilities, with no 3D models or playback code.
+  assert.equal(await evaluate("performance.getEntriesByType('resource').filter(r=>r.name.endsWith('/buildings.geojson')).length"), 1);
+  assert.equal(await evaluate("performance.getEntriesByType('resource').some(({name}) => /python-ui\.js|GLTFLoader|\.glb$/.test(name))"), false);
   await shot('gis-2d-1280.png');
   assert.deepEqual(await evaluate('window.ReliefSimSimulationState.getState()'), plannedScenario);
   assert.deepEqual((await pathFor(end)).nodes, detour.nodes);

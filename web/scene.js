@@ -49,7 +49,7 @@ function stagingBay(view, node, depot) {
     const depth = high - low + .5;
     const stair = center.clone().lerp(origin, (depot ? 10 : 6) / (radius + 10));
     const drop = Math.max(.1, high + .1 - view.sampleLocal(stair.x, stair.z));
-    const mesh = transferBuilding(depot, depth, view.finishes, drop);
+    const mesh = transferBuilding(depot, depth, view.finishes, drop, depot && view.models?.warehouse);
     mesh.rotation.y = angle;
     mesh.position.set(x, high + .1, z);
     mesh.name = depot ? 'Illustrative warehouse' : 'Illustrative receiving canopy';
@@ -651,7 +651,56 @@ export class GISScene {
         label.element.setAttribute('aria-label', this.rural ? label.element.title : name);
       }
     }
+    if (this.rural && this.models?.palm && this.grid) this.addSitePalms(sites);
     this.requestRender();
+  }
+
+  // A small instanced foreground layer. Test in plan view so a steep slope
+  // cannot accidentally reduce the clearance from a building or road.
+  addSitePalms(sites) {
+    if (this.sitePalms) {
+      this.scenery.remove(this.sitePalms);
+      this.sitePalms.dispose();
+    }
+    const {geometry, material} = this.models.palm;
+    const trees = new THREE.InstancedMesh(geometry, material, 8);
+    trees.name = 'Illustrative coconut palms';
+    trees.castShadow = true;
+    trees.count = 0;
+    const instance = new THREE.Object3D();
+    const occupied = [...(this.buildingBounds ?? []), ...this.bayBounds];
+    const locations = [];
+    for (const site of sites) {
+      if (trees.count === 8) break;
+      const center = site.bay ?? (site.facility && vector(this.project.toLocal(site.facility.point)));
+      if (!center) continue;
+      const roads = this.world.edges.filter(([a,b]) => {
+        const [x,,z] = this.points[a], [u,,v] = this.points[b];
+        return Math.min(x,u) < center.x+55 && Math.max(x,u) > center.x-55
+          && Math.min(z,v) < center.z+55 && Math.max(z,v) > center.z-55;
+      }).map(([a,b]) => new THREE.Line3(vector(this.points[a]),vector(this.points[b])));
+      const first = trees.count;
+      for (let i=0; i<16 && trees.count < Math.min(first+4,8); i++) {
+        const angle = 2.4*i + .6;
+        const r = i < 8 ? 18 : 27;
+        const x = center.x + r*Math.cos(angle), z = center.z + r*Math.sin(angle);
+        const point = new THREE.Vector3(x,0,z);
+        const height = this.context.sample(this.project.toGeographic(point));
+        if (height == null || height < 1 || occupied.some(({min,max}) =>
+          x > min.x-8 && x < max.x+8 && z > min.z-8 && z < max.z+8)) continue;
+        if (roads.some(line => line.closestPointToPoint(point,true,new THREE.Vector3()).distanceTo(point)<18)
+            || locations.some(p => p.distanceTo(point)<8)
+            || this.treeSites?.some(([u,,v]) => Math.hypot(x-u,z-v)<8)) continue;
+        locations.push(point);
+        instance.position.set(x,height-.5,z);
+        instance.rotation.y = angle;
+        instance.scale.setScalar(9 + (i*3)%5);
+        instance.updateMatrix();
+        trees.setMatrixAt(trees.count++, instance.matrix);
+      }
+    }
+    this.sitePalms = trees;
+    this.scenery.add(trees);
   }
 
   setVehicles(fleet) {
@@ -664,7 +713,7 @@ export class GISScene {
     const fleetWheels = new Map();
     for (const vehicle of fleet) {
       const color = VEHICLE_COLORS[(vehicle.id - 1) % VEHICLE_COLORS.length];
-      const model = makeVehicle(vehicle.type, color, this.finishes, fleetWheels);
+      const model = makeVehicle(vehicle.type, color, this.finishes, fleetWheels, this.models);
       if (this.rural) {
         model.scale.setScalar(.25);
         for (const key of ['axle','track','radius','badgeHeight']) model.userData[key] *= model.scale.x;
@@ -692,7 +741,7 @@ export class GISScene {
       const {model, label, phase} = vehicle;
       if (status === 'Outbound' || status === 'Returning') {
         const distance = Math.hypot(x - model.position.x, z - model.position.z);
-        model.userData.roll(distance);
+        model.userData.roll?.(distance);
       }
       vehicle.status = status;
       const amount = status === 'Loading' ? loading : cargo;
@@ -829,9 +878,36 @@ export class GISScene {
     }
   }
 
+  // Flat GIS preview only. The dashed offset never enters the route layer.
+  previewBuilding(place, buildings) {
+    if (!this.buildingPreview) {
+      this.buildingPreview = new THREE.Group();
+      this.scene.add(this.buildingPreview);
+    }
+    const preview = this.buildingPreview;
+    removeContents(preview);
+    const footprint = place?.id && buildings?.features?.find(f => f.id === place.id);
+    if (!footprint) return;
+    const local = p => vector(this.project.toLocal(p, 3));
+    for (const ring of footprint.geometry.coordinates) {
+      preview.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring.map(local)),
+        new THREE.LineBasicMaterial({color:'#80ffdc'})));
+    }
+    if (!place.eligible) return;
+    const access = local(this.world.nodes[place.node]);
+    const offset = new THREE.BufferGeometry().setFromPoints([local(place.point), access]);
+    preview.add(new THREE.Line(offset, new THREE.LineDashedMaterial({
+      color:'#ffd278', dashSize:3, gapSize:2,
+    })).computeLineDistances());
+    const stop = new THREE.Mesh(new THREE.RingGeometry(3,5,24), roadMaterial('#ffd278', 6));
+    stop.rotation.x = -Math.PI / 2;
+    stop.position.copy(access);
+    preview.add(stop);
+  }
+
   addPlaces(places, inspect) {
     this.placesVisible = true;
-    this.placeLabels = [...places.areas, ...places.landmarks].map(place => {
+    this.placeLabels = [...places.areas, ...places.landmarks, ...places.schools].map(place => {
       const [x, , z] = this.project.toLocal(place.point);
       const position = new THREE.Vector3(x, this.sampleLocal(x, z) + (place.id ? 14 : 3), z);
       const element = document.createElement(inspect ? 'button' : 'span');
@@ -881,16 +957,20 @@ export class GISScene {
       element.hidden = true;
       const selected = this.focusedPlace === place;
       element.classList.toggle('place-selected', selected);
+      const preview = !perspective && zoom >= 8 && this.buildingPreview?.children.length;
       if (!selected) {
+        if (preview || (place.type === 'School building' && (perspective || zoom < 8))) continue;
         if (this.facilities.visible && this.siteWays?.has(place.id)) continue;
         if (!this.placesVisible || (place.id ? this.landmarkNames : this.areaNames) === false) continue;
         if (perspective && distance < 400 && !place.id) continue;
         if (perspective && distance < 1200 && position.distanceTo(this.camera.position) > distance + 350) continue;
       }
       const p = position.clone().project(this.camera);
-      const x = (1 + p.x) * width / 2, y = (1 - p.y) * height / 2;
+      let x = (1 + p.x) * width / 2;
+      const y = (1 - p.y) * height / 2;
       const dot = place.id && overview && this.focusedPlace !== place;
       const half = dot ? 13 : place.name.length * (place.id ? 3.5 : 3.8) + 12;
+      if (preview && selected) x += (x < width/2 + 1 ? 1 : -1) * (half + 30);
       if (Math.abs(p.z) > 1 || x < half || x > width - half || y < 18 || y > height - 18) continue;
       if (this.labelObstructed?.(x, y, half)) continue;
       if (!selected && placed.some(a => Math.abs(a.x - x) < a.half + half && Math.abs(a.y - y) < 31)) continue;

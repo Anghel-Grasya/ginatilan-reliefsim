@@ -21,8 +21,9 @@ export function loadFinishes(view) {
     return texture;
   }
   return {
-    asphalt: load('asphalt_02_diff'), arm: load('asphalt_02_arm'),
-    masonry: load('concrete_wall_004_diff'), iron: load('corrugated_iron_diff'),
+    asphalt: load('asphalt_04_diff'), worn: load('asphalt_02_diff'), arm: load('asphalt_02_arm'),
+    masonry: load('grey_plaster_02_diff'), iron: load('corrugated_iron_03_diff'),
+    ground: load('grass_path_2_diff'),
   };
 }
 
@@ -64,7 +65,7 @@ export function finishMesh(geometry, finishes, surfaces) {
           }
         } else if (surface == 2.) {
           vec3 sheet = texture2D(iron, detail / vec2(3.,4.)).rgb;
-          diffuseColor.rgb *= clamp(sheet * 1.85 - .36, .54, 1.26);
+          diffuseColor.rgb *= clamp(1. + (sheet - .46) * 5., .48, 1.45);
         } else if (surface == 4.) {
           diffuseColor.rgb *= .35 + 1.35 * texture2D(concrete, detail * vec2(3.,.2)).r;
         }
