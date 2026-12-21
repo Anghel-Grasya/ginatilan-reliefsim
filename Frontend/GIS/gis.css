@@ -220,6 +220,7 @@ body.stage-page .content { overflow: clip; }
 
 /* Icon-only controls: the name floats as a tooltip (data-tip) */
 .map-actions button { display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0; }
+.map-actions [data-map-mode="facility"] { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 10px; }
 .map-actions svg, .panel-actions svg, .panel-fold svg { width: 20px; height: 20px; }
 .panel-actions { gap: 8px; }
 .panel-actions :is(button, .icon-link) {

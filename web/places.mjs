@@ -74,19 +74,19 @@ export function makePlaces(boundaries, landmarks) {
   return {areas, landmarks, areaAt, locate};
 }
 
-export async function loadPlaces() {
+export async function loadPlaces({includeBuildings = false} = {}) {
   async function read(file) {
     const response = await fetch(new URL('../assets/gis/' + file, import.meta.url));
     if (!response.ok) throw new Error(file);
     return response.json();
   }
-  const [areas, ways] = await Promise.allSettled([
-    read('barangays.geojson'), read('landmarks.json'),
+  const [areas, ways, buildings] = await Promise.allSettled([
+    read('barangays.geojson'), read('landmarks.json'), includeBuildings && read('buildings.geojson'),
   ]);
   const landmarks = Array.isArray(ways.value) ? ways.value.filter(place =>
     Number.isSafeInteger(place?.id) && typeof place.name === 'string' &&
     Array.isArray(place.point) && place.point.length === 2 && place.point.every(Number.isFinite)) : [];
-  return makePlaces(areas.value ?? {features: []}, landmarks);
+  return {...makePlaces(areas.value ?? {features: []}, landmarks), buildings:buildings.value};
 }
 
 // Match simulation.distance_m and lgu_scenario.snap, including first-index ties.
@@ -105,9 +105,21 @@ export function nearestRoad(point, nodes) {
   return {node, metres};
 }
 
-export function indexFacilities(places, world) {
+export function indexFacilities(places, world, buildings = places.buildings) {
   const byWay = new Map();
-  for (const place of places.landmarks) {
+  // An OSM school building may be one of several on a campus. Keep the way
+  // identity and leave the named landmarks used for orientation unchanged.
+  places.schools = [];
+  for (const {id, properties, geometry} of buildings?.features ?? []) {
+    if (properties?.building !== 'school' || !Number.isSafeInteger(id)
+        || places.landmarks.some(place => place.id === id)) continue;
+    const point = labelPoint(geometry);
+    const area = point && contains(geometry, point) && places.areaAt(point);
+    if (!area) continue;
+    places.schools.push({id, point, type:'School building', name:`School building · ${area.name} #${id}`});
+  }
+  places.schools.sort((a,b) => a.name.localeCompare(b.name));
+  for (const place of [...places.landmarks, ...places.schools]) {
     if (!place.type || !places.areaAt(place.point)
         || !world.boundary.features.some(f => contains(f.geometry, place.point))) continue;
     const {node, metres} = nearestRoad(place.point, world.nodes);
@@ -145,7 +157,7 @@ export function setupPlaceSearch(scene, places, sites, choose, restore) {
     <button type="button" aria-label="Close search">Close</button></div><div id="placeResults"></div>`;
   scene.canvas.closest('.simulation-area, .content').append(panel);
   const input = panel.querySelector('input'), results = panel.querySelector('#placeResults');
-  const mapped = [...places.areas, ...places.landmarks].map(place => ({
+  const mapped = [...places.areas, ...places.landmarks, ...places.schools].map(place => ({
     kind: place.type ?? (place.id ? 'Landmark' : 'Barangay'), name: place.name, place,
   }));
   const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();

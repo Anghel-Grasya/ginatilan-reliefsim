@@ -71,8 +71,9 @@
   </div>
 
   <div class="glass stage-group map-actions" id="gisPlanningActions" role="group" aria-label="2D planning tools">
-    <button type="button" class="map-mode active" data-map-mode="start" data-map-control disabled aria-label="Choose depot" data-tip="Choose depot"><i data-lucide="warehouse" aria-hidden="true"></i></button>
-    <button type="button" class="map-mode" data-map-mode="end" data-map-control disabled aria-label="Add receiver" data-tip="Add receiver"><i data-lucide="map-pin-plus" aria-hidden="true"></i></button>
+    <button type="button" class="map-mode active" data-map-mode="facility" data-map-control disabled aria-controls="placesPanel"><i data-lucide="building-2" aria-hidden="true"></i>Mapped sites</button>
+    <button type="button" class="map-mode" data-map-mode="start" data-map-control disabled aria-label="Hypothetical road depot" data-tip="Hypothetical road depot"><i data-lucide="warehouse" aria-hidden="true"></i></button>
+    <button type="button" class="map-mode" data-map-mode="end" data-map-control disabled aria-label="Hypothetical road receiver" data-tip="Hypothetical road receiver"><i data-lucide="map-pin-plus" aria-hidden="true"></i></button>
     <button type="button" class="map-mode" data-map-mode="block" data-map-control disabled aria-label="Block / reopen road" data-tip="Block / reopen road"><i data-lucide="construction" aria-hidden="true"></i></button>
     <button type="button" id="loadGisExample" data-map-control disabled aria-label="Use example" data-tip="Use example"><i data-lucide="wand-sparkles" aria-hidden="true"></i></button>
     <button type="button" id="clearClosures" data-map-control disabled aria-label="Clear closures" data-tip="Clear closures"><i data-lucide="eraser" aria-hidden="true"></i></button>
@@ -163,11 +164,11 @@
 
   <div class="stage-bottom">
     <details class="glass legend-box" id="placesPanel" hidden>
-      <summary>Barangays, landmarks &amp; facilities</summary>
+      <summary>Mapped facilities &amp; places</summary>
       <div class="place-controls">
         <label><input type="checkbox" id="gisNames" checked> Place names</label>
         <label><input type="checkbox" id="gisBoundaries"> Barangay boundaries</label>
-        <select id="gisPlace" aria-label="Find a barangay or landmark"><option value="">Find a place…</option></select>
+        <select id="gisPlace" aria-label="Choose a mapped facility or place"><option value="">Choose a facility or place…</option></select>
         <button id="gisFocus" type="button" disabled class="icon-btn" data-tip="Focus" aria-label="Focus" data-icon="crosshair"><i data-lucide="crosshair" aria-hidden="true"></i><span class="icon-label">Focus</span></button>
       </div>
       <form id="facilityPlan" hidden>

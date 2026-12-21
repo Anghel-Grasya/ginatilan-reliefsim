@@ -68,3 +68,23 @@ test('facility identity needs the matching OSM way and graph node, with a 100 m 
   indexFacilities(missing, {boundary, nodes});
   assert.equal(missing.facility({node: 0, wayId: hall.id}), null);
 });
+
+test('unnamed school buildings keep an interior point, distinct way and eligible access node', () => {
+  const places = makePlaces(boundaries, read('landmarks.json'));
+  const buildings = read('buildings.geojson');
+  const boundary = JSON.parse(readFileSync(new URL('ginatilan_boundary.geojson', import.meta.url)));
+  const wayId = 363271441;
+  const point = labelPoint(buildings.features.find(f => f.id === wayId).geometry);
+  indexFacilities(places, {boundary, nodes:[[123.31,9.56],point]}, buildings);
+  const school = places.facility({wayId,node:1});
+  assert.match(school.name, /School building.*Anao.*363271441/);
+  assert.equal(places.facility({wayId,node:0}), null);
+  assert.equal(places.landmarks.length,14);
+  assert.ok(places.schools.some(s => !s.eligible));
+  for (const school of places.schools) {
+    const way = buildings.features.find(f => f.id === school.id);
+    assert.equal(way.properties.building,'school');
+    assert.ok(contains(way.geometry, school.point));
+    assert.equal(places.facility({wayId:school.id,node:school.node}),school.eligible ? school : null);
+  }
+});

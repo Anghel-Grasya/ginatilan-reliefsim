@@ -14,12 +14,13 @@ const viewButtons = [...document.querySelectorAll("[data-gis-view]")];
 const color = {depot: "#8fbcff", candidate: "#c1e6ff", receiver: "#ffd278", disconnected: "#ff7d92", reference: "#c5a9ff"};
 const text = (id, value) => { $(id).textContent = value; };
 const modeHelp = {
-    start: "Choose depot. Click an existing road to save a candidate.",
-    end: "Add receiver. Click an existing road to place a receiving center.",
+    facility: "Open Mapped sites to choose a hall, covered court or school building.",
+    start: "Hypothetical depot. Click a road to save a planning node.",
+    end: "Hypothetical receiver. Click a road to save a planning node.",
     block: "Block / reopen road. Click a road link to toggle a hypothetical closure.",
 };
 let world, scene, selection, preview, places;
-let mode = "start", view = "roads", viewRequest = 0;
+let mode = "facility", view = "roads", viewRequest = 0;
 let mapAssets, assetRequest;
 let revision = 0, running = false, requestFailed = false, referenceSites = [];
 let inspectedItem = null;
@@ -146,14 +147,14 @@ function renderItemDetails() {
         $("gisItemPanel").hidden = true;
         return;
     }
+    const place = places.facility(site);
     const rows = [
-        ["Site type", kind === "receiver" ? "Illustrative receiver" :
+        ["Site type", kind === "receiver" ? receiverBasis(site) :
             key === selection.start ? "Active dispatch depot" : "Alternative dispatch depot"],
         ["Road node", String(key)],
         ["Coordinates", coordinate(world.nodes[key])],
         ["Indicative area", places.locate(world.nodes[key]).title],
     ];
-    const place = places.facility(site);
     if (place) rows.push(["Mapped building", place.name + " · OSM way " + place.id],
         ["Building point", coordinate(place.point)], ["Planning basis", accessNote(place)]);
     else rows.push(["Planning basis", "Hypothetical site on the OSM road graph"]);
@@ -271,6 +272,10 @@ function closePopover() {
     $("mapPopover").replaceChildren();
 }
 
+function receiverBasis(site) {
+    return places.facility(site) ? "Mapped planning receiver" : "Hypothetical planning receiver";
+}
+
 function popoverContent() {
     const {kind, key} = popover;
     const box = makeElement("div", undefined, "popover-body");
@@ -326,7 +331,7 @@ function popoverContent() {
         const fallback = receiverName(index);
         heading = makeElement("strong", site.name || fallback);
         head.append(heading, close);
-        box.append(head, makeElement("small", `Receiving center · ${coordinate(world.nodes[key])} · Illustrative site`),
+        box.append(head, makeElement("small", `${receiverBasis(site)} · Road node ${key} · ${coordinate(world.nodes[key])}`),
             nameField(site, fallback));
         const label = makeElement("label", "Assumed packs");
         const input = makeElement("input");
@@ -518,7 +523,7 @@ function renderSites() {
         const {node, demand} = site;
         const name = receiverName(index, site);
         const {item, fields} = locationRow(`receiver-${node}`, site, receiverName(index), `${number(demand)} packs`, expanded);
-        fields.prepend(makeElement("small", `Road node ${node} · ${coordinate(world.nodes[node])} · Illustrative site`));
+        fields.prepend(makeElement("small", `${receiverBasis(site)} · Road node ${node} · ${coordinate(world.nodes[node])}`));
         const label = makeElement("label", "Assumed packs");
         const input = makeElement("input");
         Object.assign(input, {type: "number", min: "0", max: "100000", step: "1", required: true,
@@ -689,7 +694,11 @@ function pick(hit) {
     }
     const {node, edge} = hit;
     text("lastRoadClass", world.edges[edge][3]);
-    if (mode === "block") {
+    if (mode === "facility") {
+        $("placesPanel").open = true;
+        text("mapStatus", "Choose a mapped building or use a hypothetical road tool.");
+        return;
+    } else if (mode === "block") {
         toggleClosure(edge);
         return;
     } else if (mode === "start") {
@@ -837,7 +846,8 @@ async function switchView(next) {
 function setupPlaces() {
     const panel = $("placesPanel");
     const select = $("gisPlace");
-    const features = [...places.areas, ...places.landmarks];
+    const buildings = [...places.landmarks, ...places.schools];
+    const features = [...buildings, ...places.areas];
     function addFacility(receiver) {
         const place = selected();
         if (!place?.eligible) return;
@@ -866,12 +876,25 @@ function setupPlaces() {
         addFacility(true);
     };
     panel.hidden = false;
-    for (const place of features) {
-        select.add(new Option(place.id ? place.name : "Brgy. " + place.name, String(place.id ?? place.code)));
+    function group(label, items) {
+        if (!items.length) return;
+        const options = document.createElement("optgroup");
+        options.label = label + " (" + items.length + ")";
+        for (const place of items) {
+            const name = place.id ? place.name : "Brgy. " + place.name;
+            options.append(new Option(name, String(place.id ?? place.code)));
+        }
+        select.append(options);
     }
+    for (const type of ["Barangay hall", "Municipal hall", "Covered court", "School building"]) {
+        group(type, buildings.filter(place => place.eligible && place.type === type));
+    }
+    group("Inspection only", buildings.filter(place => !place.eligible));
+    group("Barangays", places.areas);
     const selected = () => features.find(place => String(place.id ?? place.code) === select.value);
     function inspect(place) {
         scene.focusedPlace = place;
+        scene.previewBuilding(place, places.buildings);
         scene.requestRender();
         $("gisFocus").disabled = !place;
         $("facilityPlan").hidden = !place?.eligible;
@@ -888,14 +911,14 @@ function setupPlaces() {
             ? `${place.name} · OSM way ${place.id} · Approx. ${coordinate(place.point)} · ${places.locate(place.point).title} (indicative)`
             : `Brgy. ${place.name} · PSGC ${place.code} · Indicative boundary, NAMRIA & PSA via OCHA`);
         if (place.type) $("placeDetail").append(" · " + accessNote(place));
+        if (place.eligible) $("placeDetail").append(" Amber circle = road stop. Dashed gap excluded from travel.");
     }
     scene.addPlaces(places, inspect);
     select.onchange = () => inspect(selected());
     panel.ontoggle = () => {
-        if (!panel.open) {
-            scene.focusedPlace = null;
-            scene.requestRender();
-        }
+        scene.focusedPlace = panel.open ? selected() : null;
+        scene.previewBuilding(scene.focusedPlace, places.buildings);
+        scene.requestRender();
     };
     function focus([x, , z], zoom) {
         const from = scene.cameraPose();
@@ -949,7 +972,7 @@ function setupPlaces() {
 
 async function initialize() {
     try {
-        [world, places] = await Promise.all([loadWorld(), loadPlaces()]);
+        [world, places] = await Promise.all([loadWorld(), loadPlaces({includeBuildings:true})]);
         indexFacilities(places, world);
         selection = store.getGISSelection(world);
         scene = createScene();
@@ -980,7 +1003,11 @@ async function initialize() {
     }
 }
 
-for (const button of modes) button.onclick = () => setMode(button.dataset.mapMode);
+for (const button of modes) button.onclick = () => {
+    setMode(button.dataset.mapMode);
+    $("placesPanel").open = mode === "facility";
+    if (mode === "facility") $("gisPlace").focus({preventScroll:true});
+};
 document.querySelector(".map-next")?.addEventListener("click", () => $("gisRouteSummary").focus({preventScroll: true}));
 for (const button of viewButtons) button.onclick = () => switchView(button.dataset.gisView);
 $("gisZoomIn").onclick = () => scene.zoom(1.35);

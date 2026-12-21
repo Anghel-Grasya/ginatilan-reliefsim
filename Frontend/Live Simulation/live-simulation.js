@@ -4,6 +4,7 @@ import {loadWorld} from "../../web/api.js";
 import * as THREE from "three";
 import {lightLandscape, loadLandscape} from "../../web/landscape.js";
 import {GISScene} from "../../web/scene.js";
+import {loadLocalModels} from "../../web/local-models.js";
 import {setupPlayback} from "../../python-ui.js";
 import {VEHICLE_SPEED_KPH} from "../gis-planning.js";
 
@@ -66,10 +67,12 @@ class LiveScene extends GISScene {
         if (mode === "vehicleOrbit") {
             const model = this.vehicles.get(this.selected)?.model;
             if (!model) return this.preset("overview", false);
-            target.copy(model.position);
+            model.userData.display.getWorldPosition(target);
             target.y += model.userData.badgeHeight * .48;
-            const distance = model.userData.axle * 8;
-            this.camera.position.copy(target).add(new THREE.Vector3(.72, .38, -.85).multiplyScalar(distance));
+            const distance = model.userData.axle * 6.4;
+            const facing = model.userData.display.getWorldQuaternion(new THREE.Quaternion());
+            const eye = new THREE.Vector3(.74, .42, 1).applyQuaternion(facing);
+            this.camera.position.copy(target).addScaledVector(eye, distance);
             this.controls.autoRotate = !this.reduced;
             this.controls.autoRotateSpeed = .7;
         } else {
@@ -110,12 +113,12 @@ class LiveScene extends GISScene {
             // Frame both the footprint and the actual road stop, looking in from the road.
             const dx = stop[0] - x, dz = stop[2] - z;
             const gap = Math.hypot(dx, dz);
-            const angle = (gap > 1 ? Math.atan2(dx, dz) : 0) + 1.12;
+            const angle = (gap > 1 ? Math.atan2(dx, dz) : 0) + 1.18;
             offset.set(Math.sin(angle) * 67, 49, Math.cos(angle) * 67);
-            scale = Math.max(1, gap / 32) * (this.camera.aspect < 1 ? 1.4 : 1);
+            scale = Math.max(1, gap / 32) * Math.max(1, 1.22 / this.camera.aspect);
             x += dx * .4;
             z += dz * .4;
-            height = 3;
+            height = 2;
         }
         this.controls.target.set(x, this.sampleLocal(x, z) + height, z);
         this.camera.position.copy(this.controls.target).addScaledVector(offset, scale);
@@ -263,7 +266,7 @@ class LiveScene extends GISScene {
         this.watchedNodes = nodes;
         const links = nodes.slice(1).map((node, i) => [this.points[nodes[i]], this.points[node]]);
         this.overlay(this.routeLayer, links, "#36ffdc", 39, 5);
-        this.overlay(this.nearRoute, links, "#36b59e", .58, 5);
+        this.overlay(this.nearRoute, links, "#42ad99", .39, 5);
         for (const layer of [this.routeLayer, this.nearRoute]) {
             for (const line of layer.children) line.material.fog = false;
         }
@@ -286,7 +289,7 @@ class LiveScene extends GISScene {
             [id, {x, z, heading, status, loading, cargo, speedKph}]));
         this.spaceVehicles();
         if (this.view === "vehicleOrbit" && !this.cameraMotion) {
-            const target = this.vehicles.get(this.selected).model.position.clone();
+            const target = this.vehicles.get(this.selected).model.userData.display.getWorldPosition(new THREE.Vector3());
             target.y += this.vehicles.get(this.selected).model.userData.badgeHeight * .48;
             this.camera.position.add(target.clone().sub(this.controls.target));
             this.controls.target.copy(target);
@@ -296,42 +299,48 @@ class LiveScene extends GISScene {
     // The route sampler, Follow target, coordinates and mini-map all use the
     // outer pivot. Spread only coincident symbols across a narrow road strip.
     spaceVehicles() {
-        const groups = [];
-        for (const vehicle of this.vehicles.values()) {
-            const {model} = vehicle;
-            const group = groups.find(([first]) =>
-                first.model.position.distanceTo(model.position) < model.userData.axle * 3.3);
-            if (group) group.push(vehicle);
-            else groups.push([vehicle]);
-        }
-        for (const group of groups) {
-            const first = group[0];
-            const {track, axle} = first.model.userData;
-            const width = Math.max(.95, track * 2.9);
-            const columns = Math.min(group.length, Math.ceil(Math.sqrt(group.length * 2)));
-            const rows = Math.ceil(group.length / columns);
-            const scale = group.length <= 2 ? 1 : Math.min(1, 6 / (columns * width), 9 / (rows * axle * 3.6));
-            group.forEach(({model, label}, i) => {
-                const {display, badgeHeight} = model.userData;
-                const offset = (i % columns - (columns - 1) / 2) * width * scale;
-                const along = (Math.floor(i / columns) - (rows - 1) / 2) * axle * 3.6 * scale;
-                display.position.set(offset, 0, along).applyQuaternion(first.model.quaternion);
-                const point = label.position.copy(model.position).add(display.position);
-                if (group.length > 1) {
-                    point.y = this.roadSurface(point.x, point.z);
-                    display.position.y = point.y - model.position.y;
+        const fleet = [...this.vehicles.values()];
+        const columns = Math.min(fleet.length, Math.ceil(Math.sqrt(fleet.length * 2)));
+        const rows = Math.ceil(fleet.length / columns);
+        // Stable slots prevent the parked vehicles from changing rows as one
+        // leaves. Use separation, not a timer, so pausing also freezes spacing.
+        fleet.forEach(({model, label}, i) => {
+            const {display, badgeHeight, track, axle} = model.userData;
+            let nearest = Infinity;
+            const orientation = model.quaternion.clone();
+            for (let j = fleet.length - 1; j >= 0; j--) {
+                if (i === j) continue;
+                const other = fleet[j].model;
+                const distance = Math.hypot(model.position.x - other.position.x, model.position.z - other.position.z);
+                nearest = Math.min(nearest, distance);
+                // Face the same way at the stop, even for an available vehicle
+                // with no outbound path. Restore each heading as paths diverge.
+                if (j < i && distance < axle * 3.3) {
+                    orientation.slerp(other.quaternion, 1 - THREE.MathUtils.smoothstep(distance, 0, axle * 3.3));
                 }
-                const isParkedTogether = group.length > 1 && model.position.distanceTo(first.model.position) < .01;
-                const inverse = model.quaternion.clone().invert();
-                display.position.applyQuaternion(inverse).divideScalar(model.scale.x);
-                if (isParkedTogether) display.quaternion.copy(inverse).multiply(first.model.quaternion);
-                else display.quaternion.identity();
-                display.scale.setScalar(scale);
-                point.y += badgeHeight * scale + .25;
-                const note = group.length > 1 ? "Shared position · vehicles spaced for display" : "";
-                if (label.element.title !== note) label.element.title = note;
-            });
-        }
+            }
+            const spread = 1 - THREE.MathUtils.smoothstep(nearest, axle * 3.3, axle * 7);
+            const width = Math.max(1.24, track * 3);
+            const parkedScale = fleet.length <= 2 ? 1 : Math.min(1, 6 / (columns * width), 9 / (rows * axle * 3.6));
+            const scale = THREE.MathUtils.lerp(1, parkedScale, spread);
+            const offset = (i % columns - (columns - 1) / 2) * width;
+            const along = (Math.floor(i / columns) - (rows - 1) / 2) * axle * 3.6;
+            display.position.set(offset, 0, along).multiplyScalar(spread * parkedScale).applyQuaternion(orientation);
+            const point = label.position.copy(model.position).add(display.position);
+            if (spread) {
+                const {x, z} = model.position;
+                display.position.y = this.sampleLocal(point.x, point.z) - this.sampleLocal(x, z);
+                point.y = model.position.y + display.position.y;
+            }
+            const inverse = model.quaternion.clone().invert();
+            display.position.applyQuaternion(inverse).divideScalar(model.scale.x);
+            display.quaternion.copy(inverse).multiply(orientation);
+            display.scale.setScalar(scale);
+            point.y += badgeHeight * scale + .25;
+            label.spaced = spread > 0;
+            const note = label.spaced ? "Shared position · vehicles spaced for display" : "";
+            if (label.element.title !== note) label.element.title = note;
+        });
     }
 
     labelObstructed(x, y, half) {
@@ -363,9 +372,11 @@ class LiveScene extends GISScene {
         const rightOpen = !compact.matches && (byId("statusPanel").open || byId("summaryPanel").open);
         const leftOpen = !compact.matches && document.querySelector(".left-stack .overlay[open]");
         const priority = label => {
+            if (label.facility && label.node === this.selectedSite) return 4;
             if (label.vehicleId === this.selected) return 3;
             if (label.closure) return 2;
-            if (label.facility && label.node === this.selectedSite) return 2;
+            if (label.accessNode != null) return 0;
+            if (label.vehicleId) return 2;
             return label.facility ? 1 : 0;
         };
         const badges = [...this.labels].sort((a, b) => priority(b) - priority(a));
@@ -376,6 +387,8 @@ class LiveScene extends GISScene {
                 continue;
             }
             if (label.closure && !this.blockLayer.visible) el.hidden = true;
+            if (label.accessNode != null && (!this.close || label.accessNode !== this.selectedSite
+                || [...this.vehicles.values()].some(v => v.model.position.distanceTo(label.position) < 5))) el.hidden = true;
             if (label.vehicleId) {
                 const watched = label.vehicleId === this.selected;
                 el.classList.toggle("show-phase", watched);
@@ -384,24 +397,30 @@ class LiveScene extends GISScene {
             const anchor = parseFloat(el.style.left), y = parseFloat(el.style.top);
             const small = label.facility && label.node !== this.selectedSite && (!this.close || width < 600);
             el.classList.toggle("compact-pin", Boolean(small));
-            const half = label.facility ? (small ? 22 : 78) : label.vehicleId === this.selected ? (width < 600 ? 20 : 108) : 18;
+            const shared = label.spaced && !this.close;
+            if (label.vehicleId) el.classList.toggle("shared-stop", Boolean(shared));
+            const half = label.facility ? (small ? 22 : 92) : label.accessNode != null ? 54
+                : !shared && label.vehicleId === this.selected ? (width < 820 ? 20 : 108) : 18;
             // Keep the badge outside the expanded side panels. The leader
             // still points to the same projected location.
             const left = leftOpen ? 265 : 4, right = width - (rightOpen ? 253 : 4);
+            const preferred = shared ? anchor + (label.vehicleId % 2 ? -47 : 47) : anchor;
             const x = anchor >= left && anchor <= right
-                ? THREE.MathUtils.clamp(anchor, left + half, right - half) : anchor;
+                ? THREE.MathUtils.clamp(preferred, left + half, right - half) : anchor;
             el.style.left = x + "px";
             el.style.setProperty("--pin-offset", (anchor - x) + "px");
-            let lift = 0;
-            while (lift <= 99 && (this.labelObstructed(x, y - lift - 22, half)
-                || placed.some(p => Math.abs(p.x - x) < p.half + half && Math.abs(p.y - y + lift) < 31))) lift += 33;
-            if (lift > 99 || y - lift < 30) {
+            const tall = label.facility && !small;
+            let lift = shared ? 26 : label.vehicleId && this.close ? 12 : 0;
+            while (lift <= 120 && (this.labelObstructed(x, y - lift - (tall ? 31 : 22), half)
+                || placed.some(p => Math.abs(p.x - x) < p.half + half && Math.abs(p.y - y + lift) < (tall || p.tall ? 47 : 31)))) lift += 34;
+            if (lift > 120 || y - lift < (tall ? 52 : 36)) {
                 el.hidden = true;
                 continue;
             }
             el.style.setProperty("--lift", lift + "px");
+            if (label.vehicleId) el.style.setProperty("--leader-angle", Math.atan((anchor - x) / (lift + 9)) + "rad");
             el.style.zIndex = 100 - lift;
-            placed.push({x, y: y - lift, half});
+            placed.push({x, y: y - lift, half, tall});
         }
     }
 }
@@ -487,7 +506,7 @@ function configureRun(scene, scenario, result, places) {
         return nodes.slice(1).map((node,i) => [scene.points[nodes[i]], scene.points[node]]);
     });
     scene.overlay(scene.otherRoutes, links, "#ffb65c", 24, 3);
-    scene.overlay(scene.nearAlternatives, links, "#d39852", .42, 3);
+    scene.overlay(scene.nearAlternatives, links, "#cf9754", .32, 3);
     for (const button of document.querySelectorAll("[data-camera]")) {
         button.onclick = () => scene.preset(button.dataset.camera);
     }
@@ -528,8 +547,15 @@ function configureRun(scene, scenario, result, places) {
         },
     });
     playback.showRun(result, profile?.base_speed_kph ?? VEHICLE_SPEED_KPH[result.vehicle]);
+    const markSelected = () => {
+        for (const [i, row] of [...byId("vehicleRows").children].entries()) {
+            row.setAttribute("aria-current", String(result.playback.vehicles[i].id === scene.selected));
+        }
+    };
+    markSelected();
     watched.addEventListener("change", () => {
         scene.selected = Number(watched.value);
+        markSelected();
         locate(currentPlayer);
         if (scene.view === "vehicleOrbit") scene.preset("vehicleOrbit");
         scene.requestRender();
@@ -543,7 +569,7 @@ function configureRun(scene, scenario, result, places) {
         terrain: Boolean(scene.grid), imagery: Boolean(scene.context?.texture),
         camera: scene.camera.position.toArray(), calls: scene.renderer.info.render.calls,
         vehicles: [...scene.vehicles].map(([id,{model,status}]) => ({
-            id, status, position: model.position.toArray(), wheels: model.userData.wheels.length,
+            id, status, position: model.position.toArray(), wheels: model.userData.wheelCount,
             road: scene.roadSurface(model.position.x, model.position.z),
             screen: model.position.clone().project(scene.camera).toArray(),
         })),
@@ -564,12 +590,14 @@ async function initializePlayback() {
             throw new Error("The road graph changed. Run the preview again from Simulation Setup.");
         }
         const warnings = [];
-        const [terrain, places] = await Promise.all([
+        const [terrain, places, models] = await Promise.all([
             loadLandscape(world, message => warnings.push(message), {live: true}), loadPlaces(),
+            loadLocalModels(result, scenario, warnings),
         ]);
-        indexFacilities(places, world);
+        indexFacilities(places, world, terrain?.buildings);
         liveRun.hidden = false;
         const scene = new LiveScene(world, terrain);
+        scene.models = models;
         configureRun(scene, scenario, result, places);
         const source = !terrain ? "Flat map · terrain unavailable"
             : terrain.source + " 1× · " + (terrain.texture ? "Sentinel-2 2021" : "shaded relief");

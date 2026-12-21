@@ -76,6 +76,9 @@ function setupFeatures(scene, places, result, depot, facilityWays) {
     const wayId = site.kind === 'Alternative depot'
       ? plan.depotCandidates.find(item => item.node === site.node)?.wayId : facilityWays?.[site.node];
     site.facility = places.facility({node: site.node, wayId});
+    site.unresolved = wayId != null && !site.facility;
+    site.basis = site.facility ? 'Mapped ' + site.kind.toLowerCase()
+      : site.unresolved ? 'Facility unconfirmed' : 'Hypothetical planning ' + site.kind.toLowerCase();
     site.onSelect = () => inspect(site);
   }
   const panel = $('featureDetails');
@@ -107,20 +110,21 @@ function setupFeatures(scene, places, result, depot, facilityWays) {
     }
     scene.focusedPlace = place;
     scene.selectedSite = node;
-    const info = [kind];
+    const info = [item.basis ?? kind];
     const details = [];
     if (building?.type) {
       info.push(building.type, 'OSM way ' + building.id);
       if (building.name !== name) info.push(building.name);
       details.push(node == null ? accessNote(building)
-        : `Planning role · Node ${node} is ${building.metres.toFixed(1)} m away. Access and relief use unverified.`);
+        : `Road stop · Node ${node} is ${building.metres.toFixed(1)} m from the pin (straight line, excluded from travel). Access and relief use unverified.`);
     }
     if (place?.code) info.push('PSGC ' + place.code, 'Indicative boundary · NAMRIA & PSA via OCHA');
     else {
       if (place && !place.type) info.push('OSM way ' + place.id);
       if (!place) {
-        if (!building) info.push('Hypothetical site', 'OSM road graph · Node ' + node);
+        if (!building) info.push('OSM road graph');
         if (item.bay) details.push(kind === 'Depot' ? 'Illustrative warehouse' : 'Illustrative receiving canopy');
+        if (!building) details.push('Road stop · Node ' + node + ' · No confirmed building');
         if (Number.isFinite(demand)) {
           details.push(demand.toLocaleString() + ' packs requested',
             reachable ? 'Reachable · ' + (item.distance_m / 1000).toFixed(2) + ' km by road' : 'Unreachable');
@@ -145,6 +149,14 @@ function setupFeatures(scene, places, result, depot, facilityWays) {
   $('closeFeature').onclick = close;
   scene.closeFeature = close;
   scene.showSites(sites);
+  // Show a second, quiet reference only while inspecting a separated stop.
+  for (const site of sites) {
+    if (!site.facility && !(site.bay && site.kind === 'Depot')) continue;
+    const [x, , z] = scene.points[site.node];
+    const stop = scene.center.clone().set(x, scene.roadSurface(x, z), z);
+    const label = scene.addLabel('Road stop ' + site.node, stop, 'access-label');
+    label.accessNode = site.node;
+  }
   $('returnFeature').onclick = () => $('mapBack').click();
   const inspectPlace = (place, focus) => inspect({
     place, name: place.name, kind: place.id ? 'Landmark' : 'Barangay',

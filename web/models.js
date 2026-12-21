@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {vehicleCategory} from './local-models.js';
 import {finishMesh, PAINT, CONCRETE, METAL, GLASS, WOOD, BRICK, CHROME} from './materials.js';
 
 export function paintedMesh(parts, finishes) {
@@ -28,17 +29,40 @@ export function paintedMesh(parts, finishes) {
 export const box = (color, width, height, length, x, y, z, surface) =>
   [new THREE.BoxGeometry(width, height, length).translate(x, y, z), color, surface];
 
-export function makeVehicle(type, color, finishes) {
+export function makeVehicle(type, color, finishes, fleetWheels = new Map(), models) {
   const model = new THREE.Group();
   const trim = '#232d36', glass = '#203947', silver = '#cbd5db', tire = '#15191b';
   // Keep the badge hue, with less saturated enamel under direct sunlight.
   color = new THREE.Color(color).lerp(new THREE.Color('#657477'),.23).multiplyScalar(.88);
-  const bike = type === 'motorcycle' || type === 'custom_motorcycle';
-  const truck = ['truck', 'elf_van', 'l300', 'elf_dropside', 'six_wheeler', 'hilux', 'custom_truck'].includes(type);
+  const category = vehicleCategory(type);
+  const bike = category === 'bike', truck = category === 'truck';
   // Four modelling units per metre. Keep the pose pivot midway between axles.
   const axle = truck ? 8 : bike ? 2.94 : 5.55;
-  const track = truck ? 4.22 : bike ? 0 : 3.13;
+  const track = truck ? 4.22 : bike ? 0 : 3.27;
   const radius = truck ? 2.05 : bike ? 1.27 : 1.41;
+  if (models?.[category]) {
+    const display = new THREE.Group();
+    model.add(display);
+    const mesh = models[category].clone();
+    mesh.castShadow = false; // The landscape shadow map is cached between camera moves.
+    mesh.scale.setScalar(4);
+    mesh.material = mesh.material.clone();
+    mesh.material.color.lerp(color, .13);
+    display.add(mesh);
+    if (truck) {
+      // The source cab has a blank front panel. Fit a grille, inset lamps
+      // and reflective side strips in metres, shared with the rest of the fleet.
+      const trim = fleetWheels.get('truckTrim') ?? truckTrim(finishes);
+      fleetWheels.set('truckTrim', trim);
+      mesh.add(trim.clone());
+    }
+    if (bike) display.add(rider(finishes, color));
+    // The supplied wheels are baked into the body and have no animation rig.
+    model.userData = {display, wheelCount:bike ? 2 : 4, axle, track:track || .32, radius,
+      badgeHeight:truck ? 14 : bike ? 8.5 : 6.6, source:mesh.name};
+    addContactShadow(display, track, axle);
+    return model;
+  }
   const body = [];
   const finish = shade => shade === glass ? GLASS : shade === silver ? CHROME : PAINT;
   const part = (shade,...args) => body.push(box(shade,...args,finish(shade)));
@@ -71,6 +95,7 @@ export function makeVehicle(type, color, finishes) {
     part(trim, 8.3, 1.4, 25.8, 0, 3.6, 0);
     shell('#d6d9d5',[4.4,4.92,-13,3.7,.16],[12.86,4.92,-13,3.7,.16],[13,4.78,-12.9,3.6,.14]);
     part(color, 9.9,.61,16.8,0,6.3,-4.65);
+    part(trim, 9.94,.12,16.84,0,5.84,-4.65);
     part(trim,9.97,.35,16.87,0,4.5,-4.65);
     shell(color,[3.62,4.24,4.15,12.37,.55],[4.44,4.7,4.15,12.72,.6],
       [7.38,4.73,4.15,12.61,.53],[7.61,4.61,4.15,12.42,.48]);
@@ -109,7 +134,11 @@ export function makeVehicle(type, color, finishes) {
       part(trim,.55,1.7,.75,s*5.18,9,11);
       part(trim,1.2,.18,.22,s*4.93,8.6,11);
       for (let z = -12; z < 4; z += 2) part(silver,.12,5.6,.14,s*5,9.8,z);
-      part('#fffcda',1.3,.9,.25,s*3.92,5.25,12.47);
+      part(trim,1.74,1.2,.31,s*3.78,5.25,12.63);
+      part('#fffcda',1.21,.77,.16,s*3.64,5.25,12.78);
+      part('#ed9b36',.28,.78,.17,s*4.42,5.25,12.77);
+      part(trim,.26,.54,2.58,4.69*s,2.83,5.51);
+      part(silver,.72,.18,2.56,4.48*s,2.62,5.51);
       part('#ff4436',1.75,.8,.22,s*3.8,4.65,-13.15);
       part(silver, .34, .45, 16.7, s*4.89, 12.93, -4.65);
     }
@@ -135,6 +164,16 @@ export function makeVehicle(type, color, finishes) {
       sloped(color,.38,.23,3.41,s*3.12,4.98,-4.93,-.6);
     }
     part(trim,3.06,.71,.16,0,2.64,8.97);
+    part('#ece9de',1.74,.41,.11,0,1.93,9.04);
+    for (const s of [-1,1]) {
+      part(trim, .84,.37,.11,2.39*s,1.94,8.98);
+      part('#f2edda',.52,.18,.1,2.39*s,1.94,9.05);
+      for (const z of [-axle, axle]) {
+        const arch = new THREE.TorusGeometry(radius + .15, .105, 5, 14, Math.PI)
+          .rotateY(Math.PI / 2).translate(3.68*s,radius,z);
+        body.push([arch,trim]);
+      }
+    }
     part(silver,2,.5,.18,0,2.59,-8.98);
   } else {
     // Two wheels, fork, seat, rear cargo case and a helmeted rider.
@@ -156,6 +195,12 @@ export function makeVehicle(type, color, finishes) {
     part(tire,1.93,.48,3.26,0,3.12,-1.17);
     part(color,2.84,1.96,2.06,0,4.05,-2.84);
     part(trim,2.96,.28,2.17,0,5,-2.84);
+    part(silver,.49,.35,.12,0,4.76,-3.92);
+    for (const s of [-1,1]) {
+      part('#eee9dc',.06,.23,1.79,s*1.43,4.47,-2.84);
+      oval('#ed9b36',s*.86,3.52,2.59,.19,.14,.22);
+      oval(trim,s*.84,4.32,-.36,.22,1.08,.51,.23);
+    }
     part('#ff434e',1.6,.32,.24,0,3.4,-3.95);
     part(silver,3.4,.24,.3,0,4.4,1.94);
     oval(color,0,4.6,-.29,1.18,1.61,.89,.23);
@@ -166,7 +211,8 @@ export function makeVehicle(type, color, finishes) {
       sloped(silver,.23,3.47,.25,s*.59,2.81,2.58,-.24);
       part(trim,.28,.3,3.02,s*.59,1.42,-1.72);
       sloped(trim,.58,2.64,.58,s*1.06,2.52,.36,.35);
-      sloped(trim,.56,2.59,.56,s*1.25,4.86,.82,-1.1);
+      oval(trim,s*1.08,4.95,.49,.34,.34,.88,.75);
+      oval(trim,s*1.33,4.46,1.35,.28,.29,.75,.05);
     }
   }
   // The outer group is always the true playback pose. Only this inner
@@ -189,7 +235,8 @@ export function makeVehicle(type, color, finishes) {
         [cylinder(radius*.51,.05).translate(face,0,0),'#495562']);
       for (let n=0;n<6;n++) {
         const angle = n*Math.PI/3;
-        parts.push([new THREE.BoxGeometry(.09,radius*1.16,radius*(bike ? .037 : .11))
+        // Each spoke spans the diameter. Avoid drawing its opposite twice.
+        if (n < 3) parts.push([new THREE.BoxGeometry(.09,radius*1.16,radius*(bike ? .037 : .11))
           .rotateX(angle).translate(face*1.03,0,0),silver,CHROME]);
         parts.push([cylinder(radius*.055,.12)
           .translate(face*1.1,Math.cos(angle)*radius*.19,Math.sin(angle)*radius*.19),trim]);
@@ -197,7 +244,9 @@ export function makeVehicle(type, color, finishes) {
     }
     return paintedMesh(parts, finishes);
   }
-  const tireMesh = wheelMesh();
+  // Independent wheel matrices per vehicle, shared buffers within this fleet.
+  const tireMesh = fleetWheels.get(type) ?? wheelMesh();
+  fleetWheels.set(type, tireMesh);
   const assembly = new THREE.InstancedMesh(tireMesh.geometry, tireMesh.material, bike ? 2 : 4);
   assembly.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   display.add(assembly);
@@ -215,12 +264,58 @@ export function makeVehicle(type, color, finishes) {
     });
     assembly.instanceMatrix.needsUpdate = true;
   }
-  model.userData = {display, wheels, roll, radius, axle, track: track || .32, badgeHeight: truck ? 14 : 9};
+  model.userData = {display, wheels, wheelCount:wheels.length, roll, radius, axle, track: track || .32, badgeHeight: truck ? 14 : 9};
   roll(0);
+  addContactShadow(display, track, axle);
+  return model;
+}
+
+function truckTrim(finishes) {
+  const parts = [];
+  const add = (...args) => parts.push(box(...args));
+  const dark = '#202a30', chrome = '#b4bec2';
+  add(dark,1.18,.46,.11,0,1.08,2.92);
+  for (const y of [.9,1.01,1.12,1.23]) add(chrome,1.12,.029,.025,0,y,2.98,CHROME);
+  add('#dae0d9',.43,.13,.04,0,.63,2.96);
+  for (const s of [-1,1]) {
+    add(dark,.4,.26,.11,s*.81,.96,2.89);
+    add('#f9efd0',.25,.19,.025,s*.77,.96,2.95);
+    add('#e89239',.07,.19,.025,s*.95,.96,2.95);
+    add(chrome,.06,.12,4.39,s*1.214,1.08,-1.34,CHROME);
+    for (let i=0;i<8;i++) add('#b94831',.012,.069,.24,s*1.25,1.08,.55-i*.54);
+  }
+  return paintedMesh(parts,finishes);
+}
+
+// The imported bike has a seat but no operator. Fit the helmet and safety
+// vest to the saddle and join the hands and boots to the controls.
+function rider(finishes, color) {
+  const parts = [];
+  const dark = '#26313b';
+  function oval(shade,x,y,z,w,h,l,pitch=0) {
+    parts.push([new THREE.SphereGeometry(1,12,10).scale(w,h,l).rotateX(pitch).translate(x,y,z),shade]);
+  }
+  oval(dark,0,4.15,-.61,.78,.63,.68);
+  oval(color,0,5.22,-.34,.88,1.32,.61,.24);
+  oval('#c8d760',0,5.27,-.33,.91,.19,.63,.24);
+  oval('#eeede4',0,7.04,.17,.68,.81,.76);
+  oval('#243748',0,7.04,.55,.65,.41,.58);
+  for (const s of [-1,1]) {
+    oval(dark,s*.77,3.76,.06,.38,.46,1.08,.36);
+    oval(dark,s*.87,2.6,.67,.29,.97,.33,.16);
+    oval(dark,s*.88,1.74,.92,.33,.26,.58);
+    oval(dark,s*.85,5.25,.12,.32,.33,.91,.76);
+    oval(dark,s*1.06,4.83,.98,.25,.25,.84,-.27);
+    oval(dark,s*1.14,5.04,1.63,.27,.24,.32);
+  }
+  return paintedMesh(parts, finishes);
+}
+
+function addContactShadow(display, track, axle) {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 20),
     new THREE.MeshBasicMaterial({color: '#081322', opacity: .43, transparent: true, depthWrite: false}));
   shadow.rotation.x = -Math.PI / 2;
-  shadow.scale.set((track || 1.1)*1.7, axle*2.1, 1);
+  shadow.scale.set((track || 1.1)*1.88, axle*2.16, 1);
   shadow.position.y = .14;
   shadow.material.onBeforeCompile = shader => {
     shader.fragmentShader = 'varying vec2 footprint;\n' + shader.fragmentShader.replace(
@@ -229,12 +324,11 @@ export function makeVehicle(type, color, finishes) {
       '#include <begin_vertex>', '#include <begin_vertex>\n footprint=position.xy;');
   };
   display.add(shadow);
-  return model;
 }
 
 
 // Only instantiated for a hypothetical site that has passed the space and slope checks.
-export function transferBuilding(depot, depth, finishes, drop) {
+export function transferBuilding(depot, depth, finishes, drop, warehouse) {
   const parts = [];
   const add = (...args) => parts.push(box(...args));
   const steel = '#345461', roof = '#537785', yellow = '#e8b046', dark = '#273238';
@@ -243,7 +337,7 @@ export function transferBuilding(depot, depth, finishes, drop) {
   add(concrete,w+.32,depth,depot?16:10,0,-depth/2,0,CONCRETE);
   const y = depot ? 5.8 : 3.55, z = depot ? -2 : -1;
   const half = depot ? 5.65 : 3.5;
-  for (const s of [-1,1]) {
+  if (!warehouse) for (const s of [-1,1]) {
     parts.push([new THREE.BoxGeometry(w+1,.14,half+.16).rotateX(s*.21)
       .translate(0,y+half*.1,z+s*half*.48),roof,METAL]);
     add(steel,w+1,.24,.15,0,y-.07,z+s*half);
@@ -254,16 +348,31 @@ export function transferBuilding(depot, depth, finishes, drop) {
       add(k<3 ? steel : '#819298',.13,half*.022,half*(1.97-k*.23),s*w/2,y+k*half*.022,z);
     }
   }
-  add(steel,w+1,.17,.35,0,y+half*.21,z);
-  if (depot) {
+  if (!warehouse) add(steel,w+1,.17,.35,0,y+half*.21,z);
+  if (warehouse) {
+    for (const x of [-5,0,5]) add(yellow,.1,.025,3.8,x,.015,5.95);
+  } else if (depot) {
     add(cream,15.94,y,9.92,0,y/2,z,CONCRETE);
     add('#77756d',16,.93,9.98,0,.465,z,BRICK);
     add(steel,16,.28,10.04,0,4.32,z);
     for (const side of [-1,1]) {
       const x = side*3.67;
       add(dark,5.4,4.15,.18,x,2.08,3.08);
-      for (let i=0;i<26;i++) {
+      // Show one partially raised shutter and a shaded stack behind its sill.
+      for (let i=0;i<(side < 0 ? 10 : 26);i++) {
         add('#94a0a0',4.96,.14,.12,x,4.02-i*.151,3.2);
+      }
+      if (side < 0) {
+        add('#78634a',3.48,.16,.91,x,.08,3.54,WOOD);
+        for (let i=-2;i<=2;i++) for (let j=0;j<(i<1 ? 4 : 2);j++) {
+          const px=x+i*.65, py=.38+j*.46;
+          add('#ae8152',.63,.44,.75,px,py,3.56);
+          add('#dbc69c',.09,.45,.76,px,py,3.56);
+          add(cream,.17,.09,.02,px-.15,py+.06,3.94);
+        }
+      } else {
+        add(steel,4.96,.19,.16,x,.18,3.26);
+        for (const dx of [-1.65,1.65]) add(dark,.47,.08,.15,x+dx,.62,3.32);
       }
       for (const edge of [-1,1]) {
         add(steel,.24,4.32,.38,x+edge*2.61,2.16,3.15);
@@ -276,8 +385,11 @@ export function transferBuilding(depot, depth, finishes, drop) {
         add(dark,.1,1.15,1.75,side*7.97,4.96,k);
         for (const d of [-.4,.4]) add('#3a5861',.14,.95,.73,side*7.99,4.96,k+d,GLASS);
       }
-      for (let k=-6;k<=6;k+=2) add('#557078',1.82,.66,.12,k,5.03,3,GLASS);
       add('#fbf3d4',2,.08,.36,x,4.16,3.75);
+    }
+    for (let k=-6;k<=6;k+=2) {
+      add('#557078',1.82,.66,.12,k,5.03,3,GLASS);
+      add(steel,.06,.72,.16,k,5.03,3.02);
     }
     parts.push([new THREE.BoxGeometry(15,.15,2.5).rotateX(.075).translate(0,4.41,4.04),steel,METAL]);
     for (const x of [-7,0,7]) {
@@ -325,12 +437,17 @@ export function transferBuilding(depot, depth, finishes, drop) {
       .rotateX(Math.atan2(drop,run)).translate(1.17*side,.94-drop/2,front+run/2),steel]);
   }
   // Small electrical service cabinet and conduit on the side wall.
-  if (depot) {
+  if (depot && !warehouse) {
     add('#a8abaa',.32,.91,.75,8.13,1.55,-2.74);
     add(steel,.08,3.21,.07,8.11,3.6,-2.74);
     add(dark,.07,.23,.38,8.31,1.68,-2.74);
   }
   const mesh = paintedMesh(parts,finishes);
+  if (warehouse) {
+    const building = warehouse.clone();
+    building.position.z = z;
+    mesh.add(building);
+  }
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }

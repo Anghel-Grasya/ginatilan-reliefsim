@@ -97,7 +97,8 @@ export function addHouse(ring, base, roofY, height, index, tags, vertices, color
   }
   const [a, b, c, d] = corners;
   const length = a.distanceTo(b), width = a.distanceTo(d);
-  const eave = roofY - Math.min(width * .22, height * .30, 3.2);
+  const levelsTag = Number(tags['building:levels']);
+  const eave = roofY - Math.min(width * .22, height * (levelsTag ? .14 : .30), 3.2);
   const open = tags.building === 'roof' || tags.leisure === 'sports_hall';
   const school = ['school','university'].includes(tags.building);
   const civic = tags.amenity === 'townhall';
@@ -142,6 +143,13 @@ export function addHouse(ring, base, roofY, height, index, tags, vertices, color
     face(inset ? roof : wall, b, c, right);
     face(roof, c, d, left, right);
     face(inset ? roof : wall, d, a, left);
+    // Folded ridge flashing, fitted to the existing roof planes.
+    const ridge = new THREE.Color('#687579');
+    for (const [p,q] of [[a,b],[c,d]]) {
+      const start = p === a ? left : right, end = p === a ? right : left;
+      face(ridge,start.clone().lerp(p,.035).setY(roofY-.018),
+        end.clone().lerp(q,.035).setY(roofY-.018),end.clone().setY(roofY+.04),start.clone().setY(roofY+.04));
+    }
   }
   const floor = roofY - height + .16;
   if (open) {
@@ -187,7 +195,12 @@ export function addHouse(ring, base, roofY, height, index, tags, vertices, color
             point(edge,eave,outer), point(edge,eave,inner));
         }
       }
-      panel(frame, 0, 1, eave - .28, eave, 0);
+      panel(frame, 0, 1, eave - .28, eave, .02);
+      panel(sill, 0, 1, floor - .2, floor, .025);
+      for (let j=0;j<bays;j++) {
+        const start = j/bays;
+        panel(roof,start,start+.4/span,floor,Math.min(eave-.3,floor+.84),.012);
+      }
       if (i%2) {
         // Steel bracing above the two short ends.
         for (let j=0;j<10;j++) {
@@ -202,7 +215,8 @@ export function addHouse(ring, base, roofY, height, index, tags, vertices, color
       panel(wall, 0, 1, floor, eave, 0);
       const publicWing = school || civic;
       const accent = civic ? roof : school ? new THREE.Color('#487262') : index%3 ? baseCoat : clay;
-      const levels = Math.max(1,Math.floor((eave-floor)/2.5));
+      const levels = Number.isInteger(levelsTag) && levelsTag > 0 && levelsTag <= 20
+        ? levelsTag : Math.max(1,Math.floor((eave-floor)/2.5));
       const storey = (eave-floor)/levels;
       const bays = Math.max(1,Math.min(14,Math.floor(span/(school ? 2.9 : 3.65))));
       // Extruded ledges, reveal shadows and posts. Bound the porch depth so
@@ -219,7 +233,8 @@ export function addHouse(ring, base, roofY, height, index, tags, vertices, color
       const porch = publicWing && i%2===0;
       const reach = Math.min(width*.12, civic ? 1.35 : .96);
       if (porch) {
-        ledge(baseCoat,0,1,floor,reach,.24);
+        ledge(baseCoat,0,1,floor,reach,floor-base);
+        ledge(sill,0,1,floor+.015,reach+.035,.12);
         for (let k=0;k<=bays;k++) {
           const t = .02 + .96*k/bays, r = Math.min(.018,.14/span);
           ledge(paint,t-r,t+r,eave-.19,reach-.08,eave-.19-floor);
@@ -229,7 +244,18 @@ export function addHouse(ring, base, roofY, height, index, tags, vertices, color
         if (civic) {
           const cap = point(.5,eave+.48,reach+.18);
           face(roof,point(.25,eave-.08,reach+.18),point(.75,eave-.08,reach+.18),cap);
+          for (const t of [.25,.75]) {
+            const near = t < .5 ? t : .5, far = t < .5 ? .5 : t;
+            const edge = (u,d) => point(u,u === .5 ? eave+.49 : eave-.07,d);
+            face(roof,edge(near,reach+.2),edge(far,reach+.2),edge(far,0),edge(near,0));
+          }
           ledge(paint,.23,.77,eave-.06,reach+.22,.14);
+        } else {
+          // Open ventilation strips above the school veranda.
+          for (let k=0;k<bays;k++) for (let j=0;j<3;j++) {
+            const y = eave-.54-j*.09;
+            panel(frame,(k+.14)/bays,(k+.86)/bays,y,y+.048,.05);
+          }
         }
       }
       for (let level=0;level<levels;level++) {
@@ -509,8 +535,10 @@ function addSurfaceGrain(meshes, finishes) {
     }
     mesh.material.onBeforeCompile = shader => {
       shader.uniforms.surfaceGrain = {value: grain};
+      shader.uniforms.grass = {value: finishes.ground};
       if (pavement) {
         shader.uniforms.asphalt = {value: finishes.asphalt};
+        shader.uniforms.worn = {value: finishes.worn};
         shader.uniforms.packed = {value: finishes.arm};
       }
       shader.vertexShader = `
@@ -525,7 +553,7 @@ function addSurfaceGrain(meshes, finishes) {
           ends = roadEnds;
         #endif
       `);
-      shader.fragmentShader = 'uniform sampler2D surfaceGrain, asphalt, packed; varying vec2 ground, edge, ends;\n' +
+      shader.fragmentShader = 'uniform sampler2D surfaceGrain, asphalt, worn, packed, grass; varying vec2 ground, edge, ends;\n' +
         shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
           float roadRoughness = .9;
           float fine = texture2D(surfaceGrain, ground / 48.).r - .5;
@@ -535,10 +563,10 @@ function addSurfaceGrain(meshes, finishes) {
             // Shoulder UVs run from the pavement to the terrain. Pavement UVs
             // measure signed distance from the mapped centreline in half-widths.
             if (edge.y == 0.) {
-              diffuseColor.rgb *= (1.16 - .56 * edge.x) * (1. + .86 * fine + .6 * grit + .44 * broad);
+              diffuseColor.rgb *= (1.02 - .39 * edge.x) * (1. + .55 * fine + .41 * grit + .34 * broad);
             } else {
               float margin = (1. - abs(edge.x)) * edge.y + .36 * fine + .18 * grit;
-              float wear = smoothstep(.05, .4, abs(abs(edge.x) - .53));
+              float wear = smoothstep(.015, .17, abs(abs(edge.x) - .53));
               #ifdef USE_ROAD_ENDS
                 // No verge or wheel tracks across the middle of a junction.
                 float join = 1. - smoothstep(0., 4., min(ends.x, ends.y));
@@ -546,20 +574,27 @@ function addSurfaceGrain(meshes, finishes) {
                 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.137,.143,.135), join * closeView);
                 // World-space coordinates keep the aggregate continuous through bends.
                 // Blend two pitches to avoid a repeating line of identical cracks.
-                vec3 stone = texture2D(asphalt,ground / 3. + broad*.18).rgb;
+                vec3 stone = texture2D(worn,ground / 3. + broad*.18).rgb;
                 vec3 aggregate = texture2D(asphalt, mat2(.6,-.8,.8,.6)*ground/1.65).rgb;
-                stone = mix(max(stone,vec3(.29)),max(aggregate,vec3(.32)),.49);
+                stone = mix(max(stone,vec3(.23))*1.36,max(aggregate,vec3(.32)),.5);
                 vec3 arm = texture2D(packed,ground / 3.).rgb;
                 roadRoughness = clamp(arm.g,.52,1.);
                 float strength = closeView * (1. - smoothstep(85.,340.,length(vViewPosition)));
-                diffuseColor.rgb *= mix(vec3(1.),clamp(stone*stone*7.6*(.68+.42*arm.r),.24,1.9),strength);
+                diffuseColor.rgb *= mix(vec3(1.),clamp(stone*stone*3.6*(.68+.42*arm.r),.24,1.65),strength);
                 margin += join;
                 wear = mix(wear, .65, join);
               #endif
-              diffuseColor.rgb *= .9 + .15 * wear + .36 * fine + .24 * grit + .31 * broad;
+              diffuseColor.rgb *= .91 + .11 * wear + .31 * fine + .2 * grit + .28 * broad;
               diffuseColor.rgb = mix(vec3(.23,.198,.14), diffuseColor.rgb, smoothstep(.0,.65,margin));
             }
           #else
+            // Keep the georeferenced imagery visible. Fade out local grass detail at distance.
+            vec3 turf = texture2D(grass,ground / 5. + broad*.35).rgb;
+            vec3 cover = texture2D(grass,mat2(.8,-.6,.6,.8)*ground / 8.).rgb;
+            float nearGround = 1. - smoothstep(45.,180.,1. / gl_FragCoord.w);
+            diffuseColor.rgb *= mix(vec3(1.),clamp((turf + cover)*1.16,.42,1.65),nearGround);
+            // Compress hot spots in the aerial mosaic at street level.
+            diffuseColor.rgb /= 1. + nearGround * diffuseColor.rgb * .96;
             diffuseColor.rgb *= 1. + .44 * fine + .28 * broad + .26 * grit;
           #endif`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -597,9 +632,9 @@ export function lightLandscape(view) {
   sky.renderOrder = -10;
   scene.add(sky);
   scene.fog = new THREE.Fog('#c2dce1', 1000, 20000);
-  scene.children.find(light => light.isHemisphereLight).intensity = 1.51;
+  scene.children.find(light => light.isHemisphereLight).intensity = 1.68;
   sun.color.set('#fff1db');
-  sun.intensity = 3.05;
+  sun.intensity = 2.83;
   sun.position.copy(sun.target.position).add(new THREE.Vector3(-740, 825, -930));
   if (!grid) return;
   view.scenery.add(groundShadows(grid, view.buildingFootprints ?? [], view.treeSites ?? []));

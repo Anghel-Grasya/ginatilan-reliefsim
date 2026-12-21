@@ -56,6 +56,15 @@ export async function reviewFacilities({call, evaluate, waitFor, pause, baseUrl,
     }.toString(),
   });
   assert.equal(check.result.value, true);
+  await click('[data-map-mode="facility"][aria-pressed="true"]');
+  const school = await evaluate("document.querySelector('#gisPlace optgroup[label^=\"School\"] option').value");
+  await set('gisPlace', school);
+  assert.match(await read('placeDetail'), /School building.*Planning candidate/);
+  assert.equal(await evaluate('document.getElementById("facilityPlan").hidden'), false);
+  await click('#gisFocus');
+  await pause(650);
+  const gis = await call('Page.captureScreenshot', {format:'jpeg',quality:92});
+  writeFileSync(new URL('school-choice.jpg', out), Buffer.from(gis.data,'base64'));
   await set('gisPlace', 958711903);
   assert.match(await read('placeDetail'), /Inspection only/);
   assert.ok(await evaluate('document.getElementById("facilityPlan").hidden'));
@@ -86,6 +95,8 @@ export async function reviewFacilities({call, evaluate, waitFor, pause, baseUrl,
   await shot('overview');
   await click('#focusDepot');
   assert.match(await read('featurePlan'), /Node 4374.*300 packs/);
+  assert.match(await read('featureSource'), /Mapped depot.*958713846/);
+  assert.match(await read('featurePlan'), /31\.0 m/);
   await shot('depot');
   await click('#returnFeature');
   await waitFor("ReliefSimLiveView().view === 'overview' && !ReliefSimLiveView().moving");
@@ -93,16 +104,28 @@ export async function reviewFacilities({call, evaluate, waitFor, pause, baseUrl,
   await click('#focusReceiver');
   assert.match(await read('featurePlan'), /100 packs requested.*Reachable/);
   await shot('receiver');
+  assert.match(await read('featureSource'), /Mapped receiver.*1106487239/);
   await click('#viewFollow');
   await click('#playStart');
+  await waitFor("ReliefSimLiveView().vehicles.some(v => v.status === 'Loading')");
   await waitFor("ReliefSimLiveView().vehicles[0].status === 'Outbound'");
   await pause(1300);
   await click('#playPause');
   await shot('follow');
+  const v1Fuel = await read('vehicleFuel');
   await set('followVehicle', 2);
   await waitFor('ReliefSimLiveView().followed === 2 && !ReliefSimLiveView().moving');
   assert.ok((await view()).vehicles.every(v => v.position[1] >= v.road && v.position[1]-v.road < 3));
   assert.match(await read('locatedVehicle'), /V2/);
+  assert.equal((await view()).selected,2);
+  assert.deepEqual((await view()).sites,sites);
+  assert.match(await evaluate('document.querySelector("#vehicleRows [aria-current=true]").textContent'),/^V2/);
+  assert.match(await evaluate('document.querySelector(".vehicle-label.show-phase").textContent'),/^V2/);
+  const fuel = await read('vehicleFuel');
+  await set('followVehicle', 1);
+  assert.equal(await read('vehicleFuel'),v1Fuel);
+  await set('followVehicle', 2);
+  assert.equal(await read('vehicleFuel'),fuel);
   assert.ok(parseFloat(await read('navDriven')) > 0);
   await click('#focusReceiver');
   await shot('mission');
@@ -115,11 +138,15 @@ export async function reviewFacilities({call, evaluate, waitFor, pause, baseUrl,
   await viewport(1366,768);
   await set('playSpeed',10);
   await click('#playPause');
+  await waitFor("ReliefSimLiveView().vehicles.some(v => v.status === 'Unloading')");
+  await waitFor("ReliefSimLiveView().vehicles.some(v => v.status === 'Returning')");
   await waitFor("document.getElementById('playbackStatus').dataset.mode === 'finished'",60000);
   assert.equal(await read('liveDelivered'),'200');
   assert.equal(await read('liveDemand'),'0');
+  assert.equal(Number(await read('liveTrips')),result.trips);
   await click('#summaryPanel a');
   await waitFor("document.getElementById('centerTable')?.textContent.includes('Malatbo')");
+  assert.deepEqual(await evaluate(run),result);
   console.log('Setup, GIS, mapped stops, Python, Live V1/V2 and Results passed', sites);
   await viewport(1536,960);
   const example = async (demand, blocked, start = 3215) => {
@@ -137,9 +164,27 @@ export async function reviewFacilities({call, evaluate, waitFor, pause, baseUrl,
   await click('#focusDepot');
   await shot('planning');
   assert.match(await read('featurePlan'), /Illustrative warehouse/);
-  const fuel = await example(2000,[]);
-  assert.equal(fuel.travel.fuel_feasible,false);
+  const infeasible = await example(2000,[]);
+  assert.equal(infeasible.travel.fuel_feasible,false);
   assert.match(await read('fuelFeasibilityWarning'), /NOT FUEL-FEASIBLE/);
   assert.ok(await evaluate('document.getElementById("fuelFeasibilityWarning").offsetHeight > 0'));
   console.log('Detour and fuel warning passed');
+  // Build a new plan from the picker. An unnamed school needs to resolve
+  // to the same way and access point after the Python round trip.
+  await evaluate('ReliefSimSimulationState.updateScenario({gisSelection:null, availablePacks:100})');
+  await open('GIS/gis.html');
+  await waitFor(gisReady);
+  await set('gisPlace', 958713846);
+  await click('#addDepot');
+  await set('gisPlace', school);
+  await set('facilityDemand', 50, 'input');
+  await click('#facilityPlan button[type=submit]');
+  const receiver = await evaluate(plan + '.destinations[0]');
+  assert.equal(receiver.wayId, Number(school));
+  const trial = await launch();
+  assert.equal(trial.destinations[0].node,receiver.node);
+  await click('#focusReceiver');
+  assert.match(await read('featureSource'), new RegExp('Mapped receiver.*' + school));
+  await shot('mapped-school');
+  console.log('School receiver', receiver);
 }
