@@ -52,7 +52,7 @@
 
         <div class="title">
             <h1>Configure Simulation Scenario</h1>
-            <p>Set supply and vehicles in step 2. Choose a hypothetical depot and receivers in GIS, then return here to <a href="#summaryHeading">check preparedness</a>.</p>
+            <p>Choose a depot and receivers, set supplies, then run.</p>
         </div>
 
         <div class="setup-navigation">
@@ -60,22 +60,22 @@
                 <button type="button" class="step" data-step="0" data-tip="Scenario Details" aria-controls="scenarioDetails" aria-current="step">
                     <i data-lucide="file-text" class="step-icon" aria-hidden="true"></i>
                     <span class="step-number" aria-hidden="true">1</span>
-                    <span class="step-copy sr-label"><span class="step-label">Scenario Details</span><small class="step-status" aria-hidden="true">Current</small></span>
+                    <span class="step-copy"><span class="step-label">Scenario Details</span><small class="step-status" aria-hidden="true">Current</small></span>
                 </button>
                 <button type="button" class="step" data-step="1" data-tip="Resources &amp; Vehicles" aria-controls="reliefResources">
                     <i data-lucide="package" class="step-icon" aria-hidden="true"></i>
                     <span class="step-number" aria-hidden="true">2</span>
-                    <span class="step-copy sr-label"><span class="step-label">Resources &amp; Vehicles</span><small class="step-status" aria-hidden="true">Upcoming</small></span>
+                    <span class="step-copy"><span class="step-label">Resources &amp; Vehicles</span><small class="step-status" aria-hidden="true">Upcoming</small></span>
                 </button>
                 <button type="button" class="step" data-step="2" data-tip="Delivery Strategy" aria-controls="deliveryStrategy">
                     <i data-lucide="route" class="step-icon" aria-hidden="true"></i>
                     <span class="step-number" aria-hidden="true">3</span>
-                    <span class="step-copy sr-label"><span class="step-label">Delivery Strategy</span><small class="step-status" aria-hidden="true">Upcoming</small></span>
+                    <span class="step-copy"><span class="step-label">Delivery Strategy</span><small class="step-status" aria-hidden="true">Upcoming</small></span>
                 </button>
                 <button type="button" class="step" data-step="3" data-tip="Review &amp; Start" aria-controls="reviewSetup">
                     <i data-lucide="circle-play" class="step-icon" aria-hidden="true"></i>
                     <span class="step-number" aria-hidden="true">4</span>
-                    <span class="step-copy sr-label"><span class="step-label">Review &amp; Start</span><small class="step-status" aria-hidden="true">Upcoming</small></span>
+                    <span class="step-copy"><span class="step-label">Review &amp; Start</span><small class="step-status" aria-hidden="true">Upcoming</small></span>
                 </button>
             </nav>
         </div>
@@ -84,6 +84,15 @@
             <div class="panel wizard">
                 <section class="wizard-step" id="scenarioDetails" aria-labelledby="detailsHeading">
                     <h2 id="detailsHeading" tabindex="-1"><i data-lucide="file-text" aria-hidden="true"></i>Scenario Details</h2>
+                    <dl class="summary-list places">
+                        <div><dt>Depot</dt><dd data-summary="warehouse"></dd></div>
+                        <div><dt>Receiving points</dt><dd data-summary="receiver"></dd></div>
+                    </dl>
+                    <div class="place-actions">
+                        <a class="button-primary" href="../GIS/gis.html">Choose on the GIS map</a>
+                        <button type="button" class="secondary" id="useExample">Use example places</button>
+                        <button type="button" class="secondary" id="reviewDisaster">View before-disaster check</button>
+                    </div>
                     <div class="field">
                         <label for="scenarioName">Scenario name <span aria-hidden="true">*</span></label>
                         <input id="scenarioName" required aria-describedby="scenarioNameError">
@@ -234,8 +243,8 @@
                 </div>
             </div>
 
-            <div class="overview-column">
-                <section class="panel summary" aria-labelledby="summaryHeading">
+            </div>
+                <dialog class="vehicle-dialog before-dialog summary" id="beforeDialog" aria-labelledby="summaryHeading">
                     <h2 id="summaryHeading" tabindex="-1"><i data-lucide="clipboard-check" aria-hidden="true"></i>Before Disaster · Preparedness</h2>
                     <p class="hint">Locations, demand and resources are planning assumptions. Routes here exclude all simulated closures.</p>
                     <dl class="summary-list preparedness-highlights" aria-label="Preparedness snapshot">
@@ -255,46 +264,10 @@
                         <dl class="summary-list" id="planRoutes" aria-label="Open routes by receiver"></dl>
                     </details>
                     <div class="step-controls">
-                        <a class="secondary" href="../GIS/gis.html">Choose sites in GIS</a>
-                        <button type="button" id="reviewDisaster">Review disaster scenario</button>
-                    </div>
-                </section>
+                        <button type="button" class="secondary" id="closeBefore">Back to setup</button>
+                        <button type="submit" id="startDisaster">Start disaster simulation</button>
+                        </dialog>
 
-                <section class="panel preview" aria-labelledby="previewHeading">
-                    <div class="panel-heading">
-                        <h2 id="previewHeading"><i data-lucide="map" aria-hidden="true"></i>During/After Disaster · Delivery routes</h2>
-                        <a href="../GIS/gis.html" class="secondary map-open-link" aria-label="Open full GIS map" data-tip="Open full GIS map"><i data-lucide="maximize-2" aria-hidden="true"></i></a>
-                    </div>
-                    <dl class="summary-list">
-                        <div><dt>Scenario</dt><dd id="summaryName" data-summary="name"></dd></div>
-                        <div><dt>Road condition</dt><dd id="summaryCondition" data-summary="condition"></dd></div>
-                        <div><dt>Strategy</dt><dd id="summaryStrategy" data-summary="strategy"></dd></div>
-                        <div><dt>Closures</dt><dd id="summaryClosures" data-summary="closures"></dd></div>
-                    </dl>
-                    <p class="hint field-help">Use Block / reopen road in GIS to change these routes. The condition label alone does not close roads.</p>
-                    <div class="map-shell" id="mapShell" hidden>
-                        <canvas id="routeMap" role="img" aria-label="Ginatilan municipal boundary, road network and selected facilities" aria-describedby="mapStatus"></canvas>
-                        <div class="map-zoom" role="group" aria-label="Preview zoom">
-                            <button type="button" id="zoomIn" class="icon-btn" data-tip="Zoom in" aria-label="Zoom in" data-icon="zoom-in"><i data-lucide="zoom-in" aria-hidden="true"></i><span class="icon-label">Zoom in</span></button>
-                            <button type="button" id="zoomOut" class="icon-btn" data-tip="Zoom out" aria-label="Zoom out" data-icon="zoom-out"><i data-lucide="zoom-out" aria-hidden="true"></i><span class="icon-label">Zoom out</span></button>
-                        </div>
-                        <div class="map-name" aria-hidden="true">Ginatilan</div>
-                        <span class="map-credit" id="mapCredit" hidden title="Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium">© ESA WorldCover 2021 · CC BY 4.0</span>
-                    </div>
-                    <ul class="map-legend" id="mapLegend" aria-label="Map legend" hidden>
-                        <li><span class="swatch road"></span>Road</li>
-                        <li><span class="swatch boundary"></span>Boundary</li>
-                        <li><span class="swatch route"></span>Route</li>
-                        <li><span class="swatch blocked"></span>Closure</li>
-                        <li><span class="swatch warehouse"></span>Warehouse</li>
-                        <li><span class="swatch receiver"></span>Receiver</li>
-                    </ul>
-                    <div class="map-footer">
-                        <p id="mapStatus" class="hint" role="status">Loading the Ginatilan road network…</p>
-                        <p class="map-sources" id="mapSources" hidden>© OpenStreetMap contributors · geoBoundaries</p>
-                    </div>
-                </section>
-            </div>
         </form>
 
         <dialog class="vehicle-dialog" id="vehicleDialog" aria-labelledby="vehicleDialogTitle">

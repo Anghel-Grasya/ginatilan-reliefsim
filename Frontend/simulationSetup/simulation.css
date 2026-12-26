@@ -555,3 +555,47 @@ html[data-theme="light"] .vehicle-kind-options .choice svg { color:#58747d; }
     .vehicle-delete-icon { margin-bottom:10px; }
     .vehicle-dialog-card { padding:16px; }
 }
+
+/* Setup layout: form on the left, large map on the right, before-disaster check as a pop-up */
+.steps .step { width: auto; min-width: 92px; height: 66px; flex-direction: column; gap: 5px; padding: 8px 10px; }
+.step-copy { text-align: center; font-size: 11px; }
+.step-status { display: none; }
+.setup-grid { grid-template-columns: minmax(320px, 440px) minmax(0, 1fr); }
+.setup-grid .wizard { max-height: none; }
+.wizard-step:not([hidden]) { overflow: visible; }
+.places { margin-bottom: 10px; }
+.place-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.place-actions > * { display: inline-flex; flex: 1; min-height: 40px; align-items: center; justify-content: center; padding: 8px 10px; font-size: 12px; text-align: center; text-decoration: none; }
+.button-primary { border-radius: var(--radius-control); background: var(--color-accent); color: var(--color-accent-ink); font-weight: 700; }
+.status-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 9px; font-size: 12px; }
+.status-row div { padding: 5px 9px; border: 1px solid var(--color-border); border-radius: 7px; }
+.status-row dt { color: var(--color-muted); }
+.status-row dd { margin: 0; font-weight: 600; }
+#reviewDisaster { align-self: flex-start; margin-bottom: 9px; padding: 7px 12px; }
+.overview-column .preview { display: flex; flex-direction: column; }
+.preview .map-shell:not([hidden]) { position: relative; flex: 1 0 280px; height: auto; }
+.preview .map-shell canvas { position: absolute; inset: 0; }
+.before-dialog { width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 40px); padding: 22px; overflow-y: auto; }
+.before-dialog h2 { display: flex; align-items: center; gap: 9px; }
+.before-dialog h2 svg { width: 20px; height: 20px; }
+
+/* Wide screens: fill the window so there is no empty strip under the panels */
+@media (min-width: 801px) {
+    .app > .content { display: flex; flex-direction: column; min-height: 100vh; }
+    .setup-grid { flex: 1 0 auto; align-items: stretch; }
+    .overview-column { grid-template-rows: 1fr; }
+}
+@media (max-width: 800px) {
+    .setup-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* Keep the map in view when a long step (vehicles) makes the page scroll */
+@media (min-width: 801px) {
+    .overview-column .preview { position: sticky; top: 12px; max-height: calc(100vh - 24px); }
+}
+@media (max-width: 540px) {
+    .steps { gap: 6px; }
+    .steps .step { flex: 1 1 0; min-width: 0; padding-inline: 3px; }
+}
+
+/* No map panel: the form is the whole page */
+.setup-grid { grid-template-columns: minmax(0, 1fr); }

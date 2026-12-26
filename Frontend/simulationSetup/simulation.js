@@ -1,6 +1,5 @@
 import {loadWorld} from "../../web/api.js";
 import {activeDepotName, previewRoutes, runGISPlan, travelModelLabel} from "../gis-planning.js";
-import {createRoutePreview} from "./route-preview.js";
 
 const byId = id => document.getElementById(id);
 const stateStore = window.ReliefSimSimulationState;
@@ -20,7 +19,6 @@ const confirmedSteps = new Set();
 const stepStatusLabels = {active: "Current", completed: "Completed", upcoming: "Upcoming"};
 const previousStep = byId("previousStep");
 const nextStep = byId("nextStep");
-const mapStatus = byId("mapStatus");
 const setupStatus = byId("setupStatus");
 const summaryFields = form.querySelectorAll("[data-summary]");
 const nodeDetails = form.querySelectorAll("[data-node]");
@@ -112,7 +110,20 @@ function advanceStep() {
 stepButtons.forEach((button, index) => button.addEventListener("click", () => showStep(index)));
 previousStep.addEventListener("click", () => showStep(activeStep - 1));
 nextStep.addEventListener("click", advanceStep);
-byId("reviewDisaster").addEventListener("click", () => showStep(panels.length - 1));
+const beforeDialog = byId("beforeDialog");
+byId("reviewDisaster").addEventListener("click", () => beforeDialog.showModal());
+byId("closeBefore").addEventListener("click", () => beforeDialog.close());
+byId("useExample").addEventListener("click", () => {
+    if (!world) return;
+    const {start, end} = world.demo;
+    stateStore.updateScenario({gisSelection: {
+        ...stateStore.getGISSelection(world),
+        start, end,
+        depotCandidates: [{node: start, name: "Connected example depot"}],
+        destinations: [{node: end, demand: 100, name: "Connected example receiver"}],
+    }});
+    window.location.reload();
+});
 
 function setStatus(message, error = false) {
     setupStatus.textContent = message;
@@ -663,6 +674,13 @@ form.addEventListener("submit", async event => {
         return;
     }
 
+    // Show the before-disaster check first; its Start button submits again.
+    if (!beforeDialog.open) {
+        beforeDialog.showModal();
+        return;
+    }
+    beforeDialog.close();
+
     const state = saveDraft();
     setBusy(true);
     setStatus("Running the simulation in Python…");
@@ -703,39 +721,21 @@ async function showOpenRoutes(preview, selection) {
     }
 }
 
-async function initializeMap() {
+async function initializeRoads() {
     try {
         world = await loadWorld();
         const state = stateStore.getState();
         const selection = stateStore.getGISSelection(world);
         renderSummary(state);
-        byId("mapShell").hidden = false;
-        byId("mapLegend").hidden = false;
-        byId("mapSources").hidden = false;
-        const map = createRoutePreview(world, selection);
-        const roadCount = world.metadata.road_features.toLocaleString();
-        mapStatus.textContent = `${roadCount} road features · Choose warehouse and receiving points in GIS Road Network.`;
         if (!hasDistinctReceivers(selection)) {
             byId("planAccess").textContent = "Choose a depot and distinct receivers in GIS";
             return;
         }
-        // Reuse the scenario preview unless saved closures require a separate open-road check.
-        const scenarioPreview = previewRoutes(selection, state);
-        const openPreview = selection.blocked.length ? previewRoutes({...selection, blocked: []}, state) : scenarioPreview;
-        showOpenRoutes(openPreview, selection);
-        mapStatus.textContent = `${roadCount} road features · Checking the selected routes…`;
-        try {
-            const result = await scenarioPreview;
-            const paths = Object.values(result.playback.routes);
-            map.showRoutes(paths.map(route => route.nodes));
-            const count = result.destinations.length - paths.length;
-            mapStatus.textContent = `${roadCount} road features · ${paths.length} selected routes available · ${count} unreachable.`;
-        } catch (error) {
-            mapStatus.textContent = `${roadCount} road features · Route unavailable. ${error.message}`;
-        }
+        // The before-disaster check ignores closures.
+        showOpenRoutes(previewRoutes({...selection, blocked: []}, state), selection);
     } catch (error) {
         byId("planAccess").textContent = "Road network unavailable. Reload to retry.";
-        mapStatus.textContent = `Road network unavailable. Open this page through the Python server and reload. ${error.message}`;
+        setStatus(`Road network unavailable. ${error.message}`, true);
     }
 }
 
@@ -749,4 +749,4 @@ const initialState = saveDraft();
 renderSummary(initialState);
 renderVehicleDetails(initialState);
 showStep(0, false);
-initializeMap();
+initializeRoads();
